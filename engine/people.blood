@@ -1,0 +1,93 @@
+namespace isar
+
+// Tapered limbs between animated joint centres.
+fn limb(mut dst:[f32],mut n:u64,a:P,b:P,r:f32,s:f32,m:f32) {
+    for k in 0..5 {
+        let u = k.to_f32()*1.25663706
+        let v = u+1.25663706
+        quad(mut dst,mut n,p(a.x+r*u.cos(),a.y,a.z+r*u.sin()),
+            p(a.x+r*v.cos(),a.y,a.z+r*v.sin()),
+            p(b.x+s*v.cos(),b.y,b.z+s*v.sin()),p(b.x+s*u.cos(),b.y,b.z+s*u.sin()),m)
+    }
+}
+fn shift(c:P,fx:f32,fz:f32,forward:f32,right:f32,y:f32) -> P {
+    p(c.x+fx*forward-fz*right,y,c.z+fz*forward+fx*right)
+}
+fn head(mut dst:[f32],mut n:u64,c:P,fx:f32,fz:f32,y:f32,j:u64) {
+    let hair = 45.0+(j%4).to_f32()
+    let skin = 49.0+(j%3).to_f32()
+    ring(mut dst,mut n,c.x,c.z,y-0.18,y-0.06,0.07,0.078,skin)
+    ring(mut dst,mut n,c.x,c.z,y-0.095,y+0.052,0.099,0.145,skin)
+    ring(mut dst,mut n,c.x,c.z,y+0.05,y+0.136,0.146,0.132,skin)
+    ring(mut dst,mut n,c.x,c.z,y+0.105,y+0.166,0.155,0.133,hair)
+    ring(mut dst,mut n,c.x,c.z,y+0.166,y+0.218,0.133,0.014,hair)
+    let back = shift(c,fx,fz,-0.092,0.0,y)
+    let cut:f32 = if j%3 == 1 { 0.19 } else { 0.032 }
+    ring(mut dst,mut n,back.x,back.z,y-cut,y+0.143,0.088,0.113,hair)
+    for k in 0..2 {
+        let side = k.to_f32()*2.0-1.0
+        let eye = shift(c,fx,fz,0.125,side*0.054,y)
+        ring(mut dst,mut n,eye.x,eye.z,y+0.024,y+0.056,0.018,0.017,32.0)
+    }
+    let nose = shift(c,fx,fz,0.137,0.0,y)
+    ring(mut dst,mut n,nose.x,nose.z,y-0.012,y+0.04,0.026,0.007,skin)
+    let mouth = shift(c,fx,fz,0.113,0.0,y)
+    body(mut dst,mut n,mouth.x,mouth.z,-fz,fx,0.032,0.007,y-0.049,y-0.04,31.0)
+    if j%4 == 2 {
+        let cap = shift(c,fx,fz,0.076,0.0,y)
+        strip(mut dst,mut n,cap.x,y+0.119,cap.z,fx,fz,0.156,0.154,11.0)
+        ring(mut dst,mut n,c.x,c.z,y+0.119,y+0.225,0.16,0.095,11.0)
+        strip(mut dst,mut n,c.x,y+0.225,c.z,fx,fz,0.093,0.093,11.0)
+    }
+}
+
+fn shopper(mut dst:[f32],mut n:u64,c:P,fx:f32,fz:f32,phase:f32,j:u64) {
+    let coat = 52.0+(j%7).to_f32()
+    let pants = if j%3 == 0 { 28.0f32 } else { 11.0f32 }
+    let y = 0.112+0.043*phase.cos().abs()+(j%5).to_f32()*0.022
+    let floor:f32 = 0.114
+    ring(mut dst,mut n,c.x,c.z,y+0.69,y+1.29,0.194,0.204,coat)
+    ring(mut dst,mut n,c.x,c.z,y+1.29,y+1.39,0.204,0.085,coat)
+    ring(mut dst,mut n,c.x,c.z,y+1.35,y+1.395,0.145,0.111,44.0)
+    head(mut dst,mut n,c,fx,fz,y+1.505,j)
+    for k in 0..2 {
+        let side = k.to_f32()*2.0-1.0
+        let stride = phase.sin()*side
+        let lift = (phase.cos()*side).max(0.0)
+        let foot = shift(c,fx,fz,stride*0.281,side*0.098,floor+lift*0.124+0.083)
+        let knee = shift(c,fx,fz,stride*0.142+lift*0.12,side*0.098,y+0.394)
+        let hip = shift(c,fx,fz,0.0,side*0.093,y+0.78)
+        limb(mut dst,mut n,hip,knee,0.095,0.076,pants)
+        limb(mut dst,mut n,knee,foot,0.076,0.056,pants)
+        body(mut dst,mut n,foot.x+fx*0.049,foot.z+fz*0.049,fx,fz,0.132,0.069,foot.y-0.083,foot.y+0.01,32.0)
+        let shoulder = shift(c,fx,fz,0.0,side*0.187,y+1.282)
+        let elbow = shift(c,fx,fz,-0.055-stride*0.107,side*0.247,y+1.012)
+        let hand = shift(c,fx,fz,0.058-stride*0.18,side*0.251,y+0.784)
+        limb(mut dst,mut n,shoulder,elbow,0.076,0.069,coat)
+        limb(mut dst,mut n,elbow,hand,0.069,0.046,coat)
+        ring(mut dst,mut n,hand.x,hand.z,hand.y-0.091,hand.y+0.025,0.049,0.055,49.0+(j%3).to_f32())
+        if k == 1 && j%3 == 0 {
+            body(mut dst,mut n,hand.x,hand.z,fx,fz,0.16,0.082,hand.y-0.462,hand.y-0.16,34.0)
+            ring(mut dst,mut n,hand.x,hand.z,hand.y-0.16,hand.y-0.047,0.086,0.033,31.0)
+        }
+    }
+}
+
+// One loop on either side keeps the middle open for the camera. Spacing
+// stays constant within each loop, including the turns at the two ends.
+fn visitors(mut dst:[f32],mut n:u64,seconds:f32) {
+    for j in 0..58 {
+        let sign = (j%2).to_f32()*2.0-1.0
+        let t = seconds*(0.94+sign*0.13)+(j/2).to_f32()*152.0/29.0+sign*1.27+2.0
+        let cycle = t-152.0*(t/152.0).floor()
+        let leg = if cycle < 76.0 { cycle } else { cycle-76.0 }
+        let dir:f32 = if cycle < 76.0 { -1.0 } else { 1.0 }
+        // Semicircular turns keep the two walking lanes connected.
+        let angle = ((leg-74.46)/0.49).max(0.0).min(3.14159265)
+        let along = 20.0+dir*(leg.min(74.46)-37.23+0.49*angle.sin())
+        let c = plaza(along,sign*(1.55+dir*0.49*angle.cos()))
+        let forward = dir*angle.cos()
+        let across = -dir*sign*angle.sin()
+        shopper(mut dst,mut n,c,-0.64*forward+0.768*across,0.768*forward+0.64*across,t*5.2,j)
+    }
+}

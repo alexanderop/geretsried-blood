@@ -4,20 +4,26 @@ precision highp sampler2DShadow;
 in vec3 pos;
 in vec3 light;
 flat in float material;
-uniform sampler2D ortho, tower;
+uniform sampler2D ortho, tower, signs;
 uniform float clock;
 uniform sampler2D field;
 uniform sampler2DShadow depth;
 uniform mat4 sun;
 uniform int mode;
-uniform bool street;
+uniform bool street, shadowPass;
 out vec4 color;
 float noise(vec2 p){
     vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
     q+=dot(q,q.yzx+33.33);
     return fract((q.x+q.y)*q.z);
 }
+float hand(vec2 q,float angle,float radius,float thickness){
+    vec2 axis=vec2(sin(angle),cos(angle));
+    float d=length(q-axis*clamp(dot(q,axis),-.09,radius));
+    return 1.-smoothstep(thickness,thickness+max(.005,fwidth(d)),d);
+}
 void main(){
+    if(shadowPass){color=vec4(0.);return;}
     vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
     if(max(abs(pos.x),abs(pos.z))>220.01 || (pos.y<-.01 && material!=8.)) discard;
     float seed=fract(material);
@@ -162,6 +168,13 @@ void main(){
             }
             if(hall && abs(side)<.16 && abs(u)<2.06){
                 base=texture(tower,vec2(.5+u/4.,1.-pos.y/12.8)).rgb;
+                vec2 dial=vec2(u,pos.y-10.83);
+                if(length(dial)<.88){
+                    float mins=(night?1290.:dusk?1080.:610.)+clock*.5;
+                    float hands=max(hand(dial,mins*.104719755,.757,.036),hand(dial,mins*.008726646,.57,.047));
+                    base=mix(base,vec3(.113,.091,.073),hands);
+                    if(length(dial)<.073) base=vec3(.98,.75,.22);
+                }
                 glow=vec3(0.);
                 if(night) glow=base*.36;
             }
@@ -193,7 +206,7 @@ void main(){
         glow=base*.18+vec3(.23,.22,.17)*pow(max(0.,wave),8.);
     }else if(id>=17 && id<=20){
         base=id==17?vec3(.91,.18,.09):id==18?vec3(.035,.41,.42):id==19?vec3(.95,.57,.09):vec3(.22,.41,.7);
-        if(pos.y>2.3 && fract(dot(pos.xz,vec2(-.64,.768))*2.)<.44) base=vec3(.99,.93,.8);
+        if(pos.y>2.1 && fract(dot(pos.xz,vec2(-.64,.768))*2.)<.44) base=vec3(.99,.93,.8);
     }else if(id==21) base=vec3(.43,.23,.12);
     else if(id==27) base=vec3(.82,.59,.32);
     else if(id==28) base=vec3(.22,.216,.204);
@@ -201,6 +214,36 @@ void main(){
     else if(id==30) base=vec3(.45,.48,.49);
     else if(id==31) base=vec3(.41,.19,.082);
     else if(id==32) base=vec3(.063,.075,.09);
+    else if(id==33 || id==34){
+        vec2 st=pos.xz-vec2(81.,-48.);
+        float board=dot(st,vec2(-.64,.768));
+        float slat=fract(pos.y*7.);
+        float timber=.89+.09*sin(board*6.4+sin(pos.y*94.))+.07*grain;
+        base=(id==33?vec3(.54,.28,.14):vec3(.84,.59,.32))*timber;
+        if(slat<.06) base*=.5;
+    }
+    else if(id>=35 && id<=39){
+        base=id==35?vec3(.98,.085,.025):id==36?vec3(.98,.72,.07):
+             id==37?vec3(.43,.69,.08):id==38?vec3(.86,.29,.03):vec3(.38,.095,.24);
+        base*=.91+.14*grain;
+    }
+    else if(id>=40 && id<=43){
+        vec2 st=pos.xz-vec2(81.,-48.);
+        float t=dot(st,vec2(-.64,.768))/.999424;
+        float offset=mod(t+15.8,5.6)-2.8;
+        float dir=sign(dot(st,vec2(.768,.64)));
+        float v=clamp((2.59-pos.y)/.49,.005,.995);
+        base=texture(signs,vec2(.5+dir*offset/2.14,(float(id-40)+v)*.25)).rgb;
+        glow=base*(night?.76:.2);
+    }
+    else if(id==44) base=vec3(.96,.93,.84);
+    else if(id>=45 && id<=48) base=id==45?vec3(.11,.072,.054):id==46?vec3(.38,.17,.065):id==47?vec3(.77,.59,.32):vec3(.47,.43,.39);
+    else if(id>=49 && id<=51) base=id==49?vec3(.86,.59,.4):id==50?vec3(.6,.335,.207):vec3(.94,.703,.537);
+    else if(id>=52 && id<=58){
+        base=id==52?vec3(.18,.34,.52):id==53?vec3(.82,.31,.215):id==54?vec3(.97,.64,.18):
+            id==55?vec3(.21,.5,.38):id==56?vec3(.44,.234,.33):id==57?vec3(.82,.71,.55):vec3(.17,.22,.29);
+        if(id==57) base*=.62+.38*step(.45,fract(pos.y*13.));
+    }
     else if(id==25) base=vec3(.86,.81,.706)*(.87+.13*grain);
     else if(id==26) glow=vec3(1.,.79,.4);
     else if(id==23) base=vec3(.83,.035,.075);
@@ -235,8 +278,11 @@ void main(){
         float w=abs(dot(st,vec2(.768,.64)));
         float bulbs=abs(fract((t+13.)/5.6+.5)-.5);
         if(t> -15.8 && t<17.8 && w<6. && pos.y<3.3){
-            rgb+=vec3(.92,.44,.12)*(.68-bulbs)*(1.-smoothstep(3.8,6.,w));
-            if(id>=17 && id<=20) glow+=base*.52;
+            float pool=(.68-bulbs)*(1.-smoothstep(3.8,6.,w));
+            rgb+=vec3(.92,.44,.12)*pool*(id==0 || id==3 ? 1.0:.36);
+            if(id>=17 && id<=20) glow+=base*.29;
+            if(id>=33 && id<=39) glow+=base*.55;
+            if(id>=45) glow+=base*.21;
         }
         if(id==16) glow+=vec3(.05,.24,.31);
         if(id==25) glow+=base*.46;

@@ -3,6 +3,11 @@ namespace isar
 // Perspective at pedestrian height. Camera rows are right, up and forward.
 // The near and far planes are 0.15 and 500 metres.
 fn street_view(mut s:[f32],aspect:f32,action:i32,dx:f32,dy:f32) {
+    if action == 9 {
+        s[46] = -0.695
+        s[47] = -0.032
+        s[48] = 0.90
+    }
     if action == 8 {
         s[46] = if aspect < 0.8 { 1.1 } else { 1.04 }
         s[47] = 0.21
@@ -13,8 +18,11 @@ fn street_view(mut s:[f32],aspect:f32,action:i32,dx:f32,dy:f32) {
         s[47] = (s[47]+dy).max(-0.65).min(1.05)
     }
     if action == 3 { s[48] = (s[48]/(1.0+dy)).max(0.78).min(4.0) }
-    let a = s[46].cos()
-    let b = s[46].sin()
+    // Finish looking across the last stall instead of out of the market.
+    let turn = if s[49] == 2.0 { ((s[50]-26.0)/5.0).max(0.0).min(1.0) } else { 0.0 }
+    let heading = s[46]-1.12*turn*turn*(3.0-2.0*turn)
+    let a = heading.cos()
+    let b = heading.sin()
     let c = s[47].cos()
     let d = s[47].sin()
     let f = s[48]*1.25*aspect.min(1.0).max(0.55)
@@ -27,9 +35,10 @@ fn street_view(mut s:[f32],aspect:f32,action:i32,dx:f32,dy:f32) {
     s[3] = -b*c
     s[7] = d
     s[11] = -a*c
+    let eye = if s[49] == 2.0 { plaza(18.5-s[50],0.0) } else { p(35.05,0.0,16.7) }
     for j in 0..3 {
         let i = if j == 2 { 3 } else { j }
-        s[12+i] = -(s[i]*35.05+s[4+i]*1.72+s[8+i]*16.7)
+        s[12+i] = -(s[i]*eye.x+s[4+i]*1.72+s[8+i]*eye.z)
     }
     for j in 0..4 { s[4*j+2] = s[4*j+3]*1.0006 }
     s[14] -= 0.30009

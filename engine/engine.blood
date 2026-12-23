@@ -191,12 +191,19 @@ pub fn cars(src:[f32],mut dst:[f32],seconds:f32) -> u32 {
 // Camera state follows the two projection matrices in the host-owned frame buffer.
 @export("view")
 pub fn view(mut state:[f32],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mode:i32) {
-    if action == 8 { state[49] = 1.0 }
+    if action == 8 || action == 9 {
+        state[49] = if action == 9 { 2.0 } else { 1.0 }
+        state[50] = 0.0
+    }
     if action == 0 || action == 5 || action == 6 { state[49] = 0.0 }
     if state[49] > 0.0 {
+        let walk = state[49] == 2.0
+        if walk && action == 4 { state[50] = (state[50]+dt*1.08).min(31.0) }
+        if walk && action == 10 { state[50] = dx.max(0.0).min(31.0) }
         street_view(mut state,aspect,action,dx,dy)
         let altitude:f32 = if mode == 0 { 1.02 } else { 0.42 }
-        frame(mut state[16..32],0.51,altitude,110.0,1.0,24.0,8.0)
+        let centre = if walk { plaza(0.0,0.0) } else { p(24.0,0.0,8.0) }
+        frame(mut state[16..32],0.51,altitude,110.0,1.0,centre.x,centre.z)
         return
     }
     if action == 0 {

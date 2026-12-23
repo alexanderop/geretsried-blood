@@ -10,7 +10,6 @@
 <circle cx="200" cy="200" r="107" fill="#e6d9bb" stroke="#503c2f" stroke-width="6"/>
 <circle cx="200" cy="200" r="78" fill="none" stroke="#906b38" stroke-width="5"/>
 <use href="#quarter"/><use href="#quarter" transform="rotate(90 200 200)"/><use href="#quarter" transform="rotate(180 200 200)"/><use href="#quarter" transform="rotate(270 200 200)"/>
-<path d="M146 166L200 200 269 152" stroke="#292433" stroke-width="9" fill="none"/><circle cx="200" cy="200" r="11" fill="#d59823"/>
 <text x="200" y="382" font-family="serif" text-anchor="middle" font-size="46" letter-spacing="3" fill="#473d38">RATHAUS</text>
 <path d="M120 522Q200 362 280 522Z" fill="#e2bb83" stroke="#af8044" stroke-width="7"/>
 <rect x="121" y="526" width="158" height="228" fill="#253541" stroke="#cf9958" stroke-width="16"/>

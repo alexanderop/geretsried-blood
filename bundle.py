@@ -7,7 +7,7 @@ html = (root/'index.html').read_text()
 css = (root/'style.css').read_text()
 js = (root/'host.js').read_text()
 assets = {name:base64.b64encode((root/name).read_bytes()).decode()
-          for name in ['city.wasm','district.bin','aerial.jpg','tower.svg','city.vert','city.frag']}
+          for name in ['city.wasm','district.bin','aerial.jpg','tower.svg','signs.svg','city.vert','city.frag']}
 inline = 'const assets='+json.dumps(assets)+'''
 async function load(path,binary=false) {
   const bytes=Uint8Array.from(atob(assets[path]),c=>c.charCodeAt(0))

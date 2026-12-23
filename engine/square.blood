@@ -15,49 +15,7 @@ fn square(mut dst:[f32],mut n:u64) {
         body(mut dst,mut n,c.x,c.z,-0.64,0.768,length,width,0.0,0.18,15.0)
         strip(mut dst,mut n,c.x,0.19,c.z,-0.64,0.768,length-0.12,width-0.12,16.0)
     }
-    for j in 0..12 {
-        let side:f32 = if j%2 == 0 { 1.0 } else { -1.0 }
-        let c = plaza((j/2).to_f32()*5.6-13.0,side*4.1)
-        let m = 17.0+(j%4).to_f32()
-        body(mut dst,mut n,c.x,c.z,-0.64,0.768,1.74,0.83,0.1,1.04,21.0)
-        for k in 0..4 {
-            let a = (k%2).to_f32()*2.0-1.0
-            let b = (k/2).to_f32()*2.0-1.0
-            ring(mut dst,mut n,c.x-1.0*a+0.57*b,c.z+1.2*a+0.48*b,1.0,2.62,0.052,0.052,11.0)
-            let x = c.x+(k.to_f32()-1.5)*0.51
-            let z = c.z-(k.to_f32()-1.5)*0.61
-            body(mut dst,mut n,x,z,-0.64,0.768,0.34,0.61,1.04,1.23,17.0+((k+j)%4).to_f32())
-        }
-        for k in 0..2 {
-            let sign = k.to_f32()*2.0-1.0
-            let dx = 1.12*sign
-            let dz = 0.94*sign
-            quad(mut dst,mut n,p(c.x-1.28,3.2,c.z+1.536),p(c.x+1.28,3.2,c.z-1.536),
-                p(c.x+1.28+dx,2.41,c.z-1.536+dz),p(c.x-1.28+dx,2.41,c.z+1.536+dz),m)
-        }
-    }
-}
-
-fn visitors(mut dst:[f32],mut n:u64,seconds:f32) {
-    for j in 0..58 {
-        let t = seconds*(0.66+(j%7).to_f32()*0.1)+j.to_f32()*11.87
-        let cycle = t-152.0*(t/152.0).floor()
-        let along = (cycle-76.0).abs()-18.0
-        let c = plaza(along,(j%6).to_f32()*0.68-1.7+0.24*(t*0.52).sin())
-        strip(mut dst,mut n,c.x-0.19,0.152,c.z-0.32,0.49,0.87,0.7,0.26,24.0)
-        let walk = (t*5.2).sin()*0.16
-        let y = 0.13+0.04*walk.abs()
-        for k in 0..2 {
-            let side = k.to_f32()*2.0-1.0
-            let dx = (0.09-0.64*walk)*side
-            let dz = (0.07+0.768*walk)*side
-            body(mut dst,mut n,c.x+dx,c.z+dz,1.0,0.0,0.08,0.08,y,y+0.72,11.0)
-            body(mut dst,mut n,c.x+side*0.2-dx*0.45,c.z+side*0.17-dz*0.45,1.0,0.0,0.068,0.068,y+0.68,y+1.24,22.0)
-        }
-        ring(mut dst,mut n,c.x,c.z,y+0.64,y+1.34,0.21,0.235,17.0+(j%4).to_f32())
-        ring(mut dst,mut n,c.x,c.z,y+1.34,y+1.65,0.135,0.17,22.0)
-        ring(mut dst,mut n,c.x,c.z,y+1.58,y+1.76,0.182,0.064,21.0)
-    }
+    for j in 0..12 { stall(mut dst,mut n,j) }
 }
 
 // A layered, irregular crown with a denser upper surface.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="960" viewBox="0 0 1024 960">
+<defs>
+<g id="frame">
+<rect width="1024" height="240" fill="#94603a"/>
+<rect x="14" y="14" width="996" height="212" fill="#1c3433" stroke="#432e22" stroke-width="6"/>
+<rect x="29" y="29" width="966" height="182" fill="none" stroke="#e0c58d" stroke-width="3"/>
+<path d="M66 120h110m672 0h110" stroke="#eee3bb" stroke-width="4"/>
+<path d="M105 120l16 -15 16 15-16 15zm780 0 16 -15 16 15-16 15z" fill="#d8bb75"/>
+</g></defs>
+<use href="#frame"/><use href="#frame" y="240"/><use href="#frame" y="480"/><use href="#frame" y="720"/>
+<g fill="#fff5da" font-family="Georgia,serif" font-size="94" text-anchor="middle" font-weight="bold">
+<text x="512" y="151">Obsthof</text>
+<text x="512" y="391">Gemüse</text>
+<text x="512" y="631">Marktfrisch</text>
+<text x="512" y="871">Hofladen</text>
+</g></svg>

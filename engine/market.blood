@@ -1,0 +1,68 @@
+namespace isar
+
+fn counter(mut dst:[f32],mut n:u64,t:f32,s:f32,l:f32,w:f32,y:f32,h:f32,m:f32) {
+    let c = plaza(t,s)
+    body(mut dst,mut n,c.x,c.z,-0.64,0.768,l,w,y,h,m)
+}
+
+fn stall(mut dst:[f32],mut n:u64,j:u64) {
+    let side:f32 = if j%2 == 0 { 1.0 } else { -1.0 }
+    let t = (j/2).to_f32()*5.6-13.0
+    let m = 17.0+((j*3+j/2)%4).to_f32()
+    let kind = (j+j/2)%4
+    counter(mut dst,mut n,t,side*3.47,1.76,0.43,0.13,0.96,33.0)
+    counter(mut dst,mut n,t,side*3.47,1.81,0.46,0.96,1.02,31.0)
+    for k in 0..2 {
+        let sign = k.to_f32()*2.0-1.0
+        let outer = side*4.1+sign*1.46
+        let a = plaza(t-2.0,outer)
+        let b = plaza(t+2.0,outer)
+        let c = plaza(t+2.0,side*4.1)
+        let d = plaza(t-2.0,side*4.1)
+        quad(mut dst,mut n,p(a.x,2.41,a.z),p(b.x,2.41,b.z),p(c.x,3.2,c.z),p(d.x,3.2,d.z),m)
+        quad(mut dst,mut n,p(a.x,2.41,a.z),p(b.x,2.41,b.z),p(b.x,2.16,b.z),p(a.x,2.16,a.z),m)
+        for f in 0..2 {
+            let post = plaza(t+sign*1.74,side*(3.14+f.to_f32()*2.0))
+            ring(mut dst,mut n,post.x,post.z,0.1,2.7,0.042,0.042,31.0)
+        }
+    }
+    // Painted sign just above the entrance. The material selects one atlas row.
+    let a = plaza(t-1.07,side*2.628)
+    let b = plaza(t+1.07,side*2.628)
+    quad(mut dst,mut n,p(a.x,2.1,a.z),p(b.x,2.1,b.z),p(b.x,2.59,b.z),p(a.x,2.59,a.z),40.0+kind.to_f32())
+    for k in 0..4 {
+        let centre = t+(k.to_f32()-1.5)*0.84
+        counter(mut dst,mut n,centre,side*3.48,0.39,0.36,1.02,1.137,34.0)
+        for f in 0..12 {
+            let c = plaza(centre+((f%4).to_f32()-1.5)*0.18,side*(3.3+(f/4).to_f32()*0.18))
+            let top = 1.235+0.026*((j+k+f*7).to_f32()).sin()
+            let fruit = 35.0+((kind*2+k/2)%5).to_f32()
+            ring(mut dst,mut n,c.x,c.z,1.126,top-0.045,0.067,0.09,fruit)
+            ring(mut dst,mut n,c.x,c.z,top-0.045,top,0.09,0.037,fruit)
+        }
+    }
+    // Vendor and apron behind the counter.
+    let seller = plaza(t+0.28,side*4.29)
+    ring(mut dst,mut n,seller.x,seller.z,0.65,1.49,0.23,0.26,44.0)
+    counter(mut dst,mut n,t+0.28,side*4.055,0.154,0.024,0.78,1.42,m)
+    head(mut dst,mut n,seller,-side*0.768,-side*0.64,1.655,j)
+    for k in 0..2 {
+        let x = t+0.28+(k.to_f32()*2.0-1.0)*0.26
+        counter(mut dst,mut n,x,side*4.22,0.071,0.09,1.12,1.43,44.0)
+        counter(mut dst,mut n,x,side*4.02,0.071,0.21,1.1,1.23,22.0)
+    }
+}
+
+test "market route advances in metres, holds while paused and resets on re-entry" {
+    let camera = [0.0f32; 51]
+    view(mut camera,1.6,0.0,9,0.0,0.0,0)
+    view(mut camera,1.6,1.0,4,0.0,0.0,0)
+    assert camera[50] == 1.08
+    view(mut camera,1.6,0.0,10,39.0,0.0,0)
+    view(mut camera,1.6,0.0,4,0.0,0.0,0)
+    assert camera[50] == 31.0
+    view(mut camera,1.6,0.0,9,0.0,0.0,0)
+    assert camera[50] == 0.0
+    view(mut camera,1.6,0.0,0,0.0,0.0,0)
+    assert camera[49] == 0.0
+}

@@ -21,7 +21,7 @@ async function start(){
     return [ptr,length]
   }
   const input=allocate(raw.byteLength/4), city=allocate(2048*1024)
-  const traffic=allocate(262144), state=allocate(50)
+  const traffic=allocate(524288), state=allocate(51)
   const floats = ([ptr,len],count=len) => new Float32Array(e.memory.buffer,ptr,count)
   floats(input).set(new Float32Array(raw))
   const count=e.mesh(...input,...city)
@@ -48,7 +48,7 @@ async function start(){
     new Uint8Array(e.memory.buffer,field[0],field[1]*4))
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
   gl.uniform1i(uniform('field'),1)
-  for(const [unit,name,file,type] of [[2,'ortho','aerial.jpg','image/jpeg'],[3,'tower','tower.svg','image/svg+xml']]){
+  for(const [unit,name,file,type] of [[2,'ortho','aerial.jpg','image/jpeg'],[3,'tower','tower.svg','image/svg+xml'],[4,'signs','signs.svg','image/svg+xml']]){
     const image=new Image()
     image.src=URL.createObjectURL(new Blob([await load(file,true)],{type}))
     await image.decode()
@@ -60,6 +60,7 @@ async function start(){
     URL.revokeObjectURL(image.src)
   }
   const clock=uniform('clock')
+  const shadowPass=uniform('shadowPass')
   gl.activeTexture(gl.TEXTURE0)
   const fixed=gl.createBuffer(), moving=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,fixed)
@@ -97,16 +98,24 @@ async function start(){
     e.view(...state,canvas.width/canvas.height,dt,4,0,0,mode)
     const light=matrices.subarray(16,32)
     gl.uniformMatrix4fv(sun,false,light)
-    gl.uniform1i(street,matrices[49])
+    gl.uniform1i(street,matrices[49]>0?1:0)
+    if(matrices[49]===2) walk.value=matrices[50]
     gl.uniform1i(modeId,mode)
     gl.uniform1f(clock,time)
-    if(dirty){
+    const dynamic=e.cars(...input,...traffic,time)
+    gl.bindBuffer(gl.ARRAY_BUFFER,moving)
+    gl.bufferData(gl.ARRAY_BUFFER,floats(traffic,dynamic*4),gl.STREAM_DRAW)
+    const marketWalk=matrices[49]===2
+    if(dirty || marketWalk){
+      gl.uniform1i(shadowPass,1)
       gl.bindTexture(gl.TEXTURE_2D,null)
       gl.bindFramebuffer(gl.FRAMEBUFFER,target)
       gl.viewport(0,0,size,size)
       gl.clear(gl.DEPTH_BUFFER_BIT)
       gl.uniformMatrix4fv(camera,false,light)
       draw(fixed,count)
+      if(marketWalk) draw(moving,dynamic)
+      gl.uniform1i(shadowPass,0)
       gl.bindFramebuffer(gl.FRAMEBUFFER,null)
       gl.bindTexture(gl.TEXTURE_2D,depth)
       dirty=false
@@ -115,11 +124,8 @@ async function start(){
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     gl.uniformMatrix4fv(camera,false,matrices.subarray(0,16))
     draw(fixed,count)
-    const cars=e.cars(...input,...traffic,time)
-    gl.bindBuffer(gl.ARRAY_BUFFER,moving)
-    gl.bufferData(gl.ARRAY_BUFFER,floats(traffic,cars*4),gl.STREAM_DRAW)
-    draw(moving,cars)
-    if(!frames) $('#stats').textContent=((count+cars)/3).toLocaleString('en-US')+' triangles'
+    draw(moving,dynamic)
+    if(!frames) $('#stats').textContent=((count+dynamic)/3).toLocaleString('en-US')+' triangles'
     frames++
     if(now-sample>=1000){
       $('#fps').textContent=running?Math.round(frames*1000/(now-sample)):'–'
@@ -179,17 +185,27 @@ async function start(){
     request()
   }
   $('#play').onclick=()=>{running=!running;playback()}
+  const walk=$('#walk')
+  walk.oninput=()=>{
+    if(running){running=false;playback()}
+    inputEvent(10,Number(walk.value))
+  }
   const views=document.querySelectorAll('[data-view]')
   function selectView(id){
     for(const button of views) button.setAttribute('aria-pressed',String(Number(button.dataset.view)===id))
     dirty=true
-    document.body.classList.toggle('street',id===8)
-    $('.hint').textContent=id===8?'Drag to look around · Scroll to zoom':'Drag to orbit · Scroll to zoom · Shift + drag to pan'
-    $('header p').textContent=id===8?'Karl-Lederer-Platz · Street level':id===5?'Karl-Lederer-Platz · Rathaus':id===6?'Tuesday market · Simulation':'Rathaus district · 440 × 440 m'
+    document.body.classList.toggle('street',id>=8)
+    $('#route').hidden=id!==9
+    $('.hint').textContent=id>=8?'Drag to look around · Scroll to zoom':'Drag to orbit · Scroll to zoom · Shift + drag to pan'
+    $('header p').textContent=id===9?'Grüner Markt · Simulated walk':id===8?'Karl-Lederer-Platz · Street level':id===5?'Karl-Lederer-Platz · Rathaus':id===6?'Tuesday market · Simulation':'Rathaus district · 440 × 440 m'
     inputEvent(id===7?0:id,running?0:1)
   }
   for(const button of views) button.onclick=()=>selectView(Number(button.dataset.view))
   $('#reset').onclick=()=>selectView(7)
+  if(location.hash==='#market'){
+    modes[0].click()
+    selectView(9)
+  }
   if(location.hash==='#street'){
     modes[0].click()
     selectView(8)
