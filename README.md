@@ -1,5 +1,7 @@
 # Geretsried Blood
 
+[Explore Geretsried in 3D](https://alexanderop.github.io/geretsried-blood/)
+
 Open **Geretsried.html** in a WebGL 2 browser. It contains the release Wasm, shaders,
 district data and browser host. It works offline. For local development run `pnpm dev` and open
 [the source version](http://127.0.0.1:14583/).
