@@ -6,6 +6,7 @@ root = Path(__file__).parent
 source = root / "src/data/towns"
 atlas = json.loads((source / "geretsried.json").read_text())
 hall = next(p for p in atlas["places"] if p["id"] == "rathaus-geretsried")
+blocks = {p["building"] for p in atlas["places"] if p["id"] in {"edeka", "karl-13"} and "building" in p}
 raw = gzip.decompress((source / "geretsried.bin").read_bytes())
 end = 4 + int.from_bytes(raw[:4], "little")
 meta = json.loads(raw[4:end])
@@ -41,7 +42,7 @@ for i, ((nv,nt),(x,y,z)) in enumerate(zip(read("buildingCounts",2),read("buildin
             idx += next(indices)[0]
             a,b,c = pts[idx]
             face.extend((a,c-low,b))
-        if use: emit(1.99999 if i==hall["building"] else 1+0.98*((i*0.618034)%1),*face)
+        if use: emit(1.99999 if i==hall["building"] else 1.985 if i in blocks else 1+0.98*((i*0.618034)%1),*face)
 points = read("roadPoints",2)
 for i,(kind,width,n) in enumerate(read("roads",3)):
     path = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]

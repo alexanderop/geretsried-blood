@@ -1,0 +1,175 @@
+namespace isar
+
+// Perspective at pedestrian height. Camera rows are right, up and forward.
+// The near and far planes are 0.15 and 500 metres.
+fn street_view(mut s:[f32],aspect:f32,action:i32,dx:f32,dy:f32) {
+    if action == 8 {
+        s[46] = if aspect < 0.8 { 1.1 } else { 1.04 }
+        s[47] = 0.21
+        s[48] = 1.0
+    }
+    if action == 1 || action == 2 {
+        s[46] += dx*1.35
+        s[47] = (s[47]+dy).max(-0.65).min(1.05)
+    }
+    if action == 3 { s[48] = (s[48]/(1.0+dy)).max(0.78).min(4.0) }
+    let a = s[46].cos()
+    let b = s[46].sin()
+    let c = s[47].cos()
+    let d = s[47].sin()
+    let f = s[48]*1.25*aspect.min(1.0).max(0.55)
+    s[0] = a*f/aspect
+    s[4] = 0.0
+    s[8] = -b*f/aspect
+    s[1] = b*d*f
+    s[5] = c*f
+    s[9] = a*d*f
+    s[3] = -b*c
+    s[7] = d
+    s[11] = -a*c
+    for j in 0..3 {
+        let i = if j == 2 { 3 } else { j }
+        s[12+i] = -(s[i]*35.05+s[4+i]*1.72+s[8+i]*16.7)
+    }
+    for j in 0..4 { s[4*j+2] = s[4*j+3]*1.0006 }
+    s[14] -= 0.30009
+}
+
+// Tower face origin. Positive u runs towards Graslitzer Straße, v into the square.
+fn front(u:f32,v:f32,y:f32) -> P {
+    p(18.6+0.515*u+0.857*v,y,10.3-0.857*u+0.515*v)
+}
+fn beam(mut dst:[f32],mut n:u64,u:f32,v:f32,l:f32,w:f32,y:f32,h:f32,m:f32) {
+    let c = front(u,v,0.0)
+    body(mut dst,mut n,c.x,c.z,0.515,-0.857,l,w,y,h,m)
+}
+fn bay(i:u64) -> f32 {
+    if i < 3 { -9.35+i.to_f32()*2.68 } else { 4.1+(i-3).to_f32()*2.82 }
+}
+fn trim(mut dst:[f32],mut n:u64) {
+    for j in 0..2 {
+        let left = j == 0
+        let u:f32 = if left { -6.52 } else { 12.33 }
+        let length:f32 = if left { 4.6 } else { 10.37 }
+        beam(mut dst,mut n,u,-1.89,length,0.24,9.81,10.03,27.0)
+        beam(mut dst,mut n,u,-1.78,length,0.33,10.03,10.16,28.0)
+        beam(mut dst,mut n,u,-1.65,length,0.44,10.16,10.29,29.0)
+        let pipe = front(if left { -10.19 } else { 21.81 },-1.68,0.0)
+        ring(mut dst,mut n,pipe.x,pipe.z,0.0,10.15,0.078,0.078,28.0)
+        let lantern = front(if left { -1.54 } else { 1.54 },0.3,0.0)
+        ring(mut dst,mut n,lantern.x,lantern.z,3.32,3.76,0.09,0.17,13.0)
+        ring(mut dst,mut n,lantern.x,lantern.z,3.76,3.96,0.21,0.04,28.0)
+        beam(mut dst,mut n,if left { -1.54 } else { 1.54 },0.16,0.044,0.18,3.29,3.35,28.0)
+    }
+    for i in 0..10 {
+        let u = bay(i)
+        for j in 0..2 {
+            let y = 0.96+j.to_f32()*3.92
+            beam(mut dst,mut n,u,-1.76,0.77,0.16,y-0.09,y+0.02,27.0)
+        }
+    }
+    ring(mut dst,mut n,16.8,9.2,16.6,18.05,0.042,0.025,28.0)
+    ring(mut dst,mut n,16.8,9.2,16.83,17.13,0.105,0.085,27.0)
+    beam(mut dst,mut n,0.0,-2.1,0.48,0.045,17.56,17.64,28.0)
+}
+
+// Short tubes in a plane parallel to the façade. Used for bicycle frames,
+// tyres and the arms of the stone water carriers.
+fn rod(mut dst:[f32],mut n:u64,u:f32,v:f32,y:f32,x:f32,h:f32,r:f32,m:f32) {
+    let len = ((x-u)*(x-u)+(h-y)*(h-y)).sqrt()
+    let du = r*(h-y)/len
+    let dy = r*(u-x)/len
+    quad(mut dst,mut n,front(u+du,v,y+dy),front(x+du,v,h+dy),
+        front(x-du,v,h-dy),front(u-du,v,y-dy),m)
+    quad(mut dst,mut n,front(u,v+r,y),front(x,v+r,h),front(x,v-r,h),front(u,v-r,y),m)
+}
+fn cycle(mut dst:[f32],mut n:u64,u:f32,v:f32,m:f32) {
+    for k in 0..2 {
+        let c = u-0.545+k.to_f32()*1.09
+        for j in 0..24 {
+            let a = j.to_f32()*0.2617994
+            let b = a+0.2617994
+            let x = c+0.343*a.cos()
+            let y = 0.365+0.343*a.sin()
+            rod(mut dst,mut n,x,v,y,c+0.343*b.cos(),0.365+0.343*b.sin(),0.026,32.0)
+            if j%2 == 0 { rod(mut dst,mut n,c,v,0.365,x,y,0.005,30.0) }
+        }
+        rod(mut dst,mut n,c,v,0.365,u,0.32,0.021,m)
+    }
+    rod(mut dst,mut n,u-0.545,v,0.365,u-0.16,0.85,0.021,m)
+    rod(mut dst,mut n,u-0.2,v,0.98,u,0.32,0.025,m)
+    rod(mut dst,mut n,u-0.17,v,0.84,u+0.34,0.78,0.023,m)
+    rod(mut dst,mut n,u,v,0.32,u+0.34,0.78,0.026,m)
+    rod(mut dst,mut n,u+0.54,v,0.365,u+0.29,1.08,0.022,28.0)
+    beam(mut dst,mut n,u-0.2,v,0.115,0.07,0.955,1.015,32.0)
+    beam(mut dst,mut n,u+0.29,v,0.025,0.29,1.055,1.096,32.0)
+}
+
+fn furniture(mut dst:[f32],mut n:u64) {
+    for j in 0..3 {
+        let u:f32 = if j == 0 { -6.0 } else { 6.8+6.6*(j-1).to_f32() }
+        for k in 0..4 {
+            beam(mut dst,mut n,u,-0.79+0.145*k.to_f32(),1.42,0.064,0.45,0.51,31.0)
+        }
+        for k in 0..2 {
+            beam(mut dst,mut n,u,-0.84,1.42,0.038,0.67+0.16*k.to_f32(),0.8+0.16*k.to_f32(),31.0)
+            let x = u-1.11+2.22*k.to_f32()
+            beam(mut dst,mut n,x,-0.59,0.045,0.21,0.0,0.46,28.0)
+            beam(mut dst,mut n,x,-0.91,0.034,0.038,0.22,0.97,28.0)
+        }
+    }
+    cycle(mut dst,mut n,-8.93,-0.29,28.0)
+    cycle(mut dst,mut n,18.64,-0.19,29.0)
+    cycle(mut dst,mut n,19.1,0.35,32.0)
+    cycle(mut dst,mut n,17.2,0.2,30.0)
+    for k in 0..7 {
+        let c = front(7.7+k.to_f32()*2.13,11.9,0.0)
+        ring(mut dst,mut n,c.x,c.z,0.08,0.95,0.062,0.058,30.0)
+        ring(mut dst,mut n,c.x,c.z,0.95,0.98,0.058,0.0,30.0)
+    }
+    for j in 0..2 {
+        let c = front(if j == 0 { -2.75 } else { 17.4 },8.15,0.0)
+        ring(mut dst,mut n,c.x,c.z,0.05,5.63,0.068,0.045,28.0)
+        ring(mut dst,mut n,c.x,c.z,5.61,5.67,0.33,0.35,13.0)
+        ring(mut dst,mut n,c.x,c.z,5.67,5.77,0.37,0.36,28.0)
+        ring(mut dst,mut n,c.x,c.z,5.77,5.8,0.36,0.0,28.0)
+    }
+    for j in 0..3 {
+        let c = front(if j == 0 { -11.2 } else { 10.1+6.3*(j-1).to_f32() },4.1,0.0)
+        ring(mut dst,mut n,c.x,c.z,0.07,0.86,0.42,0.56,30.0)
+        ring(mut dst,mut n,c.x,c.z,0.86,1.18,0.58,0.26,6.45)
+        for k in 0..24 {
+            let a = k.to_f32()*2.39996
+            let r = 0.29+0.30*(a*1.71).sin()
+            let h = 1.21-r*0.42
+            ring(mut dst,mut n,c.x+a.cos()*r,c.z+a.sin()*r,h-0.09,h+0.09,0.126,0.06,23.0)
+        }
+    }
+}
+
+fn forecourt_zone(x:f32,z:f32) -> bool {
+    let u = (x-18.6)*0.515-(z-10.3)*0.857
+    let v = (x-18.6)*0.857+(z-10.3)*0.515
+    u > -13.5 && u < 24.5 && v > -2.0 && v < 18.0
+}
+
+test "street camera projects the clock ahead and the eye at zero depth" {
+    let s = [0.0f32; 50]
+    street_view(mut s,1.6,8,0.0,0.0)
+    let w = s[3]*18.6+s[7]*10.8+s[11]*10.3+s[15]
+    assert w > 15.0 && w < 24.0
+    assert (s[3]*35.05+s[7]*1.72+s[11]*16.7+s[15]).abs() < 0.001
+    assert forecourt_zone(26.0,14.4)
+    assert !forecourt_zone(-70.0,86.0)
+}
+
+// Narrow rill leading away from the water carriers along the forecourt.
+fn channel(mut dst:[f32],mut n:u64) {
+    let c = front(10.0,9.12,0.0)
+    strip(mut dst,mut n,c.x,0.163,c.z,0.515,-0.857,9.43,0.46,15.0)
+    strip(mut dst,mut n,c.x,0.171,c.z,0.515,-0.857,9.42,0.39,16.0)
+    for k in 0..2 {
+        let v = 9.12+(k.to_f32()*2.0-1.0)*0.433
+        beam(mut dst,mut n,10.0,v,9.43,0.041,0.02,0.2,15.0)
+    }
+}

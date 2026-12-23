@@ -41,7 +41,7 @@ pnpm check
 ```
 
 The check runs Blood tests, crops the district, compiles the engine, bundles the
-offline file and visits all three camera presets at desktop and phone widths.
+offline file and visits all four camera presets at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
@@ -90,3 +90,19 @@ as town.tif and run the following command before bundling.
 sips -s format jpeg -s formatOptions 91 --cropToHeightWidth 1100 1100 \
   --cropOffset 1242 235 town.tif --out aerial.jpg
 ```
+
+## Street-level reference
+
+Open [Street level](https://alexanderop.github.io/geretsried-blood/#street)
+for a perspective view of the Rathaus from the square. Drag or use arrow keys to
+look around, scroll or pinch to zoom. This is a fixed viewpoint in the simulated
+scene. Return to District for the aerial orbit.
+
+The tower and roof follow the survey. The façade bays, arches, vents, gutters,
+planters, bicycle racks, lamps and water channel are hand-modelled approximations.
+Visual references include September 2023 Street View at
+[8 Karl-Lederer-Platz](https://www.google.com/maps/@?api=1&map_action=pano&pano=4MYqDA-I8mL2zLtrR9zNhA&heading=300&pitch=3)
+and [2 Graslitzer Straße](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.8745185,11.4655046&heading=267&pitch=4).
+The [view towards the square](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87430,11.46533&heading=42&pitch=4)
+informed the glass-fronted blocks. The adjoining streets and façades remain
+simplified. No Street View pixels are bundled or fetched by the application.

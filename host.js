@@ -21,7 +21,7 @@ async function start(){
     return [ptr,length]
   }
   const input=allocate(raw.byteLength/4), city=allocate(2048*1024)
-  const traffic=allocate(262144), state=allocate(46)
+  const traffic=allocate(262144), state=allocate(50)
   const floats = ([ptr,len],count=len) => new Float32Array(e.memory.buffer,ptr,count)
   floats(input).set(new Float32Array(raw))
   const count=e.mesh(...input,...city)
@@ -40,6 +40,7 @@ async function start(){
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const uniform=name=>gl.getUniformLocation(program,name)
+  const street=uniform('street')
   const camera=uniform('camera'), sun=uniform('sun'), modeId=uniform('mode')
   gl.activeTexture(gl.TEXTURE1)
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture())
@@ -96,6 +97,7 @@ async function start(){
     e.view(...state,canvas.width/canvas.height,dt,4,0,0,mode)
     const light=matrices.subarray(16,32)
     gl.uniformMatrix4fv(sun,false,light)
+    gl.uniform1i(street,matrices[49])
     gl.uniform1i(modeId,mode)
     gl.uniform1f(clock,time)
     if(dirty){
@@ -180,11 +182,18 @@ async function start(){
   const views=document.querySelectorAll('[data-view]')
   function selectView(id){
     for(const button of views) button.setAttribute('aria-pressed',String(Number(button.dataset.view)===id))
-    $('header p').textContent=id===5?'Karl-Lederer-Platz · Rathaus':id===6?'Tuesday market · Simulation':'Rathaus district · 440 × 440 m'
+    dirty=true
+    document.body.classList.toggle('street',id===8)
+    $('.hint').textContent=id===8?'Drag to look around · Scroll to zoom':'Drag to orbit · Scroll to zoom · Shift + drag to pan'
+    $('header p').textContent=id===8?'Karl-Lederer-Platz · Street level':id===5?'Karl-Lederer-Platz · Rathaus':id===6?'Tuesday market · Simulation':'Rathaus district · 440 × 440 m'
     inputEvent(id===7?0:id,running?0:1)
   }
   for(const button of views) button.onclick=()=>selectView(Number(button.dataset.view))
   $('#reset').onclick=()=>selectView(7)
+  if(location.hash==='#street'){
+    modes[0].click()
+    selectView(8)
+  }
   playback()
 }
 start().catch(err=>{$('#error').textContent=err.message;console.error(err)})

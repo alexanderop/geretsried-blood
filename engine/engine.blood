@@ -99,6 +99,7 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
                 while offset < len {
                     let lx = x+u*offset-v*w
                     let lz = z+v*offset+u*w
+                    if forecourt_zone(lx,lz) { offset += 31.0; continue }
                     ring(mut dst,mut n,lx,lz,0.0,4.7,0.095,0.08,11.0)
                     ring(mut dst,mut n,lx,lz,4.7,5.25,0.36,0.0,13.0)
                     offset += 31.0
@@ -124,6 +125,8 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
             }
         }
     }
+    furniture(mut dst,mut n)
+    trim(mut dst,mut n)
     forecourt(mut dst,mut n)
     square(mut dst,mut n)
     (n/4).to_u32()
@@ -165,6 +168,7 @@ pub fn cars(src:[f32],mut dst:[f32],seconds:f32) -> u32 {
             let x = src[i+1]+dx/len*a-v*1.35
             let z = src[i+2]+dz/len*a+u*1.35
             if r >= len || x.abs() > 217.0 || z.abs() > 217.0 { continue }
+            if forecourt_zone(x,z) { continue }
             let plaza_offset = (x-81.0)*0.768+(z+48.0)*0.64
             if plaza_offset.abs() < 12.0 && z > -71.0 && z < 11.0 { continue }
             body(mut dst,mut n,x,z,u,v,2.1,0.92,0.18,1.04,9.0+j.to_f32())
@@ -187,6 +191,14 @@ pub fn cars(src:[f32],mut dst:[f32],seconds:f32) -> u32 {
 // Camera state follows the two projection matrices in the host-owned frame buffer.
 @export("view")
 pub fn view(mut state:[f32],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mode:i32) {
+    if action == 8 { state[49] = 1.0 }
+    if action == 0 || action == 5 || action == 6 { state[49] = 0.0 }
+    if state[49] > 0.0 {
+        street_view(mut state,aspect,action,dx,dy)
+        let altitude:f32 = if mode == 0 { 1.02 } else { 0.42 }
+        frame(mut state[16..32],0.51,altitude,110.0,1.0,24.0,8.0)
+        return
+    }
     if action == 0 {
         state[32] = 0.62
         state[33] = 0.73
@@ -268,6 +280,10 @@ fn paint(mut field:[u8],x:f32,z:f32,r:f32,channel:u64) {
 @export("lighting")
 pub fn lighting(src:[f32],mut field:[u8]) {
     for j in 0..field.len() { field[j] = 0 }
+    for u in [-2.75f32,17.4f32] {
+        let lamp = front(u,8.15,0.0)
+        paint(mut field,lamp.x,lamp.z,11.0,1)
+    }
     for k in 0..src.len()/10 {
         let i = k*10
         let x = src[i+1]
@@ -281,7 +297,9 @@ pub fn lighting(src:[f32],mut field:[u8]) {
             let t = lamp_start(src[i+7])
             while t < len {
                 let w = src[i+5]
-                paint(mut field,x+(t*dx-w*dz)/len,z+(t*dz+w*dx)/len,14.0,1)
+                let lx = x+(t*dx-w*dz)/len
+                let lz = z+(t*dz+w*dx)/len
+                if !forecourt_zone(lx,lz) { paint(mut field,lx,lz,14.0,1) }
                 t += 31.0
             }
         } else if src[i] < 2.0 {

@@ -21,8 +21,9 @@ for(const width of [1440,390]){
  await page.getByRole('button',{name:'Reset view'}).click()
  await page.waitForTimeout(150)
  await page.screenshot({path:'/tmp/isar-day-'+width+'.png'})
- for(const [name,file] of [['Rathaus','hall'],['Grüner Markt','market']]){
+ for(const [name,file] of [['Street level','street'],['Rathaus','hall'],['Grüner Markt','market']]){
    await page.getByRole('button',{name,exact:true}).click()
+   assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true')
    await page.waitForTimeout(200)
    await page.screenshot({path:'/tmp/isar-'+file+'-'+width+'.png'})
  }
@@ -37,6 +38,20 @@ for(const width of [1440,390]){
  assert.ok(Number(await page.locator('#fps').textContent())>0)
  assert.equal(errors.length,0)
  assert.match(await page.locator('#stats').innerText(),/triangles/)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ const streetURL=new URL(page.url())
+ streetURL.hash='street'
+ await page.goto(streetURL.href)
+ await page.reload()
+ await page.waitForSelector('button[data-view="8"][aria-pressed="true"]',{timeout:6000})
+ assert.equal(await page.getByRole('button',{name:'Day',exact:true}).getAttribute('aria-pressed'),'true')
+ assert.ok(await page.getByRole('button',{name:'Play animation'}).isVisible())
+ const canvas=page.locator('canvas')
+ const before=await canvas.screenshot()
+ await canvas.press('ArrowRight')
+ await page.waitForTimeout(170)
+ assert.ok(!before.equals(await canvas.screenshot()),'Street camera should respond to arrow keys while paused')
+ assert.equal(errors.length,0)
  await page.close()
 }
 }finally{await browser.close()}
