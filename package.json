@@ -1,0 +1,16 @@
+{
+  "name": "geretsried-blood",
+  "private": true,
+  "type": "module",
+  "browser": "host.js",
+  "scripts": {
+    "dev": "python3 -m http.server 14583 --bind 127.0.0.1",
+    "build": "python3 crop.py && sh build.sh",
+    "test": "node smoke.mjs",
+    "check": "(cd engine && blood test) && pnpm build && pnpm test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  },
+  "packageManager": "pnpm@10.28.2"
+}

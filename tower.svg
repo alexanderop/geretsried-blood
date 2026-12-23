@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="1664" viewBox="0 0 400 1300">
+<defs>
+<pattern id="ashlar" width="400" height="90" patternUnits="userSpaceOnUse"><path fill="#dcb57b" stroke="#ad8053" stroke-width="2" d="M0 0h46v45H0M0 45h34v45H0M400 0h-46v45h46M400 45h-34v45h34"/></pattern>
+<pattern id="wood" width="200" height="58" patternUnits="userSpaceOnUse"><path stroke="#7292a8" stroke-width="19" fill="none" d="M0 0l100 92L300-92M0-58l100 92L200-58M0 58l100 92L200 58"/></pattern>
+<g id="tick"><path d="M200 86v23" stroke="#4b3929" stroke-width="6"/><circle cx="200" cy="96" r="6" fill="#eaba46"/></g>
+<g id="quarter"><use href="#tick"/><use href="#tick" transform="rotate(30 200 200)"/><use href="#tick" transform="rotate(60 200 200)"/></g>
+</defs>
+<rect width="400" height="1300" fill="#f3e8d5"/><rect width="400" height="1300" fill="url(#ashlar)"/>
+<path stroke="#9e673d" stroke-width="26" d="M0 8H400"/>
+<circle cx="200" cy="200" r="107" fill="#e6d9bb" stroke="#503c2f" stroke-width="6"/>
+<circle cx="200" cy="200" r="78" fill="none" stroke="#906b38" stroke-width="5"/>
+<use href="#quarter"/><use href="#quarter" transform="rotate(90 200 200)"/><use href="#quarter" transform="rotate(180 200 200)"/><use href="#quarter" transform="rotate(270 200 200)"/>
+<path d="M146 166L200 200 269 152" stroke="#292433" stroke-width="9" fill="none"/><circle cx="200" cy="200" r="11" fill="#d59823"/>
+<text x="200" y="382" font-family="serif" text-anchor="middle" font-size="46" letter-spacing="3" fill="#473d38">RATHAUS</text>
+<path d="M120 522Q200 362 280 522Z" fill="#e2bb83" stroke="#af8044" stroke-width="7"/>
+<rect x="121" y="526" width="158" height="228" fill="#253541" stroke="#cf9958" stroke-width="16"/>
+<path d="M200 534v214M130 598H270M130 680H270" stroke="white" stroke-width="9"/>
+<path d="M48 526h66v228H48zM286 526h66v228h-66z" fill="url(#wood)"/>
+<rect x="113" y="728" width="174" height="34" fill="#772b22"/>
+<path d="M83 1300v-226a117 117 0 01234 0v226" fill="#e6e2d6" stroke="#846547" stroke-width="28"/>
+<path d="M103 1300v-226a97 97 0 01194 0v226" fill="url(#wood)" stroke="#4a4136" stroke-width="11"/>
+<path d="M200 980v320M100 1070h200" stroke="#405061" stroke-width="8"/>
+</svg>

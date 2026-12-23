@@ -1,0 +1,146 @@
+namespace isar
+
+// Local axes along the pedestrian street and across it, in metres.
+fn plaza(t:f32,s:f32) -> P { p(81.0-0.64*t+0.768*s,0.0,-48.0+0.768*t+0.64*s) }
+
+fn square(mut dst:[f32],mut n:u64) {
+    carriers(mut dst,mut n)
+    garlands(mut dst,mut n)
+    // Five stylised granite water tables, from the Rathaus towards BGZ1.
+    for j in 0..5 {
+        let c = if j == 0 { p(26.0,0.0,14.4) } else { plaza(73.0-j.to_f32()*21.0,-7.0) }
+        body(mut dst,mut n,c.x,c.z,-0.64,0.768,2.7,1.48,0.0,0.52,15.0)
+        strip(mut dst,mut n,c.x,0.54,c.z,-0.64,0.768,2.5,1.3,16.0)
+    }
+    for j in 0..12 {
+        let side:f32 = if j%2 == 0 { 1.0 } else { -1.0 }
+        let c = plaza((j/2).to_f32()*5.6-13.0,side*4.1)
+        let m = 17.0+(j%4).to_f32()
+        body(mut dst,mut n,c.x,c.z,-0.64,0.768,1.74,0.83,0.1,1.04,21.0)
+        for k in 0..4 {
+            let a = (k%2).to_f32()*2.0-1.0
+            let b = (k/2).to_f32()*2.0-1.0
+            ring(mut dst,mut n,c.x-1.0*a+0.57*b,c.z+1.2*a+0.48*b,1.0,2.62,0.052,0.052,11.0)
+            let x = c.x+(k.to_f32()-1.5)*0.51
+            let z = c.z-(k.to_f32()-1.5)*0.61
+            body(mut dst,mut n,x,z,-0.64,0.768,0.34,0.61,1.04,1.23,17.0+((k+j)%4).to_f32())
+        }
+        for k in 0..2 {
+            let sign = k.to_f32()*2.0-1.0
+            let dx = 1.12*sign
+            let dz = 0.94*sign
+            quad(mut dst,mut n,p(c.x-1.28,3.2,c.z+1.536),p(c.x+1.28,3.2,c.z-1.536),
+                p(c.x+1.28+dx,2.41,c.z-1.536+dz),p(c.x-1.28+dx,2.41,c.z+1.536+dz),m)
+        }
+    }
+}
+
+fn visitors(mut dst:[f32],mut n:u64,seconds:f32) {
+    for j in 0..58 {
+        let t = seconds*(0.66+(j%7).to_f32()*0.1)+j.to_f32()*11.87
+        let cycle = t-152.0*(t/152.0).floor()
+        let along = (cycle-76.0).abs()-18.0
+        let c = plaza(along,(j%6).to_f32()*0.68-1.7+0.24*(t*0.52).sin())
+        strip(mut dst,mut n,c.x-0.19,0.152,c.z-0.32,0.49,0.87,0.7,0.26,24.0)
+        let walk = (t*5.2).sin()*0.16
+        let y = 0.13+0.04*walk.abs()
+        for k in 0..2 {
+            let side = k.to_f32()*2.0-1.0
+            let dx = (0.09-0.64*walk)*side
+            let dz = (0.07+0.768*walk)*side
+            body(mut dst,mut n,c.x+dx,c.z+dz,1.0,0.0,0.08,0.08,y,y+0.72,11.0)
+            body(mut dst,mut n,c.x+side*0.2-dx*0.45,c.z+side*0.17-dz*0.45,1.0,0.0,0.068,0.068,y+0.68,y+1.24,22.0)
+        }
+        ring(mut dst,mut n,c.x,c.z,y+0.64,y+1.34,0.21,0.235,17.0+(j%4).to_f32())
+        ring(mut dst,mut n,c.x,c.z,y+1.34,y+1.65,0.135,0.17,22.0)
+        ring(mut dst,mut n,c.x,c.z,y+1.58,y+1.76,0.182,0.064,21.0)
+    }
+}
+
+// A layered, irregular crown with a denser upper surface.
+fn crown(mut dst:[f32],mut n:u64,x:f32,z:f32,h:f32,w:f32,seed:f32) {
+    for k in 0..7 {
+        let a = k.to_f32()*2.39996+seed*3.0
+        let r = if k == 6 { 0.0 } else { w*0.68 }
+        let cx = x+r*a.cos()
+        let cz = z+r*a.sin()
+        let cy = h*(if k == 6 { 0.8 } else { 0.46+0.052*k.to_f32() })
+        let radius = w*(0.66+0.16*a.cos())
+        let m = 7.0+seed*0.91+k.to_f32()*0.012
+        ring(mut dst,mut n,cx,cz,cy-h*0.21,cy-h*0.04,0.0,radius,m)
+        ring(mut dst,mut n,cx,cz,cy-h*0.04,cy+h*0.103,radius,radius*0.8,m)
+        ring(mut dst,mut n,cx,cz,cy+h*0.103,cy+h*0.2,radius*0.8,0.0,m)
+    }
+}
+
+// Approximate street furniture and flower boxes in front of the clock tower.
+fn forecourt(mut dst:[f32],mut n:u64) {
+    for i in 0..9 {
+        let d = i.to_f32()*3.5-3.5
+        let x = 18.6+d*0.515
+        let z = 10.3-d*0.857
+        let off:f32 = if i == 1 { 0.2 } else { -1.73 }
+        let cx = x+off*0.857
+        let cz = z+off*0.515
+        body(mut dst,mut n,cx,cz,0.515,-0.857,0.78,0.19,4.62,4.86,21.0)
+        for k in 0..11 {
+            let t = k.to_f32()*0.14-0.7
+            let a = cx+t*0.515+0.11
+            let b = cz-t*0.857+0.08
+            let height = 4.93+0.09*(k.to_f32()*4.1).cos()
+            ring(mut dst,mut n,a,b,4.69,height,0.08,0.17,6.35)
+            ring(mut dst,mut n,a,b,height-0.09,height+0.145,0.155,0.03,23.0)
+        }
+    }
+    for i in 0..5 {
+        let c = plaza(23.0+9.0*i.to_f32(),6.2)
+        body(mut dst,mut n,c.x,c.z,-0.64,0.768,1.56,0.53,0.0,0.45,15.0)
+        body(mut dst,mut n,c.x,c.z,-0.64,0.768,1.57,0.54,0.45,0.56,21.0)
+        ring(mut dst,mut n,c.x,c.z,0.5,3.8,0.11,0.08,5.0)
+        crown(mut dst,mut n,c.x,c.z,6.9,1.8,0.43)
+    }
+}
+
+// Stylised water carriers. The city bulletin (December 2020, p. 3) places
+// two figures in the channel and one on the surrounding pavement.
+fn carriers(mut dst:[f32],mut n:u64) {
+    for k in 0..3 {
+        let t = k.to_f32()*2.9-1.6
+        let x = 26.0-0.64*t
+        let z = 14.4+0.768*t
+        let y:f32 = if k == 2 { 0.1 } else { 0.55 }
+        let m:f32 = 25.0
+        ring(mut dst,mut n,x,z,y,y+0.15,0.44,0.40,m)
+        ring(mut dst,mut n,x,z,y+0.13,y+1.14,0.34,0.19,m)
+        ring(mut dst,mut n,x,z,y+1.14,y+1.56,0.19,0.26,m)
+        ring(mut dst,mut n,x,z,y+1.56,y+1.69,0.26,0.10,m)
+        ring(mut dst,mut n,x,z,y+1.69,y+1.91,0.13,0.18,m)
+        ring(mut dst,mut n,x,z,y+1.91,y+2.03,0.18,0.10,m)
+        let side:f32 = if k == 1 { -1.0 } else { 1.0 }
+        let px = x-0.24*side
+        let pz = z+0.33*side
+        ring(mut dst,mut n,px,pz,y+1.57,y+1.95,0.12,0.22,m)
+        ring(mut dst,mut n,px,pz,y+1.95,y+2.14,0.22,0.115,m)
+        for j in 0..2 {
+            let a = (j.to_f32()*2.0-1.0)*side
+            ring(mut dst,mut n,x-0.17*a,z+0.2*a,y+1.51,y+1.94+0.19*a*side,0.088,0.063,m)
+        }
+    }
+}
+
+fn garlands(mut dst:[f32],mut n:u64) {
+    for k in 0..6 {
+        let t = k.to_f32()*5.6-13.0
+        for j in 0..18 {
+            let s = j.to_f32()*0.45-3.825
+            let a = plaza(t,s)
+            let b = plaza(t,s+0.45)
+            let y = 2.98+s*s*0.032
+            let h = 2.98+(s+0.45)*(s+0.45)*0.032
+            quad(mut dst,mut n,p(a.x,y,a.z),p(b.x,h,b.z),p(b.x,h+0.028,b.z),p(a.x,y+0.028,a.z),11.0)
+            if j%2 == 0 {
+                ring(mut dst,mut n,a.x,a.z,y-0.13,y,0.087,0.055,26.0)
+            }
+        }
+    }
+}
