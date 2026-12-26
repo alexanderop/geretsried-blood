@@ -2,6 +2,8 @@ import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
+import {TILE} from './host/names.js'
+import {extent} from './host/extent.js'
 const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
 const file=process.argv[2] ?? new URL('./Geretsried.html',import.meta.url).href
 try {
@@ -102,6 +104,7 @@ if(!process.argv[2]){
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
  const site=`http://127.0.0.1:${server.address().port}/`, tiles=JSON.parse(await readFile(new URL('./tiles.json',import.meta.url)))
+ const [west,north,east,south]=extent(tiles)
  try{
   for(const width of [1440,390]){
    const page=await browser.newPage({viewport:{width,height:width===390?844:900},deviceScaleFactor:width===390?2:1}), errors=[]
@@ -109,7 +112,7 @@ if(!process.argv[2]){
    await page.goto(site)
    await page.waitForFunction(()=>document.body.dataset.tiles,null,{timeout:30000})
    assert.equal(await page.evaluate(()=>document.body.dataset.tiles),String(tiles.length))
-   assert.match(await page.locator('header p').textContent(),/880 × 440 m/)
+   assert.ok((await page.locator('header p').textContent()).endsWith(`${east-west} × ${south-north} m`))
    await page.waitForTimeout(4200)
    await page.screenshot({path:'/tmp/isar-tiles-'+width+'.png'})
    console.log('All tiles',width,await page.locator('#fps').textContent(),'FPS')
@@ -127,7 +130,7 @@ if(!process.argv[2]){
   await page.route('**/tiles/*.bin',route=>route.abort())
   await page.goto(site)
   await page.waitForFunction(()=>document.body.dataset.tiles==='1',null,{timeout:30000})
-  assert.match(await page.locator('header p').textContent(),/440 × 440 m/)
+  assert.ok((await page.locator('header p').textContent()).endsWith(`${TILE} × ${TILE} m`))
   assert.equal(await page.locator('#error').textContent(),'')
   assert.equal(errors.length,0)
   await page.close()

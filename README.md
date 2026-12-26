@@ -50,7 +50,7 @@ pnpm check
 ```
 
 The check runs Blood tests, crops the district, compiles the engine, bundles the
-offline file and visits every flight, control and lighting at desktop and phone widths.
+offline file, compares the geometry with its snapshot, follows the traffic and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
@@ -68,11 +68,11 @@ east and south. The town snapshot already covers all of Geretsried.
 To add a tile, for example 1,1:
 
 1. `python3 tools/tile.py 1 1` downloads the aerial photo and the mapped paths.
-2. Add `(1,1)` to `TILES` in `crop.py`, then run `python3 crop.py`.
+2. Add `[1, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
 3. `python3 tools/gardens.py 1 1 && python3 crop.py` adds hedges and fences.
-4. Extend the routes in `engine/traffic.blood` and `beyond()` to the new edge, so that no car
+4. Extend the routes in `engine/traffic.blood` to the new edge, so that no car
    ends in view. `traffic.test.mjs` checks this.
-5. Update the sizes in `smoke.mjs` and run `pnpm check`.
+5. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`.
 
 The website shows the centre first and then loads the other tiles listed in `tiles.json`.
 A tile that fails to load is left out. `Geretsried.html` contains the centre only.
@@ -97,8 +97,26 @@ Plaster colours, windows, doors, balconies, fences, parked cars and traffic are 
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
-- `host.js` connects the browser to the engine. Check its buffer limits and
-  the shader bounds before increasing coverage.
+- `host.js` starts the page and runs the frame loop. In `host/`, `engine.js` owns the Wasm buffers
+  and their limits, `world.js` the tiles and everything on them, `renderer.js` the drawing passes,
+  `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
+- `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
+  modules into one scope: use plain named imports, and give top-level names only once.
+
+## Shared numbers
+
+`names.json` holds the numbers that several languages use: the tile size and list, surface
+materials, survey records and street furniture. `names.py` turns it into `engine/names.blood`,
+`names.glsl` and `host/names.js`. `crop.py` and the tools read it directly. A material called
+`fence` is `MAT_FENCE` in Blood and GLSL, a record `tree` is `REC_TREE`, or `R.tree` in Python.
+
+To add a material, give it a free number in `names.json`, use it in the engine and describe
+its look in `city.frag`.
+
+`geometry.test.mjs` compares everything the engine generates with `geometry.snapshot.json`. It
+fails when the model changes, when a surface has a number without a name and when a name is
+not used. After an intended change run `node geometry.test.mjs --update` and commit the snapshot.
+Shaders are not covered: compare the screenshots of `smoke.mjs`.
 
 Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 under ODbL. Buildings and tree survey derived from

@@ -1,0 +1,214 @@
+// Draws the world: shadow map, scene in linear light, contact shade, then the final picture.
+import {TILE} from './names.js'
+import {canvas,gl,coarse,show} from './gpu.js'
+
+const FOCAL=3.7320508, EXPOSURES=[.54,.72,1.75]
+
+// Is any part of a tile, trees included, in front of this projection?
+function visible(m,{x,z}){
+  const beyond=[0,0,0,0], reach=TILE/2+6
+  for(let k=0;k<8;k++){
+    const p=[x+(k&1?reach:-reach),k&2?36:-18,z+(k&4?reach:-reach),1], [a,b,,w]=[0,1,2,3].map(r=>p.reduce((sum,v,c)=>sum+v*m[c*4+r],0))
+    ;[a>w,a<-w,b>w,b<-w].forEach((out,side)=>beyond[side]+=out)
+  }
+  return beyond.every(n=>n<8)
+}
+
+export function createRenderer(programs,world,camera){
+  const aspect=()=>canvas.width/canvas.height
+  let triangles=0
+  gl.enable(gl.DEPTH_TEST)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+
+  const copies=b=>{
+    if(!b.copies) return
+    gl.bindVertexArray(b.vao)
+    if(b.indices) gl.drawElementsInstanced(gl.TRIANGLES,b.indices,gl.UNSIGNED_SHORT,0,b.copies)
+    else gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.copies)
+    triangles+=(b.indices??b.vertices)/3*b.copies
+  }
+  // One pass over the scene from the given projection.
+  function scene(matrix,shadow){
+    const seen=world.tiles.filter(tile=>visible(matrix,tile)), {lenses}=world
+    triangles=lenses.count/3
+    programs.each(at=>{gl.uniformMatrix4fv(at('camera'),false,matrix);gl.uniform1i(at('shadowPass'),shadow?1:0)})
+    const {city,model,figure:body}=programs
+    gl.useProgram(city.program)
+    const blocks=()=>{
+      for(const tile of seen){
+        gl.uniform2f(city.at('tile'),tile.x,tile.z)
+        if(!shadow) show('ortho',tile.photo)
+        gl.bindVertexArray(tile.vao)
+        gl.drawArrays(gl.TRIANGLES,0,tile.count)
+      }
+    }
+    if(!shadow){
+      // Depth first: the costly shader then runs once per pixel, not for walls behind walls.
+      gl.uniform1i(city.at('prepass'),1)
+      gl.uniform1i(city.at('shadowPass'),1)
+      gl.colorMask(false,false,false,false)
+      blocks()
+      gl.colorMask(true,true,true,true)
+      gl.uniform1i(city.at('prepass'),0)
+      gl.uniform1i(city.at('shadowPass'),0)
+      gl.depthFunc(gl.LEQUAL)
+    }
+    blocks()
+    gl.depthFunc(gl.LESS)
+    for(const tile of seen) triangles+=tile.count/3
+    if(!shadow){
+      gl.uniform2f(city.at('tile'),0,0)
+      gl.bindVertexArray(lenses.vao)
+      gl.drawArrays(gl.TRIANGLES,0,lenses.count)
+    }
+    gl.useProgram(model.program)
+    gl.uniform1i(model.at('vehicle'),0)
+    for(const tile of seen){
+      // Seen from further away than this, simpler crowns look the same.
+      const away=Math.hypot(Math.max(0,Math.abs(camera.eyeX-tile.x)-TILE/2),camera.eyeY,Math.max(0,Math.abs(camera.eyeZ-tile.z)-TILE/2))
+      for(const [near,far] of tile.plants) copies(far && away>170?far:near)
+    }
+    // Spokes and fruit are smaller than a pixel in the overview.
+    const close=camera.distance<420
+    if(close){copies(world.crates);copies(world.beds)}
+    gl.uniform1i(model.at('vehicle'),1)
+    if(close) copies(world.wheels)
+    world.cars.forEach((car,k)=>{gl.uniform1i(model.at('shape'),k%4);copies(car)})
+    gl.useProgram(body.program)
+    for(const figure of world.people){gl.uniform1i(body.at('first'),figure.first);copies(figure)}
+  }
+
+  const size=coarse?2048:3072
+  const depth=gl.createTexture(), target=gl.createFramebuffer()
+  gl.bindTexture(gl.TEXTURE_2D,depth)
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,size,size)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0)
+  gl.drawBuffers([gl.NONE])
+  gl.readBuffer(gl.NONE)
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('No shadow framebuffer')
+
+  // The scene is drawn in linear light with soft edges, then shaded and "photographed".
+  if(!gl.getExtension('EXT_color_buffer_float')) gl.getExtension('EXT_color_buffer_half_float')
+  gl.getExtension('OES_texture_float_linear')
+  const drawing=gl.createFramebuffer(), colours=gl.createRenderbuffer(), depths=gl.createRenderbuffer()
+  // shots[0] holds the current lighting, shots[1] the one that fades out.
+  let shots=[], distance=null, wide=0, high=0
+  const surface=(internal,filter,levels)=>{
+    const texture=gl.createTexture()
+    show('scene',texture)
+    gl.texStorage2D(gl.TEXTURE_2D,levels,internal,wide,high)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,levels>1?gl.LINEAR:gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+    return texture
+  }
+  const framed=(texture,depth)=>{
+    const buffer=gl.createFramebuffer()
+    gl.bindFramebuffer(gl.FRAMEBUFFER,buffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0)
+    if(depth) gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0)
+    return buffer
+  }
+  // Sharpness scales the pixel count, 1 for full resolution.
+  function resize(sharpness){
+    const ratio=Math.min(coarse?1.5:2,devicePixelRatio)*sharpness
+    canvas.width=Math.max(1,Math.round(canvas.clientWidth*ratio))
+    canvas.height=Math.max(1,Math.round(canvas.clientHeight*ratio))
+    for(const s of shots){gl.deleteTexture(s.raw);gl.deleteTexture(s.done);gl.deleteFramebuffer(s.resolve);gl.deleteFramebuffer(s.shade)}
+    if(distance) gl.deleteTexture(distance)
+    wide=canvas.width;high=canvas.height
+    gl.bindFramebuffer(gl.FRAMEBUFFER,drawing)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,colours)
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.RGBA16F,wide,high)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,colours)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depths)
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER,4,gl.DEPTH_COMPONENT24,wide,high)
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depths)
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw Error('This model requires half-float rendering.')
+    distance=surface(gl.DEPTH_COMPONENT24,gl.NEAREST,1)
+    const levels=Math.floor(Math.log2(Math.max(wide,high)))+1
+    shots=[0,1].map(()=>{
+      const raw=surface(gl.RGBA16F,gl.NEAREST,1), done=surface(gl.RGBA16F,gl.LINEAR_MIPMAP_LINEAR,levels)
+      return {raw,done,resolve:framed(raw,distance),shade:framed(done)}
+    })
+  }
+  // Any vertex array will do: the corners come from the vertex number.
+  const cover=()=>{gl.bindVertexArray(world.tiles[0].vao);gl.drawArrays(gl.TRIANGLES,0,3)}
+
+  let shaded='', skipped=false
+  // Draws the world in one lighting into one of the two shots.
+  function photograph(lighting,shot,{time,running}){
+    const {sun}=camera, {raw,done,resolve,shade}=shots[shot], {sky,contact}=programs
+    programs.each(at=>{
+      gl.uniformMatrix4fv(at('sun'),false,sun)
+      gl.uniform1i(at('mode'),lighting)
+      gl.uniform1f(at('clock'),time)
+      gl.uniform1f(at('reach'),camera.span)
+      gl.uniform3f(at('eye'),camera.eyeX,camera.eyeY,camera.eyeZ)
+    })
+    // With a resting camera, moving shadows at half the frame rate look the same.
+    const key=lighting+':'+sun.join()
+    if(!running || key!==shaded || (skipped=!skipped)===false){
+      shaded=key
+      skipped=false
+      show('depth',null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target)
+      gl.viewport(0,0,size,size)
+      gl.clear(gl.DEPTH_BUFFER_BIT)
+      scene(sun,true)
+    }
+    show('depth',depth)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,drawing)
+    gl.viewport(0,0,wide,high)
+    gl.clearColor(0,0,0,1)
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+    gl.useProgram(sky.program)
+    gl.uniform4f(sky.at('lens'),camera.heading,-(camera.pitch+camera.lift),FOCAL,aspect())
+    gl.disable(gl.DEPTH_TEST)
+    cover()
+    gl.enable(gl.DEPTH_TEST)
+    scene(camera.view,false)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,drawing)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,resolve)
+    gl.blitFramebuffer(0,0,wide,high,0,0,wide,high,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)
+    gl.disable(gl.DEPTH_TEST)
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER,shade)
+    show('scene',raw)
+    show('distance',distance)
+    gl.useProgram(contact.program)
+    gl.uniform4f(contact.at('lens'),camera.near,camera.far,FOCAL,aspect())
+    cover()
+    show('scene',done)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.enable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+  }
+  // Puts the shots on screen. fade runs from 1, all former lighting, to 0.
+  function develop({mode,former,fade}){
+    const {post}=programs
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.disable(gl.DEPTH_TEST)
+    gl.disable(gl.BLEND)
+    show('scene',shots[0].done)
+    show('former',shots[1].done)
+    show('distance',distance)
+    gl.useProgram(post.program)
+    gl.uniform4f(post.at('lens'),camera.near,camera.far,FOCAL,aspect())
+    gl.uniform1f(post.at('focus'),camera.distance)
+    // A hint of miniature blur in the overview only. Everything is sharp once you zoom in.
+    gl.uniform1f(post.at('aperture'),.007*Math.max(0,Math.min(1,(camera.distance-250)/400)))
+    gl.uniform1f(post.at('change'),fade*fade*(3-2*fade))
+    gl.uniform2f(post.at('exposure'),EXPOSURES[mode],EXPOSURES[former])
+    gl.uniform1i(post.at('taps'),coarse?16:30)
+    cover()
+    gl.enable(gl.DEPTH_TEST)
+    gl.enable(gl.BLEND)
+  }
+  return {resize,photograph,develop,aspect,triangles:()=>Math.round(triangles)}
+}

@@ -6,4 +6,4 @@ python3 names.py
 cd engine
 blood build isar --target wasm32-unknown-unknown --emit cdylib --release -o ../city.wasm
 cd ..
-python3 bundle.py
+node bundle.mjs

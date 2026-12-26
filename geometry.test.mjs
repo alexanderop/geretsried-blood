@@ -11,7 +11,7 @@ const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,cou
 const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000)
-const state=allocate(60), field=allocate(512*512/2), grid=allocate(880*880/4), bytes=([ptr,length])=>[ptr,length*4]
+const state=allocate(60), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const now={}, seen=new Set
 const paint=(block,floats)=>{
   const f=view(block,floats)

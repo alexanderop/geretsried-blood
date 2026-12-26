@@ -2,6 +2,7 @@
 // edge of the model or below ground on the garage ramp, and must never overlap.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {TILE} from './host/names.js'
 const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(new URL('./city.wasm',import.meta.url)))
 e.__wasm_call_ctors?.()
 const size=8192, out=e.blood_alloc(size*4,16)
@@ -11,9 +12,9 @@ const span=seconds=>{
   for(let i=0;i<n*8;i+=8) cars.push({x:f[i],y:f[i+1]-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6]})
   return {cars,used:n*8}
 }
-// All tiles of the model, 440 m each.
+// All tiles of the model.
 const tiles=JSON.parse(readFileSync(new URL('./tiles.json',import.meta.url)))
-const on=(x,z)=>tiles.some(({at})=>Math.max(Math.abs(x-at[0]*440),Math.abs(z-at[1]*440))<=220)
+const on=(x,z)=>tiles.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)
 const inside=c=>[[-1,-1],[-1,1],[1,-1],[1,1]].every(([a,b])=>on(c.x+a,c.z+b))
 const gone=c=>!inside(c) || c.y<-1.4
 const apart=(a,b)=>[a,b].some(({u,v})=>[[u,v],[-v,u]].some(([s,t])=>
