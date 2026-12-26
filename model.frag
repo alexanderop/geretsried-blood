@@ -1,3 +1,4 @@
+uniform bool vehicle;
 in vec3 pos, bend, local, light;
 in vec2 uv;
 flat in int part;
@@ -213,7 +214,9 @@ void person(vec3 n,float shade){
     color=finish(lit(c,n,pos,shade,occlusion,gloss,.04),pos);
 }
 void main(){
-    dissolve(away,moment(tag.x));
+    // Traffic of a tile that comes or goes carries its share in the fraction of the last number, see Pile in host/levels.js.
+    float hidden=vehicle || part>=10?fract(tag.y)/.45:0.;
+    dissolve(away,moment(tag.x),hidden>0.?vec2(0.,1.-hidden):shown);
     if(part==4){
         if(shadowPass || outside(pos.xz)) discard;
         // Soft contact shadow under a vehicle.
@@ -233,7 +236,9 @@ void main(){
         return;
     }
     if(outside(pos.xz) || (part<10 && part>1 && pos.y<-.02)) discard;
-    vec4 leaf=vec4(1.);
+    // The simplest trees are closed crowns in the average colour of the leaves.
+    bool crown=part==9;
+    vec4 leaf=vec4(tag.y>1.5?vec3(.34,.39,.22):vec3(.40,.455,.34),1.);
     vec3 twig=vec3(.5); // chance per leaf
     if(part==0){
         leaf=texture(leaves,uv,-.7);
@@ -259,6 +264,7 @@ void main(){
         }
     }
     if(shadowPass){color=vec4(0.);return;}
+    if(crown) twig=vec3(.5,.5,.25+.5*leafy(local*7.+tag.x*30.));
     vec3 n=normalize(bend), v=viewer(pos);
     // Hide foliage cards seen edge-on, where the photo smears into blades.
     if(part==0 && abs(dot(normalize(cross(dFdx(pos),dFdy(pos))),v))<.20+.12*fract(uv.x*173.+uv.y*91.)) discard;
@@ -288,7 +294,7 @@ void main(){
         color=finish(lit(c,n,pos,shade,gap,sort==2?.12:.5,.045),pos);
         return;
     }
-    if(part>1){car(n,v,shade);return;}
+    if(part>1 && !crown){car(n,v,shade);return;}
     if(part==1){
         vec2 q=vec2(uv.x*3.,uv.y*26.);
         float ridges=grain(q*vec2(2.,1.))*.6+grain(q*vec2(7.,3.))*.4;

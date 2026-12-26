@@ -73,22 +73,28 @@ east and south. The town snapshot already covers all of Geretsried.
 
 Each tile also has a ground map, `tiles/ground_*.webp`, and a timetable, `tiles/*.traffic.bin` or `traffic.bin`. The nine tiles hold 1,953 surveyed buildings, counting those cut at the edge.
 
-To add a tile, for example 2,1:
+To add tiles, for example 2,1 and 3,1:
 
-1. `python3 tools/tile.py 2 1` downloads the aerial photo and the mapped paths.
-2. Add `[2, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
-3. `sh build.sh && uv run --with pillow --with numpy --with scipy python tools/ground.py` maps the ground,
-   then `python3 tools/gardens.py 2 1 && python3 crop.py` adds hedges, fences and what stands in the gardens.
-4. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`. This also plans the traffic
-   of the whole map again, now with the new tile. There is nothing to write by hand.
+```sh
+pnpm tile 2 1 3 1
+```
 
-The website shows the centre first and then loads the other tiles listed in `tiles.json`.
-A tile that fails to load is left out. `Geretsried.html` contains the centre only.
-The ground heights of all tiles are in one file, `heights.bin`, which `Geretsried.html` contains as well.
+This downloads the aerial photos and the mapped paths, adds the tiles to `names.json`, crops the survey, maps the
+ground (also of the tiles beside them, because it depends on its surroundings), plants the gardens, makes the distant
+versions, plans the traffic of the whole map again and updates the geometry snapshot. It needs a network connection,
+[uv](https://docs.astral.sh/uv/) and Pillow. Two tiles take under two minutes. The command can be repeated after a failure.
+Then run `pnpm check`, compare the new tiles and their borders with the aerial photo and extend the table above.
+The single steps are listed in `tools/add.py`.
+
+The map need not be a rectangle, but it may be at most 32 tiles wide and deep. A tile may have up to 52,428 survey records;
+the fullest one today has 26,438.
+
+`Geretsried.html` contains the centre only. The ground heights of all tiles are in one file, `heights.bin`, which
+`Geretsried.html` contains as well.
 
 Neighbouring tiles must agree along their border. `crop.py` therefore looks at a whole house on
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
-strip of its neighbours. After adding a tile, also do the ground maps of the tiles beside it again.
+strip of its neighbours.
 
 In tiles other than 0,0 the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
@@ -100,7 +106,10 @@ The survey saw the crowns of trees. Where that puts a trunk in the middle of a s
 moves it to the edge.
 
 - `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
-- `tools/tile.py` downloads what a new tile needs, `tools/roads.py` the streets of the whole town.
+- `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
+  `tools/roads.py` downloads the streets of the whole town.
+- `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
+  that again when roads, paths or a photo change.
 - `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
 - `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
@@ -116,9 +125,11 @@ moves it to the edge.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
-- `host.js` starts the page and runs the frame loop. In `host/`, `engine.js` owns the Wasm buffers
-  and their limits, `levels.js` the detail for each distance, `world.js` the tiles and everything on them, `renderer.js` the drawing passes,
-  `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
+- `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `world.js` owns the
+  tiles and everything on them, `levels.js` the detail for each distance, `renderer.js` the drawing passes, `controls.js`
+  mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
+- The page runs two copies of the engine. `engine.js` owns the one for camera and traffic, `mason.js` the one that builds
+  tiles. `crew.js` runs the second in a worker, or on the page itself in `Geretsried.html`. `far.js` reads distant versions.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
 
@@ -149,8 +160,8 @@ home. That is also how dead ends get their traffic, since a car could not turn t
 gets walkers who turn round.
 
 Each timetable holds all that happens on its own tile. At a border the next tile takes over at exactly the same moment.
-If that tile is not loaded, the car drives on over the edge of the model, as at the edge of
-the map. So the centre works alone, and only loaded tiles cost time. The plan itself is made for the whole
+Where the map ends, the car drives on over the edge of the model.
+So the centre works alone, and only tiles with detail cost time. The plan itself is made for the whole
 map: with a new tile, journeys change everywhere.
 
 Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions and which junctions have signals
@@ -202,6 +213,46 @@ It can mistake one surface for another, mostly below trees. Run it again when ro
 `grass.vert` spreads blades over the lawns near the camera. Trees within 70 m get finer foliage.
 Bushes, dustbins, clothes lines, garden tables, weeds, cracks and daisies are invented.
 
+## What is loaded when
+
+The page never loads the whole town in detail. Every tile has three versions:
+
+| Version | Contents | Size | Loaded |
+|---|---|---|---|
+| Ground | Surveyed ground in 8 × 8 average colours of the photo | part of `heights.bin` and `tiles.json` | for all tiles, before the first picture |
+| Distant | Walls and roofs, trees, light of the street lamps (`tiles/*.far.bin`), photo of 275 × 275 pixels with the roads painted on it (`tiles/far_*.webp`) | 8 to 110 KB, 36 KB on average over the town | for all tiles, those near the centre first |
+| Detail | Everything else: `tiles/*.bin`, photo, ground map, timetable | 0.8 to 2.6 MB | near the camera only |
+
+1. The first picture shows the centre in detail. If that takes longer than four seconds, it starts with the ground.
+2. The distant versions of all other tiles follow. Then the camera steps back to show the whole map.
+3. A tile gets its detail when a pixel covers less than one metre of it, the nearest tiles first. At most 16 tiles have it at
+   a time, 9 on touch screens. Beyond 1.25 m per pixel, or when others need the room, it is removed from memory.
+   During a flight only the place where it ends is loaded, not what lies on the way.
+4. One version dissolves into the next within 0.7 seconds. With reduced motion it is replaced at once.
+
+A download that fails, or from which nothing arrives for 20 seconds, is tried again after 2, 4, 8 and then every 30 seconds.
+Files that did arrive are kept. Until then the tile keeps the version it has, so the ground never has a hole.
+
+The first view needs about 4.4 MB for the program, figures, textures and the centre, and about 36 KB more for every
+further tile. All numbers here are after compression by the server:
+
+| Map | First view, compressed | Before |
+|---|---|---|
+| 9 tiles | 4.8 MB | 13.6 MB |
+| 96 tiles, trial with the survey of the whole town | 4.86 MB | about 100 MB |
+
+Building a tile happens in a worker (`host/worker.js`) and never holds up a frame. Photos and meshes go to the
+graphics card in pieces of at most 3 MB per frame. Lamp light is baked per tile, with 512 cells along each side, and once
+for the whole map at a quarter of that. The grid of roof heights, which keeps the camera out of the houses, covers nine tiles around it.
+
+Cars and people exist only on tiles with detail. They fade out before a pixel covers a metre. On a road that leads to
+a tile whose detail is still on its way, they fade over the last 25 metres.
+
+`document.body` tells outside checks how far things are: `data-tiles` is the number of tiles on screen, set once all have
+been tried, `data-detail` how many have their detail, and `data-loading` is 0 when nothing more is coming for the present view.
+
+`host/levels.js` holds these limits.
+
 ## Detail and distance
 
 What counts is how many metres one pixel covers. `host/levels.js` holds the limits:
@@ -210,12 +261,15 @@ What counts is how many metres one pixel covers. `host/levels.js` holds the limi
 |---|---|
 | Near | Everything |
 | Middle, a pixel covers 0.4 m | Buildings, roofs, chimneys, lamps, simpler trees, cars and people, photo at half size. No bushes, bicycles, fruit or parts thinner than 20 cm |
-| Far, a pixel covers 1.7 m | Plain building blocks, roads, trees, cars and people, photo at an eighth |
+| A pixel covers 0.6 m | Trees as closed crowns without single leaves. Cars and people fade out until it covers 1 m |
+| Far, a pixel covers 1 m | The distant version: plain building blocks and trees on a small photo |
+| A pixel covers 8 m | No more trees, only those in the photo |
 
 `sorted()` in `engine.blood` puts the triangles of a tile in this order, so a distant tile draws
 only the beginning of its mesh. Nothing switches at once: parts dissolve pixel by pixel over a range
 of distances (`dissolve()` in `light.glsl`). Trees, cars and people take turns, one copy after another.
-A larger photo is loaded onto the graphics card before it is needed and removed when it is not.
+A larger photo is loaded onto the graphics card before it is needed and removed when it is not. Only the nearest nine tiles
+have it, four on touch screens.
 
 ## Shared numbers
 
@@ -265,6 +319,7 @@ Pillow. The normal build does not.
 |---|---|---|
 | `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
 | `tiles/*.jpg` | `tools/tile.py` | DOP20 from the [map service](https://geoservices.bayern.de/od/wms/dop/v1/dop20) of the Bayerische Vermessungsverwaltung, read on 25 and 26 December 2026 |
+| `tiles/far_*.webp` | `tools/far.py` | The DOP20 photos at an eighth of their size, with roads and paths painted on them |
 | `ground.webp`, `tiles/ground_*.webp` | `tools/ground.py` | Derived from the DOP20 photos and the engine's own mesh |
 | `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |
 | `sky.jpg` | `tools/materials.py` | Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), in `sky/` |

@@ -4,6 +4,8 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {TILE} from './host/names.js'
 import {extent} from './host/extent.js'
+// Waits until everything for the present view is there (see report() in host/stream.js).
+const arrived=(page,timeout=30000)=>page.waitForFunction(()=>document.body.dataset.loading==='0',null,{timeout})
 const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
 const file=process.argv[2] ?? new URL('./Geretsried.html',import.meta.url).href
 try {
@@ -35,6 +37,7 @@ for(const width of [1440,390]){
  assert.ok(!moving.equals(await shot()),'Traffic should move while playing')
  await press('Pause animation')
  await page.waitForTimeout(400)
+ await arrived(page)
  const held=await shot()
  await page.waitForTimeout(600)
  assert.ok(held.equals(await shot()),'The model should hold still while paused')
@@ -79,12 +82,14 @@ for(const width of [1440,390]){
  await page.reload()
  await page.waitForFunction(()=>/triangles/.test(document.querySelector('#stats').textContent),null,{timeout:20000})
  await page.waitForTimeout(500)
+ await arrived(page)
  assert.ok(await page.getByRole('button',{name:'Play animation'}).isVisible())
  const still=await shot()
  await page.waitForTimeout(500)
  assert.ok(still.equals(await shot()),'Reduced motion should start without movement')
  await press('Rathaus')
  await page.waitForTimeout(300)
+ await arrived(page)
  const there=await shot()
  await page.waitForTimeout(500)
  assert.ok(there.equals(await shot()),'Reduced motion should jump instead of fly')
@@ -92,55 +97,143 @@ for(const width of [1440,390]){
  assert.equal(errors.length,0)
  await page.close()
 }
-// The website adds the outer map tiles that the single file leaves out.
+// The website shows the whole map and loads detail where the camera is.
 if(!process.argv[2]){
- const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}
+ const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}, asked=[]
  const server=createServer(async(ask,reply)=>{
   const path=new URL(ask.url,'http://x').pathname.replace(/\/$/,'/index.html')
   try{
    const body=await readFile(new URL('.'+path,import.meta.url))
+   asked.push([path,body.length])
    reply.writeHead(200,{'content-type':types[path.split('.').pop()]??'application/octet-stream'}).end(body)
   }catch{reply.writeHead(404).end()}
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
  const site=`http://127.0.0.1:${server.address().port}/`, tiles=JSON.parse(await readFile(new URL('./tiles.json',import.meta.url)))
- const [west,north,east,south]=extent(tiles)
+ const [west,north,east,south]=extent(tiles), detailed=new Set(tiles.slice(1).flatMap(t=>[t.data,t.photo,t.ground,t.traffic]).map(n=>'/'+n))
+ const data=(page,name)=>page.evaluate(name=>Number(document.body.dataset[name]),name)
+ const all=page=>page.waitForFunction(()=>document.body.dataset.tiles,null,{timeout:60000})
+ async function visit(width,options={},prepare){
+  const page=await browser.newPage({viewport:{width,height:width===390?844:900},deviceScaleFactor:width===390?2:1,...options})
+  page.errors=[]
+  page.on('pageerror',e=>page.errors.push(e))
+  await prepare?.(page)
+  await page.goto(site)
+  return page
+ }
+ // Brightness of a grid of points on the picture without its buttons.
+ const points=async page=>{
+  await page.addStyleTag({content:'header,aside,nav,footer,.hint,.views,body:before{display:none!important}'})
+  const picture=(await page.screenshot()).toString('base64')
+  return page.evaluate(async picture=>{
+   const image=new Image
+   image.src='data:image/png;base64,'+picture
+   await image.decode()
+   const flat=Object.assign(document.createElement('canvas'),{width:120,height:120}).getContext('2d')
+   flat.drawImage(image,0,0,120,120)
+   const {data}=flat.getImageData(0,0,120,120)
+   return Array.from({length:14400},(_,i)=>data[i*4]*.3+data[i*4+1]*.6+data[i*4+2]*.1)
+  },picture)
+ }
+ // The hall around the model is darker than any ground. Where the full model is, ground must show.
+ const holes=(seen,full)=>full.filter((bright,i)=>bright>70 && seen[i]<42).length/full.filter(bright=>bright>70).length
  try{
   for(const width of [1440,390]){
-   const page=await browser.newPage({viewport:{width,height:width===390?844:900},deviceScaleFactor:width===390?2:1}), errors=[]
-   page.on('pageerror',e=>errors.push(e))
-   await page.goto(site)
-   await page.waitForFunction(()=>document.body.dataset.tiles,null,{timeout:30000})
-   assert.equal(await page.evaluate(()=>document.body.dataset.tiles),String(tiles.length))
+   asked.length=0
+   const page=await visit(width)
+   await all(page)
+   assert.equal(await data(page,'tiles'),tiles.length)
    assert.ok((await page.locator('header p').textContent()).endsWith(`${east-west} × ${south-north} m`))
    await page.waitForTimeout(4200)
    await page.screenshot({path:'/tmp/isar-tiles-'+width+'.png'})
-   console.log('All tiles',width,await page.locator('#fps').textContent(),'FPS')
+   const bytes=asked.reduce((sum,[,size])=>sum+size,0)
+   console.log('All tiles',width,await page.locator('#fps').textContent(),'FPS, first view',(bytes/1e6).toFixed(1),'MB')
+   assert.deepEqual(asked.filter(([path])=>detailed.has(path)),[],'The first view needs only the centre in detail')
+   assert.ok(bytes<7.5e6+tiles.length*60e3,'The first view has become too large')
    // Distant tiles are drawn with less detail (see host/levels.js), and get it back up close.
    const triangles=async()=>Number((await page.locator('#stats').textContent()).replace(/\D/g,''))
    const far=await triangles()
-   assert.ok(far<300000*tiles.length,`The overview draws ${far} triangles`)
-   // Fly into the eastern tile.
+   assert.ok(far<200000+15000*tiles.length,`The overview draws ${far} triangles`)
+   // Fly into the eastern tile with nothing of it loaded, and watch how long the frames take.
+   await page.evaluate(()=>{
+    window.slowest=0
+    let last=0
+    const watch=now=>{if(last) slowest=Math.max(slowest,now-last);last=now;requestAnimationFrame(watch)}
+    requestAnimationFrame(watch)
+   })
    await page.mouse.dblclick(width*.64,width===390?452:560)
    await page.waitForTimeout(3000)
+   await page.mouse.dblclick(width*.5,width===390?452:500)
+   await page.waitForTimeout(3000)
+   await arrived(page)
+   const slowest=await page.evaluate(()=>slowest)
+   assert.ok(slowest<120,`A frame of the flight took ${slowest} ms`)
+   assert.ok(await data(page,'detail')>1)
    await page.screenshot({path:'/tmp/isar-east-'+width+'.png'})
-   console.log('East',width,await page.locator('#fps').textContent(),'FPS')
+   console.log('East',width,await page.locator('#fps').textContent(),'FPS, slowest frame',Math.round(slowest),'ms')
    await page.getByRole('button',{name:'Rathaus',exact:true}).click()
    await page.waitForTimeout(4200)
+   await arrived(page)
    assert.ok(await triangles()>far*2,'Detail should return close up')
-   assert.equal(errors.length,0)
+   // Far away the detail is taken from memory again.
+   await page.getByRole('button',{name:'Overview',exact:true}).click()
+   await page.waitForTimeout(5200)
+   assert.equal(await data(page,'detail'),0,'The overview should not keep detail in memory')
+   assert.equal(page.errors.length,0)
    await page.close()
   }
-  // A tile that fails to load leaves the centre intact.
-  const page=await browser.newPage(), errors=[]
-  page.on('pageerror',e=>errors.push(e))
-  await page.route('**/tiles/*.bin',route=>route.abort())
-  await page.goto(site)
-  await page.waitForFunction(()=>document.body.dataset.tiles==='1',null,{timeout:30000})
-  assert.ok((await page.locator('header p').textContent()).endsWith(`${TILE} × ${TILE} m`))
-  assert.equal(await page.locator('#error').textContent(),'')
-  assert.equal(errors.length,0)
-  await page.close()
+
+  // What the model looks like when everything arrives. Reduced motion holds the picture still.
+  const calm={reducedMotion:'reduce'}, press=(page,name)=>page.getByRole('button',{name,exact:true}).click({force:true})
+  const good=await visit(1440,calm)
+  await all(good)
+  await arrived(good)
+  const overview=await points(good)
+  await good.evaluate(()=>document.querySelectorAll('.views button')[1].click())
+  await good.waitForTimeout(300)
+  await arrived(good)
+  const hall=await points(good)
+  await good.close()
+
+  // Without any tile the ground is there all the same. Later attempts fill it in, also while the animation is paused.
+  let down=true
+  const poor=await visit(1440,calm,page=>page.route('**/tiles/**',route=>down?route.abort():route.continue()))
+  await all(poor)
+  assert.equal(await data(poor,'tiles'),1,'Only the centre has arrived')
+  assert.ok((await poor.locator('header p').textContent()).endsWith(`${east-west} × ${south-north} m`))
+  assert.equal(await poor.locator('#error').textContent(),'')
+  await poor.waitForTimeout(500)
+  const bare=holes(await points(poor),overview)
+  assert.ok(bare<.01,`${Math.round(bare*100)} % of the model is missing without its tiles`)
+  down=false
+  await poor.waitForFunction(count=>Number(document.body.dataset.tiles)===count,tiles.length,{timeout:30000})
+  await arrived(poor)
+  const late=(await points(poor)).reduce((sum,v,i)=>sum+Math.abs(v-overview[i]),0)/overview.length
+  assert.ok(late<3,'After the connection is back the model should be complete')
+  assert.equal(poor.errors.length,0)
+  await poor.close()
+
+  // A slow connection, where every download breaks off the first time: straight to the Rathaus, which is not there yet.
+  const met=new Set
+  const slow=await visit(1440,calm,page=>page.route(/tiles\/|district|aerial|ground\.webp|traffic\.bin/,async route=>{
+   const url=route.request().url(), broken=!met.has(url)
+   met.add(url)
+   await new Promise(done=>setTimeout(done,700))
+   await (broken?route.abort():route.continue()).catch(()=>{})
+  }))
+  await slow.waitForFunction(()=>/triangles/.test(document.querySelector('#stats').textContent),null,{timeout:30000})
+  await slow.evaluate(()=>document.querySelectorAll('.views button')[1].click())
+  for(let i=0;i<4;i++){
+   await slow.waitForTimeout(500)
+   const share=holes(await points(slow),hall)
+   assert.ok(share<.03,`${Math.round(share*100)} % of the view is missing on a slow connection`)
+  }
+  await arrived(slow,90000)
+  const end=(await points(slow)).reduce((sum,v,i)=>sum+Math.abs(v-hall[i]),0)/hall.length
+  assert.ok(end<3,'A slow connection should end up with the same picture')
+  assert.equal(slow.errors.length,0)
+  await slow.close()
+  console.log('Slow and broken downloads leave no hole')
  }finally{server.close()}
 }
 }finally{await browser.close()}

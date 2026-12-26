@@ -1,38 +1,71 @@
 // How much detail is drawn at which distance. What counts is how many metres one pixel
 // covers, so a large screen keeps detail for longer.
-import {canvas} from './gpu.js'
+import {canvas,coarse} from './gpu.js'
 
 export const FOCAL=3.7320508
 // Each part fades out while a pixel grows from the first to the second size in metres.
 // TRIM is everything thinner than 20 cm, PARTS are eaves, chimneys and lamps (see sorted() in engine.blood).
-export const FADES={TRIM:[.2,.4],PARTS:[1,1.7],SMALL:[.18,.3],TREES:[.4,.6],CARS:[.2,.3],PEOPLE:[.06,.09],FRUIT:[.02,.03],HEDGES:[.2,.3],BUSHES:[.2,.3]}
+// TRAFFIC and CROWD are the last of the cars and people, WOODS trees with leaves, FOREST all trees.
+export const FADES={TRIM:[.2,.4],PARTS:[1,1.7],SMALL:[.18,.3],TREES:[.3,.45],CARS:[.2,.3],PEOPLE:[.06,.09],FRUIT:[.02,.03],HEDGES:[.2,.3],BUSHES:[.2,.3],
+  TRAFFIC:[.75,1],CROWD:[.6,.9],WOODS:[.45,.65],FOREST:[5,8]}
+// A tile is loaded in detail once a pixel covers less than the first size there, and removed beyond the second.
+export const DETAIL=[1,1.25]
+// But never more tiles than this, the nearest first. Another few may stay until they are in the way.
+// PHOTOS of them have their photo at full size.
+export const MOST=coarse?{tiles:9,spare:1,photos:4}:{tiles:16,spare:2,photos:9}
 export const NEVER=[1e8,1e9]
 // Distance in metres at which a pixel covers that size. The tiny pixels of phones count for less.
 export const metres=([from,to])=>{const k=FOCAL*Math.sqrt(canvas.height*canvas.clientHeight)/2;return [from*k,to*k]}
 
-// Distance from the camera to the nearest point of a square of the ground.
-export function distanceTo(camera,{x,z,high},reach){
+// Distance from a point to the nearest part of a square of the ground.
+export function distanceTo([x,y,z],tile,reach){
   const beside=(eye,middle)=>Math.max(0,Math.abs(eye-middle)-reach)
-  return Math.hypot(beside(camera.eyeX,x),Math.max(0,camera.eyeY-high-20),beside(camera.eyeZ,z))
+  return Math.hypot(beside(x,tile.x),Math.max(0,y-tile.high-20),beside(z,tile.z))
 }
+const farthest=([x,y,z],tile,reach)=>Math.hypot(Math.abs(x-tile.x)+reach,Math.max(Math.abs(y-tile.low),Math.abs(y-tile.high-40)),Math.abs(z-tile.z)+reach)
+
+// A list of rows that is filled again and again without leaving garbage.
+export class Pile{
+  data=new Float32Array(64*8)
+  size=0
+  // part is how much of a car or person is there while its tile comes or goes. model.frag reads it from the fraction.
+  add(rows,i,part=1){
+    if(this.size===this.data.length){const old=this.data;this.data=new Float32Array(old.length*2);this.data.set(old)}
+    for(let k=0;k<8;k++) this.data[this.size+k]=rows[i+k]
+    if(part<1) this.data[this.size+7]+=(1-part)*.45
+    this.size+=8
+  }
+  get list(){return this.data.subarray(0,this.size)}
+}
+const piles=Array.from({length:5},()=>new Pile)
 // Several versions of one mesh, finest first. ends says where each hands over to the next.
 // Around that distance a copy is in both lists, and the shaders dissolve one into the other.
-const limits=ends=>[[0,0],...ends,NEVER]
-// Sorts rows by distance, one list per version. slack is how far the camera may move before that is done again.
-export function sift(ends,rows,camera,slack=SLACK){
-  const steps=limits(ends), lists=steps.slice(1).map(()=>[])
-  for(const all of rows) for(let i=0;i<all.length;i+=8){
-    const away=Math.hypot(all[i]-camera.eyeX,all[i+1]-camera.eyeY,all[i+2]-camera.eyeZ)
-    for(let k=0;k<lists.length;k++) if(away>=steps[k][0]-slack && away<steps[k+1][1]+slack) lists[k].push(...all.subarray(i,i+8))
-  }
-  return lists
-}
-// still holds sorted copies that do not move and are drawn along with the others.
-export function share(batches,ends,rows,camera,still){
-  const steps=limits(ends), lists=sift(ends,rows,camera)
+// put(sort) receives a function that sorts one row by its distance. slack is how far the camera may move before that is done again.
+export function share(batches,ends,eye,put,slack=SLACK){
+  const steps=[[0,0],...ends], [x,y,z]=eye
+  piles.forEach(pile=>{pile.size=0})
+  put((rows,i,part)=>{
+    const away=Math.hypot(rows[i]-x,rows[i+1]-y,rows[i+2]-z)
+    for(let k=0;k<batches.length;k++) if(away>=steps[k][0]-slack && away<steps[k+1][1]+slack) piles[k].add(rows,i,part)
+  })
   batches.forEach((batch,k)=>{
     batch.span=[...steps[k],...steps[k+1]]
-    batch.set(new Float32Array(still?.[k]?.length?still[k].concat(lists[k]):lists[k]))
+    batch.set(piles[k].list)
   })
+}
+// The same for rows that stand on one tile. If all of them fall to one version, that is only done once.
+export function shareTile(batches,ends,eye,rows,tile,reach){
+  const steps=[[0,0],...ends], low=distanceTo(eye,tile,reach)-SLACK, high=farthest(eye,tile,reach)+SLACK
+  let whole=batches.findIndex((_,k)=>low>=steps[k][1] && high<steps[k+1][0])
+  if(low>=steps[batches.length][1]) whole=-2
+  if(whole===-1){
+    share(batches,ends,eye,sort=>{for(let i=0;i<rows.length;i+=8) sort(rows,i)})
+    batches.whole=null
+    return
+  }
+  batches.forEach((batch,k)=>{batch.span=[...steps[k],...steps[k+1]]})
+  if(batches.whole===whole) return
+  batches.whole=whole
+  batches.forEach((batch,k)=>batch.set(k===whole?rows:rows.subarray(0,0)))
 }
 export const SLACK=3

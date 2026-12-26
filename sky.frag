@@ -34,9 +34,9 @@ void main(){
     float away=max(0.,length(max(abs(floorAt-area.xy-area.zw*.5)-area.zw*.5+20.,0.)));
     vec3 hall=mode==0?vec3(.17,.155,.14):mode==1?vec3(.062,.046,.038):vec3(.010,.012,.020);
     float boards=.92+.08*step(.03,fract(floorAt.x/26.));
-    vec3 ground=hall*(.16+.95*exp(-away/210.))*boards;
+    vec3 ground=hall*(.16+.95*exp(-away/max(210.,.1*length(area.zw))))*boards;
     ground*=.35+.65*smoothstep(0.,130.,away);
-    ground=mix(hall*.16,ground,exp(-length(floorAt-eye.xz)/2600.));
+    ground=mix(hall*.16,ground,exp(-length(floorAt-eye.xz)/max(2600.,1.3*length(area.zw))));
     light=mix(light,ground,smoothstep(.004,-.012,v.y));
     color=vec4(light,1.);
 }

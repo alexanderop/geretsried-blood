@@ -40,12 +40,13 @@ left, top = math.floor((first[0]-FIRST_X)/STEP), math.floor((first[1]-FIRST_Z)/S
 right, bottom = math.ceil((last[0]-FIRST_X)/STEP), math.ceil((last[1]-FIRST_Z)/STEP)
 steps = [v for v, in read("heights", 1)]
 survey = [list(accumulate(steps[j*WIDE:(j+1)*WIDE])) for j in range(DEEP)]
-heights = [[survey[DEEP-1-j][i]/10 for i in range(left, right+1)] for j in range(top, bottom+1)]
+# Beyond the edge of the survey its last height goes on.
+heights = [[survey[DEEP-1-min(max(j, 0), DEEP-1)][min(max(i, 0), WIDE-1)]/10 for i in range(left, right+1)] for j in range(top, bottom+1)]
 WEST, NORTH = FIRST_X+left*STEP, FIRST_Z+top*STEP
 def ground_at(x, z):
     """Height of the ground, on the same two triangles per cell as height() in engine/relief.blood."""
-    s, t = min(max((x-WEST)/STEP, 0), right-left-.001), min(max((z-NORTH)/STEP, 0), bottom-top-.001)
-    i, j = int(s), int(t)
+    s, t = min(max((x-WEST)/STEP, 0), right-left), min(max((z-NORTH)/STEP, 0), bottom-top)
+    i, j = min(int(s), right-left-1), min(int(t), bottom-top-1)
     s, t = s-i, t-j
     a, b, c, d = heights[j][i], heights[j][i+1], heights[j+1][i], heights[j+1][i+1]
     return a+s*(b-a)+t*(d-b) if s > t else a+t*(c-a)+s*(d-c)
@@ -172,6 +173,11 @@ def covers(f, x, z):
     side = [(q[0]-p[0])*(z-p[2])-(q[2]-p[2])*(x-p[0]) for p, q in zip(f, f[1:]+f[:1])]
     # A sliver without area would cover everything.
     return abs(sum(side)) > .01 and (min(side) >= 0 or max(side) <= 0)
+
+def footprint(i, faces):
+    """A house from above: its number, the triangles of its roof and how far it reaches."""
+    roof = [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]
+    return i, roof, [pick((p[k] for f in roof for p in f), default=0) for k in (0,2) for pick in (min,max)]
 
 def roof_edges(faces):
     """Emit the edges where a roof meets a wall, for eaves, gables and parapets."""
@@ -305,18 +311,28 @@ def segment_gap(p, a, b):
     return math.dist(p, (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
 posts = list(signals())
 
+# Every building once: its corners, the corner numbers of its triangles and how far it reaches.
+def town():
+    corners, indices = read("buildingVertices",3), read("buildingIndices",1)
+    for (nv,nt), (x,y,z) in zip(read("buildingCounts",2), read("buildingOrigins",3)):
+        pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(corners) for _ in range(nv))]
+        steps = list(accumulate(next(indices)[0] for _ in range(nt*3)))
+        yield pts, steps, [f(p[k] for p in pts) for k in (0,1) for f in (min,max)]
+buildings = list(town())
+
 cells, manifest = [], []
+# The colours of the ground while its photo is on the way, from tools/far.py.
+looks = {tuple(t["at"]): t["look"] for t in json.loads((root/"tiles.json").read_text()) if "look" in t} if (root/"tiles.json").exists() else {}
 for column, row in TILES:
     ox, oz, home = column*TILE, row*TILE, (column,row) == (0,0)
     data = bytearray()
     walls = {p["building"]: [] for p in shops}
-    corners = read("buildingVertices",3)
-    indices = read("buildingIndices",1)
     houses = trees = roads = 0
     standing, footprints, streets, ground_floor = [], [], [], {}
     hall_found = False
-    for i, ((nv,nt),(x,y,z)) in enumerate(zip(read("buildingCounts",2),read("buildingOrigins",3))):
-        pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(corners) for _ in range(nv))]
+    for i, (pts, steps, (west, east, north, south)) in enumerate(buildings):
+        if max(west-ox, ox-east, north-oz, oz-south) > HALF+30: continue
+        nv = len(pts)
         # A building across a tile border is cut there and continues on the neighbour. Both tiles
         # look at the whole building, so that its windows, eaves, doors and balconies match.
         use = min(away(a,b) for a,b,_ in pts) < HALF-3 or any(holds(a,b) for a,b,_ in pts)
@@ -330,17 +346,15 @@ for column, row in TILES:
         # The ground can be lower between two corners than at both.
         span = [(min(axis), max(axis)) for axis in list(zip(*pts))[:2]]
         deepest = min(-2, min(ground_at(*(a+(b-a)*t/8 for (a, b), t in zip(span, at))) for at in product(range(9), repeat=2))-floor-.5) if near else -2
-        idx = 0
         houses += use
         faces = []
         if i == hall["building"]:
             # The clock shader is fitted to this surveyed tower face in district coordinates.
             hall_found = use and any(math.hypot(a-19.6, b-8.6) < 0.6 for a,b,_ in pts)
-        for _ in range(nt):
+        for k in range(0, len(steps), 3):
             face = []
             for j in range(3):
-                idx += next(indices)[0]
-                a,b,c = pts[idx]
+                a,b,c = pts[steps[k+j]]
                 face.extend((a,c-low if c-low > -1.9 else deepest,b))
             if use and i in walls:
                 # Ground-floor wall edges, for hanging shop signs.
@@ -351,7 +365,7 @@ for column, row in TILES:
         height = max(p[2] for p in pts) - low
         if home and use and height > 11 and sum(p[0] for p in pts) > 30*len(pts) and sum(p[1] for p in pts) < -185*len(pts): TONES[i] = 0
         seed = .99999 if i==hall["building"] else house_seed(i) if i in STYLES else .965 if height < 3.4 else house_seed(i)
-        if near: footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
+        if near: footprints.append(footprint(i, faces))
         if not use: continue
         stand(floor)
         for m, face in tag(faces, seed):
@@ -377,7 +391,7 @@ for column, row in TILES:
         for m, face in tag(faces, house_seed(i)): emit(m, *face)
         roof_edges(faces)
         standing.append((i, faces, height, (0,0)))
-        footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
+        footprints.append(footprint(i, faces))
         houses += 1
     carriageways = []
     points = read("roadPoints",2)
@@ -440,7 +454,8 @@ for column, row in TILES:
 
     # Doors, garage doors and balconies hang on the surveyed walls.
     def free(x, z, own):
-        return on_map(x, z) and not any(i != own and any(covers(f, x, z) for f in roof) for i, roof in footprints)
+        return on_map(x, z) and not any(i != own and west <= x <= east and north <= z <= south and any(covers(f, x, z) for f in roof)
+                                        for i, roof, (west, east, north, south) in footprints)
     RAILS = {5400:0, 5401:0, 5402:0, 7971:0, 5735:0, 5736:0, 5738:0, 5740:0, 5737:0, 5739:0, 5741:0, 5505:1, 5486:1, 5672:0, 5673:0, 5398:2, 5397:2, 5641:2, 5645:2}
     for i, faces, height, owner in standing:
         walls_out = list(outline(faces))
@@ -589,10 +604,11 @@ for column, row in TILES:
     name = "district.bin" if home else f"tiles/{column}_{row}.bin"
     (root/name).write_bytes(data)
     manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg", "ground":"ground.webp" if home else f"tiles/ground_{column}_{row}.webp",
-                     "traffic":"traffic.bin" if home else f"tiles/{column}_{row}.traffic.bin"})
+                     "traffic":"traffic.bin" if home else f"tiles/{column}_{row}.traffic.bin",
+                     "far":f"tiles/{column}_{row}.far.bin", "distant":f"tiles/far_{column}_{row}.webp", **({"look":looks[column,row]} if (column,row) in looks else {})})
     print(name, houses, "houses", trees, "trees", roads, "roads", len(data)//40, "records")
     if home and not hall_found: raise ValueError("Check Rathaus identity and tower alignment before rebuilding the map")
-(root/"tiles.json").write_text(json.dumps(manifest)+"\n")
+(root/"tiles.json").write_text("[\n"+",\n".join(map(json.dumps, manifest))+"\n]\n")
 (root/"laeden.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1536" viewBox="0 0 2048 1536">\n'
     '<!-- Generated by crop.py from OpenStreetMap names. Plain lettering, no logos. -->\n'
     '<g font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">\n'+'\n'.join(cells)+'\n</g></svg>\n')

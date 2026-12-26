@@ -51,9 +51,6 @@ export function createPanel({fly,request,restart,calm}){
     step(seconds){if(cycling && scene.running && (since+=seconds)>26) setMode((scene.mode+1)%3)},
     fps(value){$('#fps').textContent=scene.running?value:'–'},
     triangles(count){$('#stats').textContent=count.toLocaleString('en-US')+' triangles'},
-    loaded(tiles,wide,deep){
-      $('header p').textContent=`Model of the town centre · ${wide} × ${deep} m`
-      document.body.dataset.tiles=tiles
-    }
+    size(wide,deep){$('header p').textContent=`Model of the town centre · ${wide} × ${deep} m`}
   }
 }

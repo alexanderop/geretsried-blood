@@ -106,6 +106,33 @@ fn overhang(mut dst:[f32],mut n:u64,e:[f32]) {
         }
     }
 }
+// Ground of one tile and the edge of the model below it. sides says where to draw that edge: 1 east, 2 south, 4 west, 8 north.
+fn plot(mut dst:[f32],mut n:u64,column:i32,row:i32,sides:u64) {
+    let ox = column.to_f32()*TILE
+    let oz = row.to_f32()*TILE
+    strip(mut dst,mut n,ox,0.0,oz,1.0,0.0,HALF_TILE,HALF_TILE,MAT_GROUND)
+    let rest = sides
+    for j in 0..4 {
+        let wanted = rest%2 == 1
+        rest = rest/2
+        if !wanted { continue }
+        let a = j.to_f32()*1.57079633
+        let x = a.cos()*HALF_TILE
+        let z = a.sin()*HALF_TILE
+        quad(mut dst,mut n,p(ox+x-z,0.0,oz+z+x),p(ox+x+z,0.0,oz+z-x),
+            p(ox+x+z,-BASE,oz+z-x),p(ox+x-z,-BASE,oz+z+x),MAT_EDGE)
+    }
+}
+// The bare ground of one tile, already in place. It lies below everything else, so the model never has a hole.
+@export("soil")
+pub fn soil(mut dst:[f32],relief:[f32],column:i32,row:i32,sides:u32) -> u32 {
+    let flat = [0.0f32; 150]
+    let n:u64 = 0
+    plot(mut flat,mut n,column,row,sides.to_u64())
+    let m:u64 = 0
+    for k in 0..n/15 { settled(mut dst,mut m,flat[k*15..k*15+15],relief) }
+    (m/5).to_u32()
+}
 // One map tile: ground, surveyed records and, on the home tile, everything built by hand.
 // column and row count tiles east and south of the Rathaus square. All tiles share its
 // coordinates; city.frag cuts each one at its own border.
@@ -114,16 +141,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
     // Height of the house that the records are about.
     let floor:f32 = 0.0
     let n:u64 = 0
-    let ox = column.to_f32()*TILE
-    let oz = row.to_f32()*TILE
-    strip(mut dst,mut n,ox,0.0,oz,1.0,0.0,HALF_TILE,HALF_TILE,MAT_GROUND)
-    for j in 0..4 {
-        let a = j.to_f32()*1.57079633
-        let x = a.cos()*HALF_TILE
-        let z = a.sin()*HALF_TILE
-        quad(mut dst,mut n,p(ox+x-z,0.0,oz+z+x),p(ox+x+z,0.0,oz+z-x),
-            p(ox+x+z,-BASE,oz+z-x),p(ox+x-z,-BASE,oz+z+x),MAT_EDGE)
-    }
+    plot(mut dst,mut n,column,row,15)
     for k in 0..src.len()/10 {
         let i = k*10
         let m = src[i]
@@ -274,8 +292,8 @@ pub fn signals(data:[f32],mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     (n/5).to_u32()
 }
 
-// Bake contact shade (R) and lamp falloff (G) once, outside the render loop.
-// The field covers the whole model, 512 cells per tile (see area in camera.blood).
+// Bakes contact shade (R) and lamp falloff (G) once, outside the render loop. The field has 512 cells
+// per tile and covers the area set in s (see area in camera.blood), one tile and a little around it.
 fn paint(mut field:[u8],s:[f32],x:f32,z:f32,r:f32,channel:u64) {
     let wide = (s[49]-s[46])*512.0/TILE
     let deep = (s[50]-s[47])*512.0/TILE
@@ -298,33 +316,51 @@ fn paint(mut field:[u8],s:[f32],x:f32,z:f32,r:f32,channel:u64) {
     }
 }
 
-@export("lighting")
-pub fn lighting(src:[f32],mut field:[u8],s:[f32]) {
-    // Adds one tile. The host clears the field before the first.
+// Every street lamp on and beside one tile: x, z and how far it shines, in cells of the field.
+@export("lanterns")
+pub fn lanterns(src:[f32],mut dst:[f32]) -> u32 {
+    let n:u64 = 0
     for u in [-2.75f32,17.4f32] {
         let lamp = front(u,8.15,0.0)
-        paint(mut field,s,lamp.x,lamp.z,11.0,1)
+        lantern(mut dst,mut n,lamp.x,lamp.z,11.0)
     }
     let kerbside = streetlights()
-    for j in 0..kerbside.len()/2 { paint(mut field,s,kerbside[j*2],kerbside[j*2+1],14.0,1) }
+    for j in 0..kerbside.len()/2 { lantern(mut dst,mut n,kerbside[j*2],kerbside[j*2+1],14.0) }
     for k in 0..src.len()/10 {
         let i = k*10
+        if src[i] != REC_ROAD || src[i+6] > 2.0 { continue }
         let x = src[i+1]
         let z = src[i+2]
+        let dx = src[i+3]-x
+        let dz = src[i+4]-z
+        let len = (dx*dx+dz*dz).sqrt()
+        let t = lamp_start(src[i+7])
+        while t < len {
+            let w = src[i+5]
+            let lx = x+(t*dx-(w+1.3)*dz)/len
+            let lz = z+(t*dz+(w+1.3)*dx)/len
+            if !forecourt_zone(lx,lz) && !traced(lx,lz,src[i+6]) && !in_street(src,lx,lz,src[i+9]) { lantern(mut dst,mut n,lx,lz,14.0) }
+            t += 31.0
+        }
+    }
+    (n/3).to_u32()
+}
+fn lantern(mut dst:[f32],mut n:u64,x:f32,z:f32,r:f32) {
+    dst[n] = x
+    dst[n+1] = z
+    dst[n+2] = r
+    n += 3
+}
+// Adds what one tile contributes. The host clears the field first.
+@export("lighting")
+pub fn lighting(src:[f32],mut field:[u8],s:[f32]) {
+    let lamps = [0.0f32; 6000]
+    let count = lanterns(src,mut lamps)
+    for k in 0..count.to_u64() { paint(mut field,s,lamps[k*3],lamps[k*3+1],lamps[k*3+2],1) }
+    for k in 0..src.len()/10 {
+        let i = k*10
         if src[i] == REC_TREE {
-            paint(mut field,s,x,z,src[i+3]*0.55,0)
-        } else if src[i] == REC_ROAD && src[i+6] <= 2.0 {
-            let dx = src[i+3]-x
-            let dz = src[i+4]-z
-            let len = (dx*dx+dz*dz).sqrt()
-            let t = lamp_start(src[i+7])
-            while t < len {
-                let w = src[i+5]
-                let lx = x+(t*dx-(w+1.3)*dz)/len
-                let lz = z+(t*dz+(w+1.3)*dx)/len
-                if !forecourt_zone(lx,lz) && !traced(lx,lz,src[i+6]) && !in_street(src,lx,lz,src[i+9]) { paint(mut field,s,lx,lz,14.0,1) }
-                t += 31.0
-            }
+            paint(mut field,s,src[i+1],src[i+2],src[i+3]*0.55,0)
         } else if surveyed(src[i]) {
             for j in 0..3 {
                 let a = i+1+3*j

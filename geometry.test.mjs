@@ -1,8 +1,9 @@
 // Compares everything the engine generates with geometry.snapshot.json, so that a change
 // that should not alter the model cannot do so unnoticed. After an intended change run
 // node geometry.test.mjs --update and commit the new snapshot. Shaders are not covered.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {unpack} from './host/far.js'
 const at=name=>new URL('./'+name,import.meta.url)
 const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(at('city.wasm')))
 e.__wasm_call_ctors?.()
@@ -11,7 +12,7 @@ const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,cou
 const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
-const state=allocate(60), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
+const state=allocate(64), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const heights=readFileSync(at('heights.bin')), relief=allocate(heights.length/4)
 new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
 const now={}, seen=new Set
@@ -33,7 +34,12 @@ const note=(name,block,floats)=>{
   if(floats>block[1]) throw Error(name+' overflows its buffer')
   now[name]=floats+' '+createHash('sha256').update(new Uint8Array(e.memory.buffer,block[0],floats*4)).digest('hex').slice(0,16)
 }
-for(const {at:[column,row],data} of tiles){
+const load=(name,block,list)=>{
+  if(list.length>block[1]) throw Error(name+' overflows its buffer')
+  view(block).set(list)
+  return [block[0],list.length]
+}
+for(const {at:[column,row],data,far,distant,look} of tiles){
   const raw=readFileSync(at(data)), records=[survey[0],raw.length/4], name=`tile ${column},${row} `, home=column===0 && row===0?1:0
   if(raw.length/4>survey[1]) throw Error(data+' overflows the survey buffer')
   new Uint8Array(e.memory.buffer,survey[0],raw.length).set(raw)
@@ -55,13 +61,28 @@ for(const {at:[column,row],data} of tiles){
   // Bounds of the loaded tiles, here just this one (see area() in camera.blood).
   const s=view(state)
   s.fill(0)
-  s[46]=(column-.5)*size;s[47]=(row-.5)*size;s[49]=(column+.5)*size;s[50]=(row+.5)*size
+  s[46]=(column-.5)*size;s[47]=(row-.5)*size;s[49]=(column+.5)*size;s[50]=(row+.5)*size;s[57]=column;s[58]=row
   view(field).fill(0)
   view(grid).fill(0)
   e.lighting(...records,...bytes(field),...state)
-  e.roofs(...records,...bytes(grid),...state,...relief)
   note(name+'lighting',field,field[1])
+  note(name+'lamps',rows,e.lanterns(...records,...rows)*3)
+  // The distant version has the walls and roofs of the survey, rounded to 2 cm, and the same trees.
+  const source=[...view(survey,raw.length/4)], picked=(from,wanted)=>{const list=[];for(let i=0;i<source.length;i+=10) if(wanted(source[i])) list.push(...source.slice(i+1,i+from));return list}
+  const walls=picked(10,m=>m>=1000 || m>=1 && m<2), grown=e.plants(...records,...rows,...relief)*8, trees=view(rows,grown).slice()
+  const file=readFileSync(at(far)), small=unpack(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),[column,row],(x,z)=>e.altitude(...relief,x,z)), corners=[]
+  for(let i=0;i<small.mesh.length;i+=15) if(small.mesh[i+3]>=1000 || small.mesh[i+3]<2) for(const k of [0,5,10]) corners.push(...small.mesh.subarray(i+k,i+k+3))
+  // Triangles that vanish when rounded are left out, so the highest and the outermost points are compared.
+  for(const k of [0,1,2]) for(const pick of ['min','max']){
+    const reach=list=>{let best=NaN;for(let i=k;i<list.length;i+=3) best=Number.isNaN(best)?list[i]:Math[pick](best,list[i]);return best}
+    if(walls.length && Math.abs(reach(walls)-reach(corners))>.03) throw Error(`${far} does not fit ${data}: run node tools/far.mjs`)
+  }
+  if(corners.length<walls.length*.97 || corners.length>walls.length) throw Error(far+' lacks walls or roofs')
+  if(small.trees.length!==trees.length || trees.some((v,i)=>Math.abs(v-small.trees[i])>(i%8===1?.05:.011))) throw Error(far+' has other trees than '+data)
+  if(!existsSync(at(distant)) || !look) throw Error(`Tile ${column},${row} has no distant photo: run python3 tools/far.py ${column} ${row}`)
+  e.roofs(...load(name,city,small.mesh),...bytes(grid),...relief,column,row)
   note(name+'roofs',grid,grid[1])
+  note(name+'ground',city,e.soil(...city,...relief,column,row,15)*5)
   for(const action of [0,5,6,7,11]){
     e.view(...state,...bytes(grid),...relief,1.6,0,action,1,0,0)
     e.view(...state,...bytes(grid),...relief,1.6,1,4,1,0,0)
@@ -70,15 +91,15 @@ for(const {at:[column,row],data} of tiles){
 }
 // The overview of the whole map, by day and with the low sun of dusk.
 const across=tiles.map(t=>t.at[0]*size), down=tiles.map(t=>t.at[1]*size)
-const sky=allocate((size*2)**2/4*(Math.max(...across)-Math.min(...across)+size)*(Math.max(...down)-Math.min(...down)+size)/size**2)
 const whole=view(state)
 for(const mode of [0,1]){
   whole.fill(0)
+  view(grid).fill(0)
   whole[46]=Math.min(...across)-size/2;whole[47]=Math.min(...down)-size/2;whole[49]=Math.max(...across)+size/2;whole[50]=Math.max(...down)+size/2
-  e.view(...state,...bytes(sky),...relief,1.6,0,0,1,0,mode)
+  e.view(...state,...bytes(grid),...relief,1.6,0,0,1,0,mode)
   note('whole map view '+mode,state,state[1])
 }
-for(let kind=0;kind<=34;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+for(let kind=0;kind<=38;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows,...relief)*8)
 note('blooms',rows,e.blooms(...rows,...relief)*8)
 const plan=allocate(256*1024)

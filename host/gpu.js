@@ -5,7 +5,7 @@ export const canvas=document.querySelector('canvas')
 export const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
 export const coarse=matchMedia('(pointer: coarse)').matches
 // Texture unit of every sampler.
-const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14,terrain:15}
+const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14,terrain:15,glow:16}
 
 export const show=(unit,texture)=>{gl.activeTexture(gl.TEXTURE0+UNITS[unit]);gl.bindTexture(gl.TEXTURE_2D,texture)}
 
@@ -46,12 +46,17 @@ export async function picture(name,file,type){
 }
 // Ground heights for the shaders, see light.glsl.
 export function survey(file){
-  const [west,north,step,wide,lowest,,...heights]=new Float32Array(file)
+  const [west,north,step,wide,lowest]=new Float32Array(file,0,6), heights=new Float32Array(file,24), deep=heights.length/wide
   show('terrain',gl.createTexture())
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,wide,heights.length/wide,0,gl.RED,gl.FLOAT,new Float32Array(heights))
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,wide,deep,0,gl.RED,gl.FLOAT,heights)
   for(const side of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,side,gl.NEAREST)
   // Highest ground of a square, for deciding what is in view.
-  const top=(x,z,reach)=>Math.max(...heights.filter((_,i)=>Math.max(Math.abs(west+i%wide*step-x),Math.abs(north+Math.floor(i/wide)*step-z))<reach+step))
+  const top=(x,z,reach)=>{
+    const from=(v,start)=>Math.max(0,Math.floor((v-reach-start)/step)), to=(v,start,most)=>Math.min(most-1,Math.ceil((v+reach-start)/step))
+    let most=lowest
+    for(let j=from(z,north);j<=to(z,north,deep);j++) for(let i=from(x,west);i<=to(x,west,wide);i++) most=Math.max(most,heights[j*wide+i])
+    return most
+  }
   return {grid:[west,north,step,lowest],top,lowest}
 }
 export function upload(name,image){
@@ -63,10 +68,20 @@ export function upload(name,image){
   else gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
   gl.generateMipmap(target)
   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-  const map=name==='ortho' || name==='cover'
-  if(name==='sky' || map) gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  if(map) gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  if(name==='sky') gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
   if(sharp && name!=='leaves') gl.texParameterf(target,sharp.TEXTURE_MAX_ANISOTROPY_EXT,8)
+  gl.activeTexture(gl.TEXTURE0)
+  return texture
+}
+
+// An empty texture for the photo or the ground map of a tile, to be filled in pieces.
+export function paper(name,wide,deep){
+  const sharp=gl.getExtension('EXT_texture_filter_anisotropic'), texture=gl.createTexture()
+  show(name,texture)
+  gl.texStorage2D(gl.TEXTURE_2D,Math.floor(Math.log2(Math.max(wide,deep)))+1,gl.RGBA8,wide,deep)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
+  for(const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE)
+  if(sharp) gl.texParameterf(gl.TEXTURE_2D,sharp.TEXTURE_MAX_ANISOTROPY_EXT,8)
   gl.activeTexture(gl.TEXTURE0)
   return texture
 }
@@ -93,15 +108,20 @@ export function plain(buffer){
   layout(buffer,[[0,4,gl.FLOAT,20,0],[1,1,gl.FLOAT,20,16]])
   return vao
 }
-// Copies of one mesh, one row of eight floats each.
-export function batch(mesh,vertices){
-  const vao=gl.createVertexArray(), rowBuffer=gl.createBuffer()
-  gl.bindVertexArray(vao)
-  mesh()
-  layout(rowBuffer,[[3,4,gl.FLOAT,32,0,1],[4,4,gl.FLOAT,32,16,1]])
-  return {vao,vertices,copies:0,set(list){
+// Copies of one mesh, one row of eight floats each. caster is a simpler mesh that throws its shadow, if there is one.
+export function batch(mesh,vertices,caster){
+  const rowBuffer=gl.createBuffer(), dressed=mesh=>{
+    const vao=gl.createVertexArray()
+    gl.bindVertexArray(vao)
+    mesh()
+    layout(rowBuffer,[[3,4,gl.FLOAT,32,0,1],[4,4,gl.FLOAT,32,16,1]])
+    return vao
+  }
+  const vao=dressed(mesh), shade=caster && {vao:dressed(caster.mesh),vertices:caster.vertices}
+  return {vao,vertices,shade,copies:0,set(list){
+    if(!list.length && !this.copies) return
     this.copies=list.length/8
     gl.bindBuffer(gl.ARRAY_BUFFER,rowBuffer)
     gl.bufferData(gl.ARRAY_BUFFER,list,gl.DYNAMIC_DRAW)
-  }}
+  },free(){gl.deleteVertexArray(vao);if(shade) gl.deleteVertexArray(shade.vao);gl.deleteBuffer(rowBuffer)}}
 }

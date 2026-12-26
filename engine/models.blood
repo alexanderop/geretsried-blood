@@ -47,6 +47,11 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if kind == 27 { spruce(mut dst,mut n,2,1.45) }
     if kind == 28 { pine(mut dst,mut n,3,1.65) }
     if kind == 29 { hedge_block(mut dst,mut n,5,1.9) }
+    // Trees that are only a few pixels high: a closed crown, which costs far less than leaves with holes.
+    if kind == 35 { crown(mut dst,mut n,[0.16,0.10, 0.38,0.27, 0.66,0.30, 0.86,0.17, 0.95,0.0]) }
+    if kind == 36 { crown(mut dst,mut n,[0.16,0.08, 0.38,0.21, 0.66,0.24, 0.86,0.14, 0.95,0.0]) }
+    if kind == 37 { crown(mut dst,mut n,[0.04,0.10, 0.12,0.17, 0.40,0.115, 0.70,0.06, 0.98,0.0]) }
+    if kind == 38 { crown(mut dst,mut n,[0.0,0.018, 0.46,0.018, 0.56,0.17, 0.84,0.13, 0.97,0.0]) }
     if kind == 34 { ball(mut dst,mut n,2) }
     if kind >= 30 && kind < 34 { car_body(mut dst,mut n,(kind-30).to_u64(),0) }
     (n/9).to_u32()
@@ -206,6 +211,24 @@ fn pine(mut dst:[f32],mut n:u64,thin:u64,grow:f32) {
             let right = unit(p(b.cos(),0.5*(chance(f+2.0)-0.2),b.sin()))
             let up = if k%2 == 0 { unit(p(-b.sin(),0.35,b.cos())) } else { p(0.0,1.0,0.0) }
             card(mut dst,mut n,c,right,up,(0.042+0.016*chance(f+5.0))*grow,out,((k+lobe)%4).to_f32(),1.0)
+        }
+    }
+}
+
+// Rings of five corners, given as height and radius, a little uneven.
+fn crown(mut dst:[f32],mut n:u64,rings:[f32]) {
+    for r in 0..rings.len()/2-1 {
+        for k in 0..5 {
+            let e = [0u64,1,1,1,0,0]
+            let g = [0u64,0,1,1,1,0]
+            for j in 0..6 {
+                let ring = r+g[j]
+                let side = (k+e[j])%5
+                let a = side.to_f32()*1.2566371+ring.to_f32()*0.63
+                let wide = rings[ring*2+1]*(0.86+0.28*chance((ring*5+side).to_f32()+700.0))
+                let rise = 0.9-1.8*(rings[ring*2]-rings[0])/(rings[rings.len()-2]-rings[0])
+                point(mut dst,mut n,p(wide*a.cos(),rings[ring*2],wide*a.sin()),unit(p(a.cos(),-rise,a.sin())),a*0.159,rings[ring*2],9.0)
+            }
         }
     }
 }

@@ -7,7 +7,9 @@ precision highp sampler2DArray;
 // one sky, one tone curve, one ground.
 uniform sampler2D sky;
 uniform sampler2DArray materials;
-uniform sampler2D field;
+uniform sampler2D field, glow; // r contact shade, g lamp light: finely for the tile being drawn, coarsely for the whole map
+uniform bool own; // Is this surface part of a tile that has its own field?
+uniform vec2 tile; // centre of the map tile being drawn
 uniform sampler2DShadow depth;
 uniform mat4 sun;
 uniform vec3 eye;
@@ -18,15 +20,18 @@ uniform float clock;
 uniform vec4 span; // distances over which something fades in and out again, in metres
 uniform highp sampler2D terrain; // ground heights, one every grid.z metres
 uniform vec4 grid; // west and north of the first height, step in metres, lowest ground
-uniform vec4 area; // west, north, width and depth of the loaded tiles
+uniform vec4 area; // west, north, width and depth of the map
+uniform uint sheet[32]; // which tiles are on the map: one row each, a bit per column
 // Positions are measured from the ground: y is the height above it, lift how high the ground
 // itself lies there. So a wall or a lamp looks the same on a hill as in the valley.
 #ifdef VERTEX
 out float lift;
 // The same as height() in engine/relief.blood.
 float ground(vec2 at){
-    vec2 most=vec2(textureSize(terrain,0))-1.001, q=clamp((at-grid.xy)/grid.z,vec2(0.),most), f=fract(q);
-    ivec2 k=ivec2(q);
+    ivec2 most=textureSize(terrain,0)-1;
+    vec2 q=clamp((at-grid.xy)/grid.z,vec2(0.),vec2(most));
+    ivec2 k=min(ivec2(q),most-1);
+    vec2 f=q-vec2(k);
     float a=texelFetch(terrain,k,0).r, d=texelFetch(terrain,k+1,0).r;
     if(f.x>f.y){float b=texelFetch(terrain,k+ivec2(1,0),0).r;return a+f.x*(b-a)+f.y*(d-b);}
     float c=texelFetch(terrain,k+ivec2(0,1),0).r;
@@ -36,7 +41,11 @@ float ground(vec2 at){
 in float lift;
 #endif
 vec3 raised(vec3 at){return vec3(at.x,at.y+lift,at.z);}
-bool outside(vec2 at){return any(lessThan(at,area.xy-.01)) || any(greaterThan(at,area.xy+area.zw+.01));}
+// The map need not be a rectangle.
+bool outside(vec2 at){
+    ivec2 k=ivec2(floor((at-area.xy)/TILE));
+    return k.x<0 || k.y<0 || k.x>31 || k.y>31 || (sheet[k.y]>>k.x&1u)==0u;
+}
 vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 sunward(){return -normalize(vec3(sun[0].z,sun[1].z,sun[2].z));}
 vec3 viewer(vec3 at){return normalize(eye-raised(at));}
@@ -69,12 +78,14 @@ float shaded(vec3 light){
     return textureLod(depth,vec3(light.xy,light.z-.0004),0.);
 }
 #ifndef VERTEX
+uniform vec2 shown; // share of the pixels that belong to this version of a tile, from and to
 // Dissolves pixel by pixel. Whatever takes over at the same distances fills exactly the gaps.
 // Copies of a mesh take turns: each has its own moment, so few are half dissolved at a time.
 float moment(float seed){return fract(sin(seed*91.7)*4375.5);}
-void dissolve(float away,float turn){
+void dissolve(float away,float turn,vec2 part){
     float t=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
     if(turn>=0.) t=turn*.88+t*.12;
+    if(t<part.x || t>=part.y) discard;
     if(away<mix(span.x,span.y,t) || away>=mix(span.z,span.w,t)) discard;
 }
 float shadowed(vec3 light,vec3 n){
@@ -92,10 +103,11 @@ float shadowed(vec3 light,vec3 n){
     return sum*.125;
 }
 #endif
-// Street lamps baked on the ground plan: r is contact shade, g is lamp light.
+// What is baked on the ground plan. The field of a tile reaches a little over its border, see LIGHT in host/mason.js.
+vec2 baked(vec2 at){return own?texture(field,(at-tile)/TILE/1.0625+.5).rg:texture(glow,(at-area.xy)/area.zw).rg;}
 vec3 lamps(vec3 at,vec3 n){
     if(mode==0) return vec3(0.);
-    float g=texture(field,(at.xz-area.xy)/area.zw).g;
+    float g=baked(at.xz).g;
     vec3 c=linear(vec3(1.,.80,.54))*g*(mode==2?2.1:.34)*(1.-smoothstep(1.,7.,at.y))*(.45+.55*max(n.y,.2));
     // Festoon lights over the market aisle, in the axes of plaza().
     vec2 st=at.xz-vec2(81.,-48.);

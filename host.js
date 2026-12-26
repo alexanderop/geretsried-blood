@@ -1,34 +1,36 @@
 // Starts the model and runs its frame loop. The parts are in host/.
-import {TILE} from './host/names.js'
-import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES,HEIGHTS} from './host/assets.js'
+import {SHADERS,PICTURES,ENGINE,TILES,FIGURES,HEIGHTS} from './host/assets.js'
 import {load} from './host/load.js'
 import {gl,createPrograms,picture,survey} from './host/gpu.js'
 import {startEngine} from './host/engine.js'
 import {extent} from './host/extent.js'
+import {hire} from './host/crew.js'
 import {createWorld} from './host/world.js'
+import {createStream,fetchNear} from './host/stream.js'
 import {createRenderer} from './host/renderer.js'
 import {createControls} from './host/controls.js'
 import {$,createPanel} from './host/panel.js'
 
 async function start(){
   if(!gl) throw Error('This model requires WebGL 2.')
-  const [wasm,atlas,centre,figures,heights,...sources]=await Promise.all([
-    load(ENGINE,true),load(TILES),load(CENTRE,true),load(FIGURES,true),load(HEIGHTS,true),...SHADERS.map(name=>load(name))
-  ])
-  // The first tile is the centre, the others follow once it is on screen.
-  const tiles=JSON.parse(atlas), [west,north,east,south]=extent(tiles)
-  const engine=await startEngine(wasm,heights,(east-west)*(south-north)/TILE**2), {camera}=engine
+  const kept={}, atlas=load(TILES).then(JSON.parse), centre=atlas.then(tiles=>fetchNear(tiles[0],null,kept))
+  // Whoever needs it deals with a failure.
+  centre.catch(()=>{})
+  const [tiles,wasm,figures,heights,...sources]=await Promise.all([atlas,load(ENGINE,true),load(FIGURES,true),load(HEIGHTS,true),...SHADERS.map(name=>load(name))])
+  const module=await WebAssembly.compile(wasm), bounds=extent(tiles), alone=tiles.length===1
+  const [engine,crew]=await Promise.all([startEngine(module,heights),hire(module,heights,alone)]), {camera}=engine
   const programs=createPrograms(Object.fromEntries(SHADERS.map((name,i)=>[name,sources[i]])))
   for(const entry of PICTURES) await picture(...entry)
-  const world=createWorld(engine,programs,figures,survey(heights),request)
-  await world.raise(tiles[0],centre)
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const world=createWorld({engine,crew,programs,figures,terrain:survey(heights),manifest:tiles,bounds,request,calm})
+  await world.lay()
+  const stream=createStream({world,files:tiles,camera,request})
   const renderer=createRenderer(programs,world,camera), {aspect}=renderer
 
-  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
-  let last=0, time=0, pending=0
+  let last=0, time=0, pending=0, ready=false, arriving=true
   // Frames since sample, and how sharp the picture is drawn.
   let frames=0, sample=0, sharpness=1, slow=0, steady=0, restored=0
-  function request(){pending ||= requestAnimationFrame(render)}
+  function request(){if(ready) pending ||= requestAnimationFrame(render);else setTimeout(world.work)}
   function look(action,x=0,y=0,dt=0){
     camera.look(aspect(),dt,action,x,y,scene.mode)
     request()
@@ -55,7 +57,10 @@ async function start(){
     panel.step(step)
     controls.step(step)
     look(4,calm?1:0,0,scene.running||flying()?Math.max(step,flying()?.001:0):0)
-    world.update(time)
+    // As long as nobody moves the camera, the first view is content with the centre.
+    stream.attend(arriving && !panel.place && camera.idle>0)
+    const busy=world.update(time,step)
+    stream.report()
     const moment={time,running:scene.running}
     if(scene.fade>0){
       scene.fade=Math.max(0,scene.fade-step/2.8)
@@ -69,7 +74,7 @@ async function start(){
     frames++
     if(now-sample>=1000) measure(now)
     pending=0
-    if(scene.running || scene.fade>0 || controls.busy() || flying()) request()
+    if(scene.running || scene.fade>0 || controls.busy() || flying() || busy) request()
     else last=0
   }
   function measure(now){
@@ -84,20 +89,26 @@ async function start(){
     sample=now
     frames=0
   }
+  // The first picture shows the centre in detail. Without an answer for some seconds it starts with the bare ground.
+  await Promise.race([stream.first(centre,kept),new Promise(done=>setTimeout(done,4000))])
+  ready=true
   window.onresize=resize
   resize()
+  engine.limit(tiles.slice(0,1))
   look(0)
+  engine.limit(tiles)
   if(panel.place) fly(panel.place)
   panel.play(scene.running)
 
-  for(const tile of tiles.slice(1)){
-    // Without its data a tile is left out and the model ends where it did before.
-    try{await world.raise(tile)}catch(err){console.warn('Map tile '+tile.at+' is missing.',err);continue}
-    // Nobody has touched the camera yet: step back to show the larger model.
-    if(!panel.place && camera.idle>0){panel.overview();if(!calm) camera.idle=1}
-    request()
-  }
-  const [left,top,right,bottom]=extent(world.tiles)
-  panel.loaded(world.tiles.length,right-left,bottom-top)
+  // The rest of the map comes in small versions, those near the centre first.
+  stream.open()
+  await stream.all
+  // Nobody has touched the camera yet: step back to show the larger model.
+  if(!alone && !panel.place && camera.idle>0){panel.overview();if(!calm) camera.idle=1}
+  arriving=false
+  const [left,top,right,bottom]=bounds
+  panel.size(right-left,bottom-top)
+  // Outside checks wait for this number: the tiles on screen, once each of them has been tried.
+  stream.watch(()=>{document.body.dataset.tiles=stream.count()})
 }
 start().catch(err=>{$('#error').textContent=err.message;console.error(err)})

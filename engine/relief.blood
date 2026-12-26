@@ -14,12 +14,15 @@ fn highest(relief:[f32]) -> f32 { relief[5] }
 fn height(relief:[f32],x:f32,z:f32) -> f32 {
     let columns = relief[3]
     let rows = (relief.len()-HEADER).to_f32()/columns
-    let s = ((x-relief[0])/relief[2]).max(0.0).min(columns-1.001)
-    let t = ((z-relief[1])/relief[2]).max(0.0).min(rows-1.001)
-    let u = s-s.floor()
-    let v = t-t.floor()
+    let s = ((x-relief[0])/relief[2]).max(0.0).min(columns-1.0)
+    let t = ((z-relief[1])/relief[2]).max(0.0).min(rows-1.0)
+    // The last column and row end the cells before them.
+    let i = s.floor().min(columns-2.0)
+    let j = t.floor().min(rows-2.0)
+    let u = s-i
+    let v = t-j
     let wide = columns.to_u64()
-    let k = HEADER+t.to_u64()*wide+s.to_u64()
+    let k = HEADER+j.to_u64()*wide+i.to_u64()
     let a = relief[k]
     let d = relief[k+wide+1]
     if u > v {
@@ -238,6 +241,11 @@ fn sample() -> [f32; 42] {
     [-40.0,-40.0,20.0,6.0,0.0,6.0,
      0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,3.0,6.0,2.0,2.0,
      0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0]
+}
+test "the ground keeps its surveyed height up to the last column and row" {
+    let relief = sample()
+    assert height(relief,60.0,0.0) == 2.0 && height(relief,40.0,60.0) == 2.0 && height(relief,900.0,900.0) == 2.0
+    assert height(relief,20.0,0.0) == 6.0 && (height(relief,30.0,0.0)-4.0).abs() < 0.001
 }
 test "a road over a ridge is cut where the ground bends and keeps its area" {
     let relief = sample()

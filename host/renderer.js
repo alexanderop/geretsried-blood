@@ -5,14 +5,13 @@ import {FOCAL,FADES,NEVER,metres,distanceTo} from './levels.js'
 
 const EXPOSURES=[.54,.72,1.75]
 
-// Is any part of a tile, trees included, in front of this projection?
-function visible(m,{x,z,low,high}){
-  const beyond=[0,0,0,0], reach=TILE/2+6
-  for(let k=0;k<8;k++){
-    const p=[x+(k&1?reach:-reach),k&2?high+36:low-18,z+(k&4?reach:-reach),1], [a,b,,w]=[0,1,2,3].map(r=>p.reduce((sum,v,c)=>sum+v*m[c*4+r],0))
-    ;[a>w,a<-w,b>w,b<-w].forEach((out,side)=>beyond[side]+=out)
+// Returns a test for whether any part of a tile, trees included, is in front of a projection.
+function lookout(m){
+  const sides=[0,1].flatMap(k=>[1,-1].map(sign=>[0,1,2,3].map(c=>m[c*4+3]+sign*m[c*4+k]))), reach=TILE/2+6
+  return ({x,z,low,high})=>{
+    const y=(low-18+high+36)/2, tall=(high+36-low+18)/2
+    return sides.every(([a,b,c,d])=>a*x+b*y+c*z+d+reach*(Math.abs(a)+Math.abs(c))+tall*Math.abs(b)>=0)
   }
-  return beyond.every(n=>n<8)
 }
 
 export function createRenderer(programs,world,camera){
@@ -23,38 +22,54 @@ export function createRenderer(programs,world,camera){
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
 
   // Draws the versions of one mesh, each between its own distances.
-  const copies=(batches,at)=>{
+  const copies=(batches,at,shadow)=>{
     for(const b of batches){
       if(!b.copies) continue
       gl.uniform4f(at('span'),...b.span)
-      gl.bindVertexArray(b.vao)
+      const {vao,vertices}=shadow && b.shade || b
+      gl.bindVertexArray(vao)
       if(b.indices) gl.drawElementsInstanced(gl.TRIANGLES,b.indices,gl.UNSIGNED_SHORT,0,b.copies)
-      else gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.copies)
-      triangles+=(b.indices??b.vertices)/3*b.copies
+      else gl.drawArraysInstanced(gl.TRIANGLES,0,vertices,b.copies)
+      triangles+=(b.indices??vertices)/3*b.copies
     }
+  }
+  // Photo, ground map and baked light of one version of a tile.
+  const dress=({at},{photo,ground,field,shrunk})=>{
+    show('ortho',photo)
+    show('cover',ground)
+    if(field) show('field',field)
+    gl.uniform1i(at('own'),field?1:0)
+    gl.uniform2f(at('shrunk'),...shrunk)
   }
   // One pass over the scene from the given projection.
   function scene(matrix,shadow){
-    const seen=world.tiles.filter(tile=>visible(matrix,tile)), {lenses}=world
+    const visible=lookout(matrix), seen=world.tiles.filter(visible), {lenses}=world, eye=[camera.eyeX,camera.eyeY,camera.eyeZ]
+    // While a tile changes, both versions are drawn, each in its share of the pixels.
+    const versions=seen.flatMap(tile=>tile.former?[[tile,tile.current,0,tile.turn],[tile,tile.former,tile.turn,1]]:[[tile,tile.current,0,1]])
+    if(!shadow) for(const tile of world.tiles) tile.seen=visible(tile)
     triangles=lenses.count/3
     programs.each(at=>{gl.uniformMatrix4fv(at('camera'),false,matrix);gl.uniform1i(at('shadowPass'),shadow?1:0)})
     const {city,model,figure:body}=programs
     // The mesh of a tile runs from coarse to fine. The finer parts are drawn until they have faded out.
     const grades=[NEVER,metres(FADES.PARTS),metres(FADES.TRIM)]
     gl.useProgram(city.program)
-    const blocks=count=>{
-      for(const tile of seen){
-        const away=distanceTo(camera,tile,TILE/2)
+    // Parts thinner than 20 cm hide nothing worth knowing beforehand, and a wide sun map is too coarse for them.
+    const blocks=(count,fine=true)=>{
+      for(const [tile,version,from,to] of versions){
+        const away=distanceTo(eye,tile,TILE/2)
         gl.uniform2f(city.at('tile'),tile.x,tile.z)
-        if(!shadow){show('ortho',tile.photo);show('cover',tile.ground);gl.uniform1f(city.at('shrunk'),tile.shrunk)}
-        gl.bindVertexArray(tile.vao)
-        grades.forEach((fade,k)=>{
-          const start=k?tile.ends[k-1]:0, vertices=tile.ends[k]-start
-          if(away>=fade[1] || !vertices) return
-          gl.uniform4f(city.at('span'),0,0,...fade)
-          gl.drawArrays(gl.TRIANGLES,start,vertices)
-          if(count) triangles+=vertices/3
-        })
+        gl.uniform2f(city.at('shown'),from,to)
+        if(!shadow) dress(city,version)
+        for(const {vao,ends} of version.meshes){
+          gl.bindVertexArray(vao)
+          grades.forEach((fade,k)=>{
+            const start=k?ends[k-1]:0, vertices=ends[k]-start
+            if(away>=fade[1] || !vertices || k===2 && !fine) return
+            gl.uniform4f(city.at('span'),0,0,...fade)
+            gl.drawArrays(gl.TRIANGLES,start,vertices)
+            if(count) triangles+=vertices/3
+          })
+        }
       }
     }
     if(!shadow){
@@ -62,33 +77,39 @@ export function createRenderer(programs,world,camera){
       gl.uniform1i(city.at('prepass'),1)
       gl.uniform1i(city.at('shadowPass'),1)
       gl.colorMask(false,false,false,false)
-      blocks(false)
+      blocks(false,false)
       gl.colorMask(true,true,true,true)
       gl.uniform1i(city.at('prepass'),0)
       gl.uniform1i(city.at('shadowPass'),0)
       gl.depthFunc(gl.LEQUAL)
     }
-    blocks(true)
+    blocks(true,!shadow || camera.span<300)
     gl.depthFunc(gl.LESS)
     if(!shadow){
       gl.uniform2f(city.at('tile'),0,0)
+      gl.uniform2f(city.at('shown'),0,1)
+      gl.uniform1i(city.at('own'),0)
       gl.uniform4f(city.at('span'),0,0,...NEVER)
       gl.bindVertexArray(lenses.vao)
       gl.drawArrays(gl.TRIANGLES,0,lenses.count)
     }
     gl.useProgram(model.program)
     gl.uniform1i(model.at('vehicle'),0)
-    for(const tile of seen){
-      for(const {levels} of tile.trees) copies(levels,model.at)
-      copies(tile.greens,model.at)
-      copies(tile.bushes,model.at)
+    for(const [,version,from,to] of versions){
+      gl.uniform2f(model.at('shown'),from,to)
+      for(const {levels} of version.plants) copies(levels,model.at,shadow)
+      if(!version.timetable) continue
+      copies(version.greens,model.at)
+      copies(version.bushes,model.at)
     }
+    gl.uniform2f(model.at('shown'),0,1)
     copies(world.crates,model.at)
     copies(world.beds,model.at)
     gl.uniform1i(model.at('vehicle'),1)
     copies(world.wheels,model.at)
-    world.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at)})
+    world.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.parked[style],model.at,shadow)})
     gl.useProgram(body.program)
+    gl.uniform2f(body.at('shown'),0,1)
     for(const levels of world.people){gl.uniform1i(body.at('first'),levels[0].first);copies(levels,body.at)}
   }
 
@@ -105,10 +126,10 @@ export function createRenderer(programs,world,camera){
     // Blades leave no depth: contact.frag would take every one for a crease and darken it.
     gl.depthMask(false)
     for(const tile of world.tiles){
-      if(Math.max(Math.abs(x-tile.x),Math.abs(z-tile.z))>reach) continue
-      show('ortho',tile.photo)
-      show('cover',tile.ground)
-      gl.uniform1f(grass.at('shrunk'),tile.shrunk)
+      const version=[tile.current,tile.former].find(v=>v?.timetable)
+      if(!version || Math.max(Math.abs(x-tile.x),Math.abs(z-tile.z))>reach) continue
+      dress(grass,version)
+      gl.uniform1f(grass.at('grown'),version===tile.current?tile.turn:1-tile.turn)
       gl.uniform2f(grass.at('tile'),tile.x,tile.z)
       gl.drawArraysInstanced(gl.TRIANGLES,0,tuft.vertices,across**2)
       triangles+=tuft.vertices/3*across**2
@@ -175,7 +196,7 @@ export function createRenderer(programs,world,camera){
     })
   }
   // Any vertex array will do: the corners come from the vertex number.
-  const cover=()=>{gl.bindVertexArray(world.tiles[0].vao);gl.drawArrays(gl.TRIANGLES,0,3)}
+  const cover=()=>{gl.bindVertexArray(world.tiles[0].soil.vao);gl.drawArrays(gl.TRIANGLES,0,3)}
 
   let shaded='', skipped=false
   // Draws the world in one lighting into one of the two shots.
