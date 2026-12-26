@@ -1,0 +1,76 @@
+// Compares everything the engine generates with geometry.snapshot.json, so that a change
+// that should not alter the model cannot do so unnoticed. After an intended change run
+// node geometry.test.mjs --update and commit the new snapshot. Shaders are not covered.
+import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const at=name=>new URL('./'+name,import.meta.url)
+const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(at('city.wasm')))
+e.__wasm_call_ctors?.()
+const allocate=length=>[e.blood_alloc(length*4,16),length]
+const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
+const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
+const tiles=JSON.parse(readFileSync(at('tiles.json')))
+const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000)
+const state=allocate(60), field=allocate(512*512/2), grid=allocate(880*880/4), bytes=([ptr,length])=>[ptr,length*4]
+const now={}, seen=new Set
+const paint=(block,floats)=>{
+  const f=view(block,floats)
+  for(let i=3;i<floats;i+=4) seen.add(Math.floor(f[i])>=1000?materials.building:Math.floor(f[i]))
+}
+// Rows that differ are reported by name with their size, the hash shows the rest.
+const note=(name,block,floats)=>{
+  if(floats>block[1]) throw Error(name+' overflows its buffer')
+  now[name]=floats+' '+createHash('sha256').update(new Uint8Array(e.memory.buffer,block[0],floats*4)).digest('hex').slice(0,16)
+}
+for(const {at:[column,row],data} of tiles){
+  const raw=readFileSync(at(data)), records=[survey[0],raw.length/4], name=`tile ${column},${row} `, home=column===0 && row===0?1:0
+  if(raw.length/4>survey[1]) throw Error(data+' overflows the survey buffer')
+  new Uint8Array(e.memory.buffer,survey[0],raw.length).set(raw)
+  const floats=e.mesh(...records,...city,column,row)*4
+  note(name+'mesh',city,floats)
+  paint(city,floats)
+  note(name+'plants',rows,e.plants(...records,...rows)*8)
+  note(name+'hedges',rows,e.hedges(...records,...rows,home)*8)
+  note(name+'parked',rows,e.parked(...records,...rows,home)*8)
+  // Bounds of the loaded tiles, here just this one (see area() in camera.blood).
+  const s=view(state)
+  s.fill(0)
+  s[46]=(column-.5)*size;s[47]=(row-.5)*size;s[49]=(column+.5)*size;s[50]=(row+.5)*size
+  view(field).fill(0)
+  view(grid).fill(0)
+  e.lighting(...records,...bytes(field),...state)
+  e.roofs(...records,...bytes(grid),...state)
+  note(name+'lighting',field,field[1])
+  note(name+'roofs',grid,grid[1])
+  for(const action of [0,5,6,7,11]){
+    e.view(...state,...bytes(grid),1.6,0,action,1,0,0)
+    e.view(...state,...bytes(grid),1.6,1,4,1,0,0)
+    note(name+'view '+action,state,state[1])
+  }
+}
+for(let kind=0;kind<=21;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+note('produce',rows,e.produce(...rows)*8)
+note('blooms',rows,e.blooms(...rows)*8)
+for(const seconds of [0,17.3,59.5,1234.5]){
+  for(const name of ['cars','people','bikes']) note(`${name} at ${seconds}`,rows,e[name](...rows,seconds)*8)
+  const floats=e.signals(...rows,seconds)*4
+  note(`signals at ${seconds}`,rows,floats)
+  paint(rows,floats)
+}
+// Every number in the mesh has a name, and every name is used. Blocks need one use.
+const blocks=Object.entries(materials).map(([name,value])=>[name,...[value,1].flat()])
+for(const id of seen) if(!blocks.some(([,first,count])=>id>=first && id<first+count)) throw Error('Material '+id+' is not in names.json')
+for(const [name,first,count] of blocks) if(![...seen].some(id=>id>=first && id<first+count)) throw Error('No surface uses the material '+name)
+if(process.argv.includes('--update')){
+  writeFileSync(at('geometry.snapshot.json'),JSON.stringify(now,null,1)+'\n')
+  console.log('Geometry: snapshot of',Object.keys(now).length,'parts written')
+}else{
+  const then=JSON.parse(readFileSync(at('geometry.snapshot.json')))
+  const changed=[...new Set([...Object.keys(then),...Object.keys(now)])].filter(name=>then[name]!==now[name])
+  if(changed.length){
+    console.error('The model changed. If that was intended: node geometry.test.mjs --update')
+    for(const name of changed) console.error(' ',name+':',then[name]??'missing','->',now[name]??'missing')
+    process.exit(1)
+  }
+  console.log('Geometry:',Object.keys(now).length,'parts unchanged')
+}
