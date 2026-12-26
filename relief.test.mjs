@@ -50,14 +50,17 @@ const stands=(what,x,y,z,low,high)=>{
   assert.ok(h>=low-.005 && h<=high+.005,`${what} at ${x.toFixed(1)}, ${z.toFixed(1)} is ${h.toFixed(2)} m above the ground`)
 }
 const each=(name,use,...rest)=>{const n=e[name](...rest);for(const f=view(list,n*8),i={at:0};i.at<n*8;i.at+=8) use(f.subarray(i.at,i.at+8))}
+// Everyone who moves on any tile, with room for cars that leave the map (see host/world.js).
+const plans=tiles.map(({traffic})=>{const raw=read(traffic);return fill(allocate(raw.length/4),raw)})
+const moving=(name,use,t)=>{for(const plan of plans) each(name,use,...plan,...list,...relief,t,15)}
 // The garage ramp under the square. Cars go down there.
 const ramp=(x,z)=>Math.abs((x-38.6)*.891+(z-18.8)*.454)<4.5 && Math.abs((x-38.6)*.454-(z-18.8)*.891)<26
 let below=0
 for(let t=0;t<600;t+=3.7){
-  each('cars',([x,y,z])=>{if(ramp(x,z) && y-ground(x,z)<.09) below++;else stands('car',x,y,z,.1,.1)},...list,...relief,t)
-  each('bikes',([x,y,z])=>stands('bicycle',x,y,z,.085,.09),...list,...relief,t)
+  moving('cars',([x,y,z])=>{if(ramp(x,z) && y-ground(x,z)<.09) below++;else stands('car',x,y,z,.1,.1)},t)
+  moving('bikes',([x,y,z])=>stands('bicycle',x,y,z,.085,.09),t)
   // The water carriers of the fountain stand in the channel.
-  each('people',([x,y,z])=>stands('person',x,y,z,.085,.2),...list,...relief,t)
+  moving('people',([x,y,z])=>stands('person',x,y,z,.085,.2),t)
 }
 assert.ok(below>10,'Cars should use the garage')
 

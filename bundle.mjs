@@ -6,7 +6,7 @@ const read=(name,encoding)=>readFileSync(new URL('./'+name,import.meta.url),enco
 // One file holds the centre only. The website loads the other tiles.
 const [centre]=JSON.parse(read(TILES))
 if(centre.data!==CENTRE) throw Error(`The first tile in ${TILES} must be ${CENTRE}`)
-const names=[ENGINE,CENTRE,FIGURES,HEIGHTS,centre.photo,centre.ground,...PICTURES.map(([,file])=>file),...SHADERS]
+const names=[ENGINE,CENTRE,FIGURES,HEIGHTS,centre.photo,centre.ground,centre.traffic,...PICTURES.map(([,file])=>file),...SHADERS]
 const assets=Object.fromEntries(names.map(name=>[name,read(name).toString('base64')]))
 assets[TILES]=Buffer.from(JSON.stringify([centre])).toString('base64')
 const embedded=`const assets=${JSON.stringify(assets)}

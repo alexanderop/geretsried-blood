@@ -1,10 +1,19 @@
 namespace isar
 
-// One loop on either side keeps the middle open for the camera. Spacing
-// stays constant within each loop, including the turns at the two ends.
+// Walkers from the timetable, and in the centre the visitors of the market.
 @export("people")
-pub fn people(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
+pub fn people(data:[f32],mut dst:[f32],relief:[f32],seconds:f32,open:u32) -> u32 {
     let n:u64 = 0
+    movers(data,mut dst,mut n,2.0,seconds,open.to_u64())
+    // Those who ride sit on what bikes() draws.
+    movers(data,mut dst,mut n,1.0,seconds,open.to_u64())
+    if data[1] == 0.0 && data[2] == 0.0 { visitors(mut dst,mut n,seconds) }
+    raise(mut dst,0,n,relief)
+    (n/8).to_u32()
+}
+// The market on the square. One loop on either side keeps the middle open for the camera. Spacing
+// stays constant within each loop, including the turns at the two ends.
+fn visitors(mut dst:[f32],mut n:u64,seconds:f32) {
     for j in 0..58 {
         let sign = (j%2).to_f32()*2.0-1.0
         let t = seconds*(0.94+sign*0.13)+(j/2).to_f32()*152.0/29.0+sign*1.27+2.0
@@ -31,7 +40,4 @@ pub fn people(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
         let c = carrier(k)
         row(mut dst,mut n,c.x,c.y,c.z,0.857,0.515,0.24+k.to_f32()*0.5,(200+k).to_f32(),0.0)
     }
-    passers(mut dst,mut n,seconds,false)
-    raise(mut dst,0,n,relief)
-    (n/8).to_u32()
 }

@@ -3,15 +3,14 @@ namespace isar
 // B11 junction at Karl-Lederer-Platz. Edges, lane lines and stop lines are traced
 // from the DOP40 aerial. Sign posts sit beside the matching OpenStreetMap feature.
 
-// Fixed-time signal plan: B11 straight on, then B11 left turns, then the square.
-fn cycle_time() -> f32 { 60.0 }
-fn green_start(group:u64) -> f32 { if group == 0 { 0.0 } else if group == 1 { 30.0 } else { 45.0 } }
-fn green_end(group:u64) -> f32 { if group == 0 { 25.0 } else if group == 1 { 40.0 } else { 54.0 } }
+// Fixed-time signal plan: B11 straight on, then B11 left turns, then the square. Groups 3 and 4 are the
+// main and the side street of any other junction. The times are in names.json, because the timetable needs them too.
+const BEACON: u64 = 9
 fn wrap(t:f32,period:f32) -> f32 { t-(t/period).floor()*period }
 
-// 0 red, 1 red with amber, 2 green, 3 amber. Group 3 is a flashing amber beacon.
+// 0 red, 1 red with amber, 2 green, 3 amber. BEACON flashes amber.
 fn aspect_at(group:u64,seconds:f32) -> u64 {
-    if group == 3 { return if wrap(seconds,1.0) < 0.5 { 3 } else { 4 } }
+    if group == BEACON { return if wrap(seconds,1.0) < 0.5 { 3 } else { 4 } }
     let t = wrap(seconds-green_start(group),cycle_time())
     let green = green_end(group)-green_start(group)
     if t < green { 2 } else if t < green+3.0 { 3 } else if t >= cycle_time()-1.0 { 1 } else { 0 }
@@ -95,16 +94,20 @@ fn heads() -> [f32; 80] {
 fn lens(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,m:f32) {
     disc(mut dst,mut n,x+fx*0.119,y,z+fz*0.119,fx,fz,0.122,m)
 }
+// What one head shows at this moment.
+fn lit(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,group:u64,seconds:f32) {
+    let state = aspect_at(group,seconds)
+    if state <= 1 { lens(mut dst,mut n,x,y+0.32,z,fx,fz,MAT_LENS_RED) }
+    if state == 1 || state == 3 { lens(mut dst,mut n,x,y,z,fx,fz,MAT_LENS_AMBER) }
+    if state == 2 { lens(mut dst,mut n,x,y-0.32,z,fx,fz,MAT_LENS_GREEN) }
+}
 fn lamps(mut dst:[f32],mut n:u64,seconds:f32) {
     let h = heads()
     for k in 0..10 {
         let i = k*8
-        let state = aspect_at(h[i+5].to_u64(),seconds)
-        if state <= 1 { lens(mut dst,mut n,h[i],h[i+2]+0.32,h[i+1],h[i+3],h[i+4],MAT_LENS_RED) }
-        if state == 1 || state == 3 { lens(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],MAT_LENS_AMBER) }
-        if state == 2 { lens(mut dst,mut n,h[i],h[i+2]-0.32,h[i+1],h[i+3],h[i+4],MAT_LENS_GREEN) }
+        lit(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],h[i+5].to_u64(),seconds)
     }
-    if aspect_at(3,seconds) == 3 {
+    if aspect_at(BEACON,seconds) == 3 {
         let b = beacons()
         for k in 0..3 {
             lens(mut dst,mut n,b[k*4],3.25,b[k*4+1],b[k*4+2],b[k*4+3],MAT_LENS_AMBER)
@@ -495,6 +498,7 @@ test "the three signal groups never show green together" {
             if s == 2 || s == 3 { open += 1 }
         }
         assert open <= 1
+        assert aspect_at(3,t) < 2 || aspect_at(4,t) < 2
     }
     assert aspect_at(0,59.5) == 1
     assert aspect_at(0,25.5) == 3

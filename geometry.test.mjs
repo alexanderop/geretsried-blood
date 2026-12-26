@@ -81,11 +81,17 @@ for(const mode of [0,1]){
 for(let kind=0;kind<=34;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows,...relief)*8)
 note('blooms',rows,e.blooms(...rows,...relief)*8)
-for(const seconds of [0,17.3,59.5,1234.5]){
-  for(const name of ['cars','people','bikes']) note(`${name} at ${seconds}`,rows,e[name](...rows,...relief,seconds)*8)
-  const floats=e.signals(...rows,...relief,seconds)*5
-  note(`signals at ${seconds}`,rows,floats)
-  paint(rows,floats)
+const plan=allocate(256*1024)
+for(const {at:[column,row],traffic} of tiles){
+  const raw=readFileSync(at(traffic)), timetable=[plan[0],raw.length/4]
+  if(raw.length/4>plan[1]) throw Error(traffic+' overflows its buffer')
+  new Uint8Array(e.memory.buffer,plan[0],raw.length).set(raw)
+  for(const seconds of [0,17.3,59.5,1234.5]){
+    for(const name of ['cars','people','bikes']) note(`tile ${column},${row} ${name} at ${seconds}`,rows,e[name](...timetable,...rows,...relief,seconds,15)*8)
+    const floats=e.signals(...timetable,...rows,...relief,seconds)*5
+    note(`tile ${column},${row} signals at ${seconds}`,rows,floats)
+    paint(rows,floats)
+  }
 }
 // Every number in the mesh has a name, and every name is used. Blocks need one use.
 const blocks=Object.entries(materials).map(([name,value])=>[name,...[value,1].flat()])

@@ -28,9 +28,8 @@ motion starts paused and replaces flights and fades with cuts.
 - The model consists of nine 440 m square tiles on the surveyed ground, 1320 × 1320 m in all, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
-  lights, vegetation styling and moving cars are illustrative. Cars follow closed
-  routes and enter or leave only at the map edge or on the garage ramp.
-  `traffic.test.mjs` checks that for ten simulated minutes, along with overlaps.
+  lights, vegetation styling and moving cars are illustrative. Cars, riders and walkers follow a
+  timetable that is worked out in advance and repeats every ten minutes (see [Traffic](#traffic)).
 - FPS counts submitted animation frames over roughly one second. It is refresh-rate
   limited and does not measure GPU time. Compare identical scenes and pixel sizes.
 
@@ -49,7 +48,7 @@ pnpm exec playwright install chromium
 pnpm check
 ```
 
-The check runs Blood tests, crops the district, compiles the engine, bundles the
+The check runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
 offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
@@ -72,7 +71,7 @@ east and south. The town snapshot already covers all of Geretsried.
 | 0,1 | Fields and meadows south of the car park, no houses | `tiles/0_1.*` |
 | 1,1 | Fields, the bend of the B11, homes and a school in the south-east | `tiles/1_1.*` |
 
-Each tile also has a ground map, `tiles/ground_*.webp`. The nine tiles hold 1,953 surveyed buildings, counting those cut at the edge.
+Each tile also has a ground map, `tiles/ground_*.webp`, and a timetable, `tiles/*.traffic.bin` or `traffic.bin`. The nine tiles hold 1,953 surveyed buildings, counting those cut at the edge.
 
 To add a tile, for example 2,1:
 
@@ -80,9 +79,8 @@ To add a tile, for example 2,1:
 2. Add `[2, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
 3. `sh build.sh && uv run --with pillow --with numpy --with scipy python tools/ground.py` maps the ground,
    then `python3 tools/gardens.py 2 1 && python3 crop.py` adds hedges, fences and what stands in the gardens.
-4. Extend the routes in `engine/traffic.blood` to the new edge, so that no car
-   ends in view. `traffic.test.mjs` checks this.
-5. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`.
+4. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`. This also plans the traffic
+   of the whole map again, now with the new tile. There is nothing to write by hand.
 
 The website shows the centre first and then loads the other tiles listed in `tiles.json`.
 A tile that fails to load is left out. `Geretsried.html` contains the centre only.
@@ -98,19 +96,18 @@ street lamps and traffic are invented by rule. This also goes for the lamps alon
 and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
 has, and the forest floor is drawn as grass.
 
-Cars and riders use only the routes that already led through the centre and Böhmerwaldstraße, now
-drawn on along mapped roads and the cycle path beside the B11 to the edge of the map. Speeds and
-entry times are invented. All other new streets have parked cars but no traffic yet.
+The survey saw the crowns of trees. Where that puts a trunk in the middle of a street or path, `crop.py`
+moves it to the edge.
 
 - `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
-- `tools/tile.py` downloads what a new tile needs.
+- `tools/tile.py` downloads what a new tile needs, `tools/roads.py` the streets of the whole town.
 - `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
 - `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
 - `engine/models.blood` owns the tree, car and fruit meshes and the row format.
-- `engine/traffic.blood` owns all routes, the queues and the Böhmwiese car park.
-- `engine/paths.blood` owns foot and cycle paths, pavements, guard rails, hedges,
-  bicycles and the people on the paths.
+- `traffic/` plans the traffic, see [Traffic](#traffic). `engine/traffic.blood` reads the timetables and owns
+  the Böhmwiese car park.
+- `engine/paths.blood` owns foot and cycle paths, pavements, guard rails, hedges and bicycles.
 - `engine/details.blood` owns doors, balconies, street furniture, solar rows, dormers, the
   water basin and the paving bands of the new centre.
 - `engine/relief.blood` owns the ground heights and puts everything on them.
@@ -124,6 +121,48 @@ entry times are invented. All other new streets have parked cars but no traffic 
   `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
+
+## Traffic
+
+`node traffic/build.mjs` plans every journey in advance and writes one timetable per tile. `sh build.sh` runs it
+after the engine is compiled, and it skips the work when nothing has changed. For nine tiles it takes about
+20 seconds. The engine then only looks up where everyone is at a given second. So a moment always looks the
+same, and nothing is simulated while you watch.
+
+1. `roads.mjs` builds lanes and turns from the streets in `src/data/towns/geretsried-roads.json`. One-way streets, speed
+   limits, turn restrictions, stop and give-way signs come from OpenStreetMap, the widths from the drawn
+   streets. A lane goes round whatever stands in it, such as a parked car. A turn that would hit something or
+   cross the pavement is not used.
+2. The B11 junction, the square, the garage ramp and the car park have several lanes that no map describes.
+   They are traced in `geretsried-lanes.json` and replace the mapped streets there.
+3. `plan.mjs` sends cars through, the B11 first and the quiet streets last. `timetable.mjs` finds for each one
+   a drive that keeps clear of everyone planned before. It may wait only where the rules allow it: at a red
+   light, at a stop or give-way sign, before a street of higher rank, for traffic from the right between equal
+   streets, for oncoming traffic when turning left, and in a queue.
+4. Riders and walkers come after the cars (`paths.mjs`). They use the mapped paths and, between them, the
+   pavements and quiet streets. At a street they wait at the kerb until it is free.
+5. `write.mjs` cuts all journeys at the borders of the tiles.
+
+Nobody appears or vanishes in view. Journeys begin and end at the edge of the map or on the garage ramp.
+Residents live in the model: their car stands in front of the garage, backs out, runs an errand and comes
+home. That is also how dead ends get their traffic, since a car could not turn there. A path that leads nowhere
+gets walkers who turn round.
+
+Each timetable holds all that happens on its own tile. At a border the next tile takes over at exactly the same moment.
+If that tile is not loaded, the car drives on over the edge of the model, as at the edge of
+the map. So the centre works alone, and only loaded tiles cost time. The plan itself is made for the whole
+map: with a new tile, journeys change everywhere.
+
+Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions and which junctions have signals
+(read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
+of the signals outside the centre, with a main and a side phase in the 60 seconds of the B11. The mapped speed
+limits are driven at 92 %. Simplified: drivers do not stop for people at zebra crossings, there are no
+buses or lorries, and private roads, yards and service roads stay empty. Some short dead ends have no usable
+drive and therefore no cars. A few mapped paths stay empty because a surveyed wall stands on them.
+
+`traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may
+appear, vanish or jump. Cars may not touch each other, parked cars, walls, trees or furniture, or
+pass a red light, and nobody on a path may be run over.
 
 ## Hills and slopes
 
@@ -181,7 +220,7 @@ A larger photo is loaded onto the graphics card before it is needed and removed 
 ## Shared numbers
 
 `names.json` holds the numbers that several languages use: the tile size and list, levelled areas, surface
-materials, survey records and street furniture. `names.py` turns it into `engine/names.blood`,
+materials, survey records, street furniture and the signal plan. `names.py` turns it into `engine/names.blood`,
 `names.glsl` and `host/names.js`. `crop.py` and the tools read it directly. A material called
 `fence` is `MAT_FENCE` in Blood and GLSL, a record `tree` is `REC_TREE`, or `R.tree` in Python.
 
@@ -193,7 +232,7 @@ fails when the model changes, when a surface has a number without a name and whe
 not used. After an intended change run `node geometry.test.mjs --update` and commit the snapshot.
 Shaders are not covered: compare the screenshots of `smoke.mjs`.
 
-Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+Roads and traffic rules © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 under ODbL. Ground heights, buildings and tree survey derived from
 [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data cropped,
@@ -285,7 +324,7 @@ They are simplified drawings of the German StVO designs. Do not use them for nav
 
 - Traffic volume: the town's [mobility plan](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/verkehr/mobiliaetskonzept/Mobilitaetskonzept%20Stadt%20Geretsried.pdf)
   reports about 37,000 vehicles a day on the B11, counted in September 2019. That is
-  roughly 26 per minute on average. The simulation sends 27 a minute through the
+  roughly 26 per minute on average. The simulation sends 26 a minute through the
   junction. The report does not say where on the B11 the count took place.
 - Buildings: photographs in the [2025 development study](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/stadtentwicklung/Integriertes-staedtebauliches-Entwicklungskonzept/Integriertes-staedtebauliches-Entwicklungskonzept-mit-Vorbereitenden-Untersuchung-2025.pdf)
   (pp. 40, 54, 60, 64 and 80) informed the white parapet balconies of PulsG, the plaster
@@ -312,8 +351,7 @@ of the road and lamps behind the path. Where the rails end in the north is a gue
 These images are references only. No Google imagery is stored in this repository.
 
 Pavements on other streets, chimney positions, the painted bicycles, hedge lengths and
-all riders and walkers are invented. `traffic.test.mjs` checks that nobody on a path
-meets a car, or appears or vanishes within the map.
+all riders and walkers are invented.
 
 ## Details from Street View and satellite images
 

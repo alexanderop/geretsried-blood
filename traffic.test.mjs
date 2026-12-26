@@ -1,79 +1,151 @@
-// Follows every car through the compiled engine. Cars may only enter or leave at the
-// edge of the model or below ground on the garage ramp, and must never overlap.
-// Riders and walkers may only enter or leave at the edge.
+// Follows everyone through the compiled engine, on all tiles and for a whole timetable. Cars may only
+// enter or leave at the edge of the model or below ground on the garage ramp, and must never overlap.
+// They keep clear of parked cars, walls, trees and everything built by hand. Riders and walkers may only enter or leave at the edge.
+// The centre is followed once more on its own, as in Geretsried.html.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
-const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(new URL('./city.wasm',import.meta.url)))
+const read=name=>readFileSync(new URL('./'+name,import.meta.url))
+const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))
 e.__wasm_call_ctors?.()
-const heights=readFileSync(new URL('./heights.bin',import.meta.url)), relief=[e.blood_alloc(heights.length,16),heights.length/4]
-new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
-const size=8192, out=e.blood_alloc(size*4,16)
+const store=raw=>{const at=e.blood_alloc(raw.length,16);new Uint8Array(e.memory.buffer,at,raw.length).set(raw);return [at,raw.length/4]}
+const relief=store(read('heights.bin')), {records:R,materials:M}=JSON.parse(read('names.json'))
+const tiles=JSON.parse(read('tiles.json')).map(tile=>({...tile,records:read(tile.data),timetable:store(read(tile.traffic))}))
+const PERIOD=new Float32Array(e.memory.buffer,tiles[0].timetable[0],1)[0]
+const size=65536, out=e.blood_alloc(size*4,16)
+// Which sides of a tile have no neighbour, as in host/world.js.
+const open=(tile,map)=>[[-1,0],[0,-1],[1,0],[0,1]].reduce((sum,[x,z],k)=>sum+(map.some(({at})=>at[0]===tile.at[0]+x && at[1]===tile.at[1]+z)?0:1<<k),0)
+let used=0
 // Rows of eight: x, y (kept here as the height above the road), z, heading x, heading z, distance driven, seed, state.
-const span=seconds=>{
-  const n=e.cars(out,size,...relief,seconds), f=new Float32Array(e.memory.buffer,out,n*8), cars=[]
-  for(let i=0;i<n*8;i+=8) cars.push({x:f[i],y:f[i+1]-e.altitude(...relief,f[i],f[i+2])-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6]})
-  return {cars,used:n*8}
-}
-// All tiles of the model.
-const tiles=JSON.parse(readFileSync(new URL('./tiles.json',import.meta.url)))
-const on=(x,z)=>tiles.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)
-const inside=c=>[[-1,-1],[-1,1],[1,-1],[1,1]].every(([a,b])=>on(c.x+a,c.z+b))
-const gone=c=>!inside(c) || c.y<-1.4
-const apart=(a,b)=>[a,b].some(({u,v})=>[[u,v],[-v,u]].some(([s,t])=>
-  Math.abs((b.x-a.x)*s+(b.z-a.z)*t)>[a,b].reduce((r,c)=>r+2.08*Math.abs(c.u*s+c.v*t)+.88*Math.abs(-c.v*s+c.u*t),0)))
-const jumps=new Map, crashes=new Map
-const note=(map,c,t)=>{const k=[c.x,c.z].map(v=>Math.round(v/8)*8).join();map.set(k,[...(map.get(k)??[]),t])}
-let before=null, peak=0, most=0
-for(let i=0;i<6000;i++){
-  const t=i*.1, {cars,used}=span(t)
-  peak=Math.max(peak,used); most=Math.max(most,cars.length)
-  if(before) for(const [from,to] of [[before,cars],[cars,before]]) for(const c of from)
-    if(!gone(c) && !to.some(d=>d.seed===c.seed && Math.hypot(d.x-c.x,d.z-c.z)<1.7)) note(jumps,c,t)
-  for(let a=0;a<cars.length;a++) for(let b=a+1;b<cars.length;b++)
-    if(Math.abs(cars[a].x-cars[b].x)<4.5 && Math.abs(cars[a].z-cars[b].z)<4.5 && !gone(cars[a]) && !apart(cars[a],cars[b])) note(crashes,cars[a],t)
-  before=cars
-}
-// Riders and walkers on the mapped paths keep clear of the cars where they cross.
-const close=new Map, riders=e.blood_alloc(size*4,16), walkers=e.blood_alloc(size*4,16)
-const people=(call,at,from,to,t)=>{
-  const n=call(at,size,...relief,t), f=new Float32Array(e.memory.buffer,at,n*8), list=[]
-  for(let i=0;i<n*8;i+=8) if(f[i+6]>=from && f[i+6]<to) list.push({x:f[i],z:f[i+2],seed:f[i+6]})
+const span=(call,map,seconds)=>{
+  const list=[]
+  for(const tile of map){
+    const n=call(...tile.timetable,out,size,...relief,seconds,tile.sides)*8, f=new Float32Array(e.memory.buffer,out,n)
+    used=Math.max(used,n)
+    for(let i=0;i<n;i+=8) list.push({x:f[i],y:f[i+1]-e.altitude(...relief,f[i],f[i+2])-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6],state:f[i+7]})
+  }
   return list
 }
-const lost=new Map
-let passing=0, earlier=null
-for(let i=0;i<3600;i++){
-  const t=i*.1, {cars}=span(t), all=[...people(e.bikes,riders,300,400,t),...people(e.people,walkers,60,99,t),...people(e.people,walkers,0,58,t)]
-  passing=Math.max(passing,all.length)
-  // They too enter and leave only at the edge of the model.
-  if(earlier) for(const [from,to] of [[earlier,all],[all,earlier]]) for(const q of from)
-    if(inside(q) && !to.some(d=>d.seed===q.seed && Math.hypot(d.x-q.x,d.z-q.z)<.9)) note(lost,q,t)
-  earlier=all
-  for(const q of all) for(const c of cars){
-    const dx=q.x-c.x, dz=q.z-c.z
-    if(c.y>-.5 && Math.abs(dx*c.u+dz*c.v)<2.5 && Math.abs(-dx*c.v+dz*c.u)<1.25) note(close,q,t)
+const boxed=(a,b)=>[a,b].some(({u,v})=>[[u,v],[-v,u]].some(([s,t])=>
+  Math.abs((b.x-a.x)*s+(b.z-a.z)*t)>[a,b].reduce((r,c)=>r+(c.long??2.08)*Math.abs(c.u*s+c.v*t)+(c.wide??.88)*Math.abs(-c.v*s+c.u*t),0)))
+const note=(map,c,t)=>{const k=[c.x,c.z].map(v=>Math.round(v/8)*8).join();map.set(k,[...(map.get(k)??[]),t])}
+const list=map=>[...map].map(([k,v])=>`${k} at ${v.slice(0,3).map(t=>t.toFixed(1))} (${v.length}x)`)
+
+// Walls, trunks and parked cars, by squares of 10 m.
+const solid=new Map, square=(x,z)=>Math.floor(x/10)+','+Math.floor(z/10)
+const place=one=>{
+  const reach=one.long+1, seen=new Set
+  for(let s=-reach;s<=reach;s+=2) for(const [a,b] of [[0,0],[5,0],[-5,0],[0,5],[0,-5],[5,5],[5,-5],[-5,5],[-5,-5]]){
+    const k=square(one.x+one.u*s+a,one.z+one.v*s+b)
+    if(!seen.has(k)){seen.add(k);solid.set(k,[...solid.get(k)??[],one])}
   }
 }
-// Parked cars stand clear of the lanes.
-const standing=e.blood_alloc(size*4,16), scraped=new Map, still=[]
-for(const {at,data} of tiles){
-  const survey=readFileSync(new URL('./'+data,import.meta.url)), input=e.blood_alloc(survey.length,16)
-  new Uint8Array(e.memory.buffer,input,survey.length).set(survey)
-  const count=e.parked(input,survey.length/4,standing,size,...relief,at.join()==='0,0'?1:0)
-  const rows=new Float32Array(e.memory.buffer,standing,count*8)
-  for(let i=0;i<rows.length;i+=8) still.push({x:rows[i],z:rows[i+2],u:rows[i+3],v:rows[i+4]})
+// Lamp posts, signs, bollards, benches and the like between knee and head, as squares of 15 cm.
+const CELL=.15, furniture=new Set, cell=(x,z)=>Math.floor(x/CELL)*1e6+Math.floor(z/CELL), mesh=e.blood_alloc(8*4*1024*1024,16)
+const build=tile=>{
+  const n=e.mesh(...store(tile.records),mesh,8*1024*1024,...relief,...tile.at)*5, f=new Float32Array(e.memory.buffer,mesh,n)
+  for(let i=0;i<n;i+=15){
+    if(f[i+3]>=R.wall || Math.floor(f[i+3])===M.edge) continue
+    const [a,b,c]=[0,5,10].map(k=>f.subarray(i+k,i+k+3)), y=[a[1],b[1],c[1]]
+    if(Math.min(...y)>1.5 || Math.max(...y)<.4) continue
+    const long=Math.max(...[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]))), parts=Math.min(300,Math.ceil(long/.12))
+    for(let j=0;j<=parts;j++) for(let k=0;k<=parts-j;k++){
+      const [x,h,z]=[0,1,2].map(q=>a[q]+((b[q]-a[q])*j+(c[q]-a[q])*k)/parts)
+      if(h>.4 && h<1.5) furniture.add(cell(x,z))
+    }
+  }
 }
-for(let i=0;i<1200;i++){
-  const t=i*.1
-  for(const c of span(t).cars) for(const p of still) if(!gone(c) && Math.hypot(c.x-p.x,c.z-p.z)<4.8 && !apart(c,p)) note(scraped,p,t)
+tiles.forEach(build)
+// Does a body of this half length and width stand in one of them?
+const inside=(c,long,wide)=>{
+  for(let a=-long;a<=long+.001;a+=long/Math.ceil(long/CELL)) for(let b=-wide;b<=wide+.001;b+=wide/Math.ceil(wide/CELL)) if(furniture.has(cell(c.x+c.u*a-c.v*b,c.z+c.v*a+c.u*b))) return true
+  return false
 }
-const list=map=>[...map].map(([k,v])=>`${k} at ${v.slice(0,3).map(t=>t.toFixed(1))} (${v.length}x)`)
-console.log('Traffic: up to',most,'cars,',peak,'of',size,'floats')
-assert.deepEqual(list(jumps),[],'cars appear or vanish in view')
-assert.deepEqual(list(crashes),[],'cars overlap')
-console.log('Paths: up to',passing,'riders and walkers')
-assert.deepEqual(list(lost),[],'someone on a path appears or vanishes in view')
-assert.deepEqual(list(close),[],'someone on a path is run over')
-console.log('Parked:',still.length,'cars')
-assert.deepEqual(list(scraped),[],'a car drives through a parked one')
+const counts={parked:0,wall:0,tree:0}, standing=e.blood_alloc(size*4,16)
+for(const {at,records} of tiles){
+  const f=new Float32Array(records.buffer,records.byteOffset,records.length/4)
+  const add=one=>{counts[one.what]++;place(one)}
+  for(let i=0;i<f.length;i+=10){
+    if(f[i]===R.tree) add({what:'tree',x:f[i+1],z:f[i+2],u:1,v:0,long:.2,wide:.2})
+    if(f[i]<R.wall) continue
+    for(let k=0;k<3;k++){
+      const a=i+1+k*3, b=i+1+(k+1)%3*3, d=Math.hypot(f[b]-f[a],f[b+2]-f[a+2])
+      if(f[a+1]<.3 && f[b+1]<.3 && d>.1) add({what:'wall',x:(f[a]+f[b])/2,z:(f[a+2]+f[b+2])/2,u:(f[b]-f[a])/d,v:(f[b+2]-f[a+2])/d,long:d/2,wide:0})
+    }
+  }
+  const count=e.parked(...store(records),standing,size,...relief,at.join()==='0,0'?1:0), rows=new Float32Array(e.memory.buffer,standing,count*8)
+  for(let i=0;i<rows.length;i+=8) add({what:'parked',x:rows[i],z:rows[i+2],u:rows[i+3],v:rows[i+4],long:2.08,wide:.88})
+}
+
+// Stop lines with signals: the hand-made ones and those of the timetables. u, v points the way traffic goes.
+const {cycle,green}=JSON.parse(read('names.json')).signals, lines=[]
+for(const {signal,line,points} of JSON.parse(read('src/data/towns/geretsried-lanes.json')).lanes) if(signal!==undefined){
+  const k=points.findIndex(([x,z])=>x===line[0] && z===line[1]), [[a,b],[c,d]]=[points[k-1],points[k]], l=Math.hypot(c-a,d-b)
+  if(!lines.some(o=>o.x===c && o.z===d)) lines.push({x:c,z:d,u:(c-a)/l,v:(d-b)/l,group:signal,left:1.2,right:1.2})
+}
+for(const {timetable:[at]} of tiles){
+  const f=new Float32Array(e.memory.buffer,at), first=8+f[3]*14
+  for(let k=0;k<f[4];k++){const [x,z,u,v,group]=f.subarray(first+k*5);lines.push({x,z,u:-u,v:-v,group,left:4,right:0})}
+}
+const front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
+const shows=(group,t)=>{const s=(t%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
+
+function follow(map,title){
+  for(const tile of map) tile.sides=open(tile,map)
+  const on=(x,z)=>map.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)
+  const within=c=>[[-1,-1],[-1,1],[1,-1],[1,1]].every(([a,b])=>on(c.x+a,c.z+b)), gone=c=>!within(c) || c.y<-1.4
+  const jumps=new Map, crashes=new Map, scraped=new Map, lost=new Map, close=new Map, bumped=new Map, ran=new Map
+  let before=null, earlier=null, most=0, passing=0, crossed=0
+  // The fastest cars drive 1.3 m in this time. The last step is the first of the next timetable.
+  const step=.05
+  let aside=[]
+  for(let i=0;i<=PERIOD/step+1;i++){
+    const t=i*step, cars=span(e.cars,map,t), shown=cars.filter(c=>!gone(c))
+    most=Math.max(most,cars.length)
+    if(before) for(const [from,to] of [[before,cars],[cars,before]]) for(const c of from)
+      if(!gone(c) && !to.some(d=>d.seed===c.seed && Math.hypot(d.x-c.x,d.z-c.z)<1.7)) note(jumps,c,t)
+    // Nobody passes a stop line while the light is red.
+    if(before && i%5===0){
+      const then=new Map(aside.map(c=>[c.seed,c]))
+      for(const c of cars) for(const l of lines){
+        const o=then.get(c.seed)
+        if(!o || Math.abs(c.x-l.x)>8 || Math.abs(c.z-l.z)>8 || o.u*l.u+o.v*l.v<.8 || beside(o,l)>l.right || beside(o,l)<-l.left || front(o,l)>=0 || front(c,l)<0) continue
+        crossed++
+        if(!shows(l.group,t-step*3)) note(ran,c,t)
+      }
+    }
+    if(i%5===0) aside=cars
+    before=cars
+    if(i%2) continue
+    for(let a=0;a<cars.length;a++) for(let b=a+1;b<cars.length;b++)
+      if(Math.abs(cars[a].x-cars[b].x)<4.5 && Math.abs(cars[a].z-cars[b].z)<4.5 && !gone(cars[a]) && !boxed(cars[a],cars[b])) note(crashes,cars[a],t)
+    for(const c of shown) if(c.y>-.05) for(const p of solid.get(square(c.x,c.z))??[]) if(Math.hypot(c.x-p.x,c.z-p.z)<2.3+p.long && !boxed(c,p)) note(scraped,{x:p.x,z:p.z},t)
+    // Riders and walkers from the timetable and the visitors of the market, but not those behind the counters.
+    const all=[...span(e.bikes,map,t).filter(q=>q.seed>=300 && q.seed<400),...span(e.people,map,t).filter(q=>q.seed<99 && q.seed!==58)]
+    passing=Math.max(passing,all.length)
+    // Every half second is enough here. The market has its own furniture between its visitors.
+    if(i%10===0){
+      for(const c of shown) if(c.y>-.05 && inside(c,1.95,.75)) note(bumped,c,t)
+      for(const q of all) if(q.seed>58 && inside(q,.08,.08)) note(bumped,q,t)
+    }
+    if(earlier) for(const [from,to] of [[earlier,all],[all,earlier]]) for(const q of from)
+      if(within(q) && !to.some(d=>d.seed===q.seed && Math.hypot(d.x-q.x,d.z-q.z)<.9)) note(lost,q,t)
+    earlier=all
+    for(const q of all) for(const c of cars){
+      const dx=q.x-c.x, dz=q.z-c.z
+      if(c.y>-.5 && Math.abs(dx*c.u+dz*c.v)<2.5 && Math.abs(-dx*c.v+dz*c.u)<1.25) note(close,q,t)
+    }
+  }
+  console.log(`${title}: up to ${most} cars, ${passing} riders and walkers, ${crossed} times over a stop line at a signal, in ${PERIOD} s`)
+  assert.deepEqual(list(ran),[],'a car passes a red light')
+  assert.deepEqual(list(jumps),[],'cars appear or vanish in view')
+  assert.deepEqual(list(crashes),[],'cars overlap')
+  assert.deepEqual(list(scraped),[],'a car drives through a parked one, a wall or a tree')
+  assert.deepEqual(list(bumped),[],'someone goes through a lamp post or other furniture')
+  assert.deepEqual(list(lost),[],'someone on a path appears or vanishes in view')
+  assert.deepEqual(list(close),[],'someone on a path is run over')
+  return most
+}
+follow(tiles,`All ${tiles.length} tiles`)
+if(tiles.length>1) follow([tiles[0]],'The centre alone')
+console.log('Standing:',Object.entries(counts).map(([k,n])=>n+' '+k).join(', ')+', furniture on',Math.round(furniture.size*CELL**2),'m².','Rows: up to',used,'of',size,'floats')

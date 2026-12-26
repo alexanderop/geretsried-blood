@@ -27,13 +27,19 @@ items = {"ITEM_"+name.upper(): k for k, name in enumerate(names["items"])}
 edges = {"TILE":names["tile"], "HALF_TILE":half, "WEST":min(columns)*names["tile"]-half, "NORTH":min(rows)*names["tile"]-half,
          "EAST":max(columns)*names["tile"]+half, "SOUTH":max(rows)*names["tile"]+half}
 
+# The signal plan: when each group turns green and until when.
+def choose(name, k):
+    greens = names["signals"]["green"]
+    return f"fn {name}(group:u64) -> f32 {{ "+" else ".join([f"if group == {g} {{ {float(v[k])} }}" for g, v in enumerate(greens[:-1])]+[f"{{ {float(greens[-1][k])} }}"])+" }"
+plan = [f"fn cycle_time() -> f32 {{ {float(names['signals']['cycle'])} }}", choose("green_start", 0), choose("green_end", 1)]
+
 def write(name, lines):
     text = "\n".join([note, *lines])+"\n"
     if not (root/name).exists() or (root/name).read_text() != text: (root/name).write_text(text)
 
 if __name__ == "__main__":
     write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **numbers, **gardens}.items()),
-                                 *(f"const {k}: u64 = {v}" for k, v in items.items())])
+                                 *(f"const {k}: u64 = {v}" for k, v in items.items()), *plan])
     write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in numbers.items())])
     (root/"host").mkdir(exist_ok=True)
     write("host/names.js", [f"export const TILE={names['tile']}"])

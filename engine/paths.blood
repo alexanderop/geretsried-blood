@@ -63,7 +63,7 @@ fn paved_centre(x:f32,z:f32) -> bool {
 
 // ---- Along the B11 ----
 fn bundesstrasse() -> [f32; 14] {
-    [-238.0,-165.0,-212.0,-101.4,-198.4,-76.6,-178.2,-49.4,-132.2,-12.6,-122.4,-5.8,-90.6,12.6]
+    [-235.3,-165.0,-212.0,-101.4,-198.4,-76.6,-178.2,-49.4,-132.2,-12.6,-122.4,-5.8,-90.6,12.6]
 }
 // Galvanised W-beam on posts. Positive offset lies to the right of the line.
 fn guard_rail(mut dst:[f32],mut n:u64,pts:[f32],offset:f32) {
@@ -278,53 +278,14 @@ fn bicycle(mut dst:[f32],mut n:u64) {
     }
 }
 
-// The mapped cycle route beside the B11 from the northern edge, past the Rathaus and round the garage
-// ramp, and on along the B11 to the southern edge.
-fn cycle_route() -> [f32; 128] {
-    [-385.6,-687.2,-366.5,-660.3,-361.1,-642.1,-350.2,-614.2,-335.9,-565.4,-258.6,-289.5,-248.9,-264.1,-197.7,-128.0,-186.7,-104.1,-173.4,-77.9,
-     -159.6,-58.2,-133.9,-31.7,-113.0,-12.6,-89.3,3.3,-39.3,27.3,-29.8,31.8,-8.2,42.0,-3.2,40.4,12.1,28.4,24.5,22.0,
-     36.0,4.6,41.4,-3.8,45.6,-3.1,54.4,2.2,57.5,4.2,52.6,12.2,46.8,21.8,40.6,34.6,39.8,43.6,43.0,53.2,
-     59.5,64.1,65.4,75.0,74.2,78.9,99.4,91.1,177.8,124.6,215.0,141.8,236.0,151.5,252.2,159.2,302.4,183.2,337.2,199.0,
-     361.0,215.6,376.2,227.8,395.2,243.6,420.9,271.2,434.9,287.0,455.6,317.4,468.8,342.0,481.7,362.9,491.7,405.8,492.4,413.9,
-     493.3,429.7,492.2,437.2,487.3,450.0,474.3,464.8,459.5,478.4,448.3,487.7,433.1,504.3,431.2,510.5,421.8,542.1,414.2,567.1,
-     402.4,591.8,405.9,618.2,424.1,656.9,433.5,701.0]
-}
-// People on the paths. Rows go to the figures or, for riders, also to the bicycles.
-fn passers(mut dst:[f32],mut n:u64,seconds:f32,bikes:bool) {
-    let route = cycle_route()
-    let end = reach(route,route.len()/2-1)
-    let period = cycle_time()
-    let base = (seconds/period).floor()
-    // direction, entry second, speed. Speeds keep each kind from overtaking its own.
-    let plan = [1.0f32,20.7,4.4, 1.0,49.7,4.4, -1.0,28.1,4.6, -1.0,59.1,4.6, 1.0,59.8,1.3, -1.0,37.2,1.25]
-    for c in 0..32 {
-        let cycle = base+c.to_f32()-31.0
-        for k in 0..6 {
-            let rides = k < 4
-            if bikes && !rides { continue }
-            let dir = plan[k*3]
-            let d = (seconds-cycle*period-plan[k*3+1])*plan[k*3+2]
-            if d < 0.0 || d > end { continue }
-            let at = if dir > 0.0 { d } else { end-d }
-            let a = along(route,(at-0.6*dir).max(0.0).min(end))
-            let b = along(route,(at+0.6*dir).max(0.0).min(end))
-            let l = ((b.x-a.x)*(b.x-a.x)+(b.z-a.z)*(b.z-a.z)).sqrt()
-            let u = (b.x-a.x)/l
-            let v = (b.z-a.z)/l
-            let side:f32 = if rides { 0.42 } else { 0.95 }
-            let x = (a.x+b.x)*0.5-v*side
-            let z = (a.z+b.z)*0.5+u*side
-            if beyond(x,z,2.0) { continue }
-            let seed = wrap(cycle,40.0)*7.0+k.to_f32()
-            if rides { row(mut dst,mut n,x,0.085,z,u,v,d/5.0,300.0+seed,(wrap(seed,3.0)).floor()) }
-            else { row(mut dst,mut n,x,0.085,z,u,v,d/1.3,60.0+wrap(seed,38.0),(wrap(seed,3.0)).floor()) }
-        }
-    }
-}
 @export("bikes")
-pub fn bikes(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
+pub fn bikes(data:[f32],mut dst:[f32],relief:[f32],seconds:f32,open:u32) -> u32 {
     let n:u64 = 0
-    passers(mut dst,mut n,seconds,true)
+    movers(data,mut dst,mut n,1.0,seconds,open.to_u64())
+    if data[1] != 0.0 || data[2] != 0.0 {
+        raise(mut dst,0,n,relief)
+        return (n/8).to_u32()
+    }
     // Parked at the mapped stands and the Rathaus.
     let stands = [13.3f32,16.9,5.0, 87.6,-23.9,6.0, 105.6,-27.8,5.0, 134.6,-102.6,4.0, 145.5,-129.9,6.0, 196.5,-89.7,4.0, 76.3,90.2,9.0, 96.1,95.6,8.0]
     for s in 0..8 {
@@ -342,23 +303,4 @@ pub fn bikes(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     }
     raise(mut dst,0,n,relief)
     (n/8).to_u32()
-}
-
-test "riders stay on the mapped path and move without jumps" {
-    let rows = [0.0f32; 1024]
-    let n:u64 = 0
-    passers(mut rows,mut n,300.0,true)
-    assert n/8 >= 4
-    let later = [0.0f32; 1024]
-    let m:u64 = 0
-    passers(mut later,mut m,300.05,true)
-    for k in 0..n/8 {
-        let near = false
-        for j in 0..m/8 {
-            let dx = rows[k*8]-later[j*8]
-            let dz = rows[k*8+2]-later[j*8+2]
-            if dx*dx+dz*dz < 0.2 { near = true }
-        }
-        assert near || beyond(rows[k*8],rows[k*8+2],-2.0)
-    }
 }

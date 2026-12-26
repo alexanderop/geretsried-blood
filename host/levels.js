@@ -17,13 +17,22 @@ export function distanceTo(camera,{x,z,high},reach){
 }
 // Several versions of one mesh, finest first. ends says where each hands over to the next.
 // Around that distance a copy is in both lists, and the shaders dissolve one into the other.
-export function share(batches,ends,rows,camera){
-  const limits=[[0,0],...ends,NEVER], lists=batches.map((batch,k)=>{batch.span=[...limits[k],...limits[k+1]];return []})
+const limits=ends=>[[0,0],...ends,NEVER]
+// Sorts rows by distance, one list per version. slack is how far the camera may move before that is done again.
+export function sift(ends,rows,camera,slack=SLACK){
+  const steps=limits(ends), lists=steps.slice(1).map(()=>[])
   for(const all of rows) for(let i=0;i<all.length;i+=8){
     const away=Math.hypot(all[i]-camera.eyeX,all[i+1]-camera.eyeY,all[i+2]-camera.eyeZ)
-    // The camera moves up to SLACK metres before standing copies are sorted again.
-    for(let k=0;k<batches.length;k++) if(away>=limits[k][0]-SLACK && away<limits[k+1][1]+SLACK) lists[k].push(...all.subarray(i,i+8))
+    for(let k=0;k<lists.length;k++) if(away>=steps[k][0]-slack && away<steps[k+1][1]+slack) lists[k].push(...all.subarray(i,i+8))
   }
-  batches.forEach((batch,k)=>batch.set(new Float32Array(lists[k])))
+  return lists
+}
+// still holds sorted copies that do not move and are drawn along with the others.
+export function share(batches,ends,rows,camera,still){
+  const steps=limits(ends), lists=sift(ends,rows,camera)
+  batches.forEach((batch,k)=>{
+    batch.span=[...steps[k],...steps[k+1]]
+    batch.set(new Float32Array(still?.[k]?.length?still[k].concat(lists[k]):lists[k]))
+  })
 }
 export const SLACK=3

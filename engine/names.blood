@@ -92,6 +92,7 @@ const REC_DORMER: f32 = 15.0
 const REC_ROOFLIGHT: f32 = 16.0
 const REC_GARDEN: f32 = 17.0
 const REC_FLOOR: f32 = 18.0
+const REC_SIGNAL: f32 = 19.0
 const REC_WALL: f32 = 1000.0
 const GARDEN_HEDGE: f32 = 0.0
 const GARDEN_PICKETS: f32 = 1.0
@@ -115,3 +116,6 @@ const ITEM_GORILLA: u64 = 11
 const ITEM_BENCH: u64 = 12
 const ITEM_PORTAL: u64 = 13
 const ITEM_TICKETS: u64 = 14
+fn cycle_time() -> f32 { 60.0 }
+fn green_start(group:u64) -> f32 { if group == 0 { 0.0 } else if group == 1 { 30.0 } else if group == 2 { 45.0 } else if group == 3 { 0.0 } else { 33.0 } }
+fn green_end(group:u64) -> f32 { if group == 0 { 25.0 } else if group == 1 { 40.0 } else if group == 2 { 54.0 } else if group == 3 { 27.0 } else { 54.0 } }

@@ -263,6 +263,48 @@ def toward_road(x, z):
         if d < best[0]: best = d, (qx-x)/max(d,.01), (qz-z)/max(d,.01), (bx-ax)/length, (bz-az)/length, half
     return best
 
+def signals():
+    """Traffic lights at junctions other than the hand-made one: a head to the right of every lane that has to stop.
+    OpenStreetMap says where there are signals. The posts and the plan with two phases are invented."""
+    town = json.loads((source/"geretsried-roads.json").read_text())
+    drawn, points = [], read("roadPoints",2)
+    for kind, width, n in read("roads",3):
+        line = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
+        if kind&7 < 3: drawn += [(a, b, width/20) for a, b in zip(line, line[1:]) if math.dist(a, b) > .1]
+    def half(p):
+        return min(drawn, key=lambda s: segment_gap(p, s[0], s[1]))[2]
+    # Every way out of a node as a unit vector, with the rank of its street.
+    ranks = {"primary":5, "secondary":4, "tertiary":3}
+    arms, at = {}, {}
+    for way in town["ways"]:
+        line = [local(*q) for q in way["points"]]
+        rank = ranks.get(way["highway"], 1)
+        for k, node in enumerate(way["nodes"]):
+            at[node] = line[k]
+            for j in (k-1, k+1):
+                if 0 <= j < len(line) and math.dist(line[j], line[k]) > .1:
+                    d = math.dist(line[j], line[k])
+                    # May traffic come in along this arm?
+                    enters = way.get("oneway") != "yes" or j < k
+                    arms.setdefault(node, []).append(((line[j][0]-line[k][0])/d, (line[j][1]-line[k][1])/d, rank, enters, j < k))
+    lights = [(sign, at[sign["osm"]]) for sign in town["signs"] if sign["kind"] == "traffic_signals" and sign["osm"] in at]
+    lights = [q for q in lights if math.dist(q[1], (8, 68)) > 40]
+    for sign, p in lights:
+        around = [arm for other, q in lights if math.dist(p, q) < 60 for arm in arms[other["osm"]]]
+        main = max(around, key=lambda a: a[2])
+        crossing = len(arms[sign["osm"]]) > 2
+        for u, v, rank, enters, before in arms[sign["osm"]]:
+            if not enters or not crossing and sign["direction"] in ("forward", "backward") and before != (sign["direction"] == "forward"): continue
+            back = max(half((p[0]+a*9, p[1]+b*9)) for a, b, *_ in arms[sign["osm"]] if abs(a*u+b*v) < .8)+3.4 if crossing else 0
+            x, z = p[0]+u*back, p[1]+v*back
+            side = half((x, z))+.7
+            # The driver comes along the arm towards the node: to the right is the left of the way out.
+            yield x+v*side, z-u*side, u, v, 0 if abs(u*main[0]+v*main[1]) > .7 else 1, side-.7
+def segment_gap(p, a, b):
+    t = min(1, max(0, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/math.dist(a, b)**2))
+    return math.dist(p, (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
+posts = list(signals())
+
 cells, manifest = [], []
 for column, row in TILES:
     ox, oz, home = column*TILE, row*TILE, (column,row) == (0,0)
@@ -337,6 +379,7 @@ for column, row in TILES:
         standing.append((i, faces, height, (0,0)))
         footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
         houses += 1
+    carriageways = []
     points = read("roadPoints",2)
     for i,(kind,width,n) in enumerate(read("roads",3)):
         path = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
@@ -350,6 +393,7 @@ for column, row in TILES:
             if length > .1 and kind&7 in (1,2) and crosses(a, b, HALF+100): streets.append((a, b, width/20))
             if length > .1 and crosses(a, b, 240):
                 emit(R.road, *a,*b,width/20,kind&7,start,total,i)
+                if kind&7 < 3: carriageways.append((a, b, width/20))
                 roads += 1
             start += length
     # Foot and cycle paths. Surface 0 asphalt, 1 slabs or concrete, 2 gravel.
@@ -360,13 +404,27 @@ for column, row in TILES:
         if path["highway"] == "path" and path["surface"] == "ground": surface = 2
         half = 1.3 if path["bicycle"] == "designated" else 1.5 if path["highway"] == "track" else .95
         for a, b in zip(line, line[1:]):
-            if math.dist(a, b) > .2 and crosses(a, b, HALF+5): emit(R.path, *a, *b, half, surface)
+            if math.dist(a, b) > .2 and crosses(a, b, HALF+5):
+                emit(R.path, *a, *b, half, surface)
+                carriageways.append((a, b, half-.5))
+    def beside_road(x, z):
+        """The survey saw crowns. A trunk in the middle of a street or path is moved to its edge."""
+        for a, b, half in carriageways:
+            if segment_gap((x, z), a, b) > half+.7: continue
+            length = math.dist(a, b)
+            u, v = (b[0]-a[0])/length, (b[1]-a[1])/length
+            off = (x-a[0])*-v+(z-a[1])*u
+            step = math.copysign(half+1, off)-off
+            x, z = x-v*step, z+u*step
+        return x, z
     forest = read("trees",4)
     for col,line,n in read("treeChunks",3):
         for _ in range(n):
             a,b,h,_ = next(forest)
             x,z = local(col*meta["chunk"]+a-(meta["columns"]-1)*meta["step"]/2,
                         line*meta["chunk"]+b-(meta["rows"]-1)*meta["step"]/2)
+            if away(x, z) > HALF+9: continue
+            x, z = beside_road(x, z)
             if holds(x, z) and not any(covers([f[:3],f[3:6],f[6:]], x, z) for i, faces, *_ in standing if i > 9000 for f in faces if not upright(f)):
                 # Scots pines stand between the B11 and the service road (Street View, September 2023).
                 along, off = (x-30)*.817+(z-70)*.577, (x-30)*.577-(z-70)*.817
@@ -439,6 +497,8 @@ for column, row in TILES:
                     t = (k+.5)/n
                     hang(R.balcony, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], 3.6, floor*3.12+.22, 3)
 
+    for x, z, *rest in posts:
+        if tile_of(x, z) == (column, row): emit(R.signal, x, z, *rest)
     # Street furniture, parked cars and solar rows (geretsried-details.json).
     for item in details["street"] if home else ():
         x, z = local(*item["at"])
@@ -528,7 +588,8 @@ for column, row in TILES:
                      f'<text transform="scale({stretch:.3f} 1)" y="{size*.35:.1f}" font-size="{size:.1f}">{escape(name)}</text></g>')
     name = "district.bin" if home else f"tiles/{column}_{row}.bin"
     (root/name).write_bytes(data)
-    manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg", "ground":"ground.webp" if home else f"tiles/ground_{column}_{row}.webp"})
+    manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg", "ground":"ground.webp" if home else f"tiles/ground_{column}_{row}.webp",
+                     "traffic":"traffic.bin" if home else f"tiles/{column}_{row}.traffic.bin"})
     print(name, houses, "houses", trees, "trees", roads, "roads", len(data)//40, "records")
     if home and not hall_found: raise ValueError("Check Rathaus identity and tower alignment before rebuilding the map")
 (root/"tiles.json").write_text(json.dumps(manifest)+"\n")

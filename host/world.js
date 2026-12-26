@@ -3,7 +3,7 @@ import {TILE} from './names.js'
 import {extent} from './extent.js'
 import {load} from './load.js'
 import {canvas,gl,show,upload,store,layout,plain,batch} from './gpu.js'
-import {FADES,NEVER,SLACK,metres,share,distanceTo} from './levels.js'
+import {FADES,NEVER,SLACK,metres,share,sift,distanceTo} from './levels.js'
 
 const ofKind=(rows,kind)=>{
   const list=[]
@@ -30,6 +30,11 @@ export function createWorld(engine,programs,figures,terrain,request){
   const styles=[0,1,0,2,1,0,2,3,1,0,2]
   // Four body styles near the lens and simpler ones further away and in the overview.
   const cars=[0,1,2,3].map(style=>[3,13,30].map(kind=>prototype(kind+style)))
+  const byStyle=rows=>{
+    const lists=cars.map(()=>[])
+    for(let i=0;i<rows.length;i+=8) lists[styles[Math.floor(rows[i+6])%11]].push(...rows.subarray(i,i+8))
+    return lists.map(list=>new Float32Array(list))
+  }
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}
   const people=readFigures(figures), baked=gl.createTexture()
 
@@ -69,23 +74,27 @@ export function createWorld(engine,programs,figures,terrain,request){
     develop(tile,wanted).then(()=>{tile.busy=false;request()},err=>console.warn('The photo of map tile '+tile.at+' stays as it is.',err))
   }
   // Builds one tile and adds it to the model.
-  async function raise({at,data,photo,ground},raw){
+  async function raise({at,data,photo,ground,traffic},raw){
     raw??=await load(data,true)
+    const timetable=new Float32Array(await load(traffic,true))
     const files=await Promise.all([[photo,'image/jpeg'],[ground,'image/webp']].map(async([file,type])=>new Blob([await load(file,true)],{type})))
-    const tile={at,raw,files,x:at[0]*TILE,z:at[1]*TILE}
+    const tile={at,raw,files,timetable,open:15,x:at[0]*TILE,z:at[1]*TILE}
     tile.low=terrain.lowest
     tile.high=terrain.top(tile.x,tile.z,TILE/2)
     await develop(tile,1)
     const {mesh,ends,plants,hedges,parked}=engine.tile(raw,at), make=makers=>makers.map(one=>one())
-    Object.assign(tile,{ends,parked,vao:plain(store(mesh)),greens:make(clipped),bushes:[clipped[0]()],
+    Object.assign(tile,{ends,parked:byStyle(parked),vao:plain(store(mesh)),greens:make(clipped),bushes:[clipped[0]()],
       trees:species.map((makers,kind)=>({rows:ofKind(plants,kind),levels:make(makers)})),
       clipped:ofKind(hedges,0),shrubs:ofKind(hedges,1)})
     tiles.push(tile)
+    // Where a neighbour is missing, cars drive on over the edge of the model.
+    for(const one of tiles) one.open=[[-1,0],[0,-1],[1,0],[0,1]].reduce((sides,[x,z],k)=>sides+(tiles.some(t=>t.at[0]===one.at[0]+x && t.at[1]===one.at[1]+z)?0:1<<k),0)
     seen=null
     measure()
   }
   // Sorts everything that stands still by distance, whenever the camera has moved a little.
-  let seen=null
+  let seen=null, standing=[]
+  const carEnds=()=>[[75,75],metres(FADES.CARS),NEVER]
   function grow(){
     const at=[camera.eyeX,camera.eyeY,camera.eyeZ,canvas.height*1e3]
     if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<SLACK) return
@@ -96,26 +105,23 @@ export function createWorld(engine,programs,figures,terrain,request){
       share(tile.greens,[metres(HEDGES),NEVER],[tile.clipped],camera)
       share(tile.bushes,[metres(BUSHES)],[tile.shrubs],camera)
     }
+    standing=cars.map((_,style)=>sift(carEnds(),tiles.map(t=>t.parked[style]),camera))
     share(crates,[metres(FRUIT),metres(SMALL)],[produce],camera)
     share(beds,[metres(FRUIT),metres(SMALL)],[blooms],camera)
   }
-  function park(moving){
-    const lists=cars.map(()=>[])
-    for(const all of [...tiles.map(t=>t.parked),moving]) for(let i=0;i<all.length;i+=8) lists[styles[Math.floor(all[i+6])%11]].push(...all.subarray(i,i+8))
-    cars.forEach((levels,style)=>share(levels,[[75,75],metres(FADES.CARS),NEVER],[new Float32Array(lists[style])],camera))
-  }
-  // Moves traffic, people and signals to a point in time.
+  // Moves traffic, people and signals to a point in time. Only the loaded tiles count, not the whole town.
   function update(time){
     tiles.forEach(focus)
     grow()
-    park(engine.rows('cars',time))
-    const walking=engine.rows('people',time)
-    people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),NEVER],[ofKind(walking,kind)],camera))
-    share(wheels,[metres(FADES.SMALL)],[engine.rows('bikes',time)],camera)
-    const lit=engine.signals(time)
-    lenses.count=lit.length/5
+    const moving=tiles.map(tile=>engine.traffic(tile.timetable,tile.open,time)), driving=moving.map(m=>byStyle(m.cars))
+    cars.forEach((levels,style)=>share(levels,carEnds(),driving.map(d=>d[style]),camera,standing[style]))
+    people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),NEVER],moving.map(m=>ofKind(m.people,kind)),camera))
+    share(wheels,[metres(FADES.SMALL)],moving.map(m=>m.bikes),camera)
+    lenses.count=moving.reduce((sum,m)=>sum+m.lit.length/5,0)
     gl.bindBuffer(gl.ARRAY_BUFFER,lensBuffer)
-    gl.bufferData(gl.ARRAY_BUFFER,lit,gl.STREAM_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER,lenses.count*20,gl.STREAM_DRAW)
+    let from=0
+    for(const {lit} of moving){gl.bufferSubData(gl.ARRAY_BUFFER,from,lit);from+=lit.byteLength}
   }
   return {tiles,raise,update,lenses,tuft,crates,beds,wheels,cars,people}
 }

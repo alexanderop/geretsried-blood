@@ -2,16 +2,12 @@
 Tiles are counted east and south from the Rathaus square. Writes the aerial
 photo to tiles/ and adds the foot and cycle paths. Needs Pillow and a network connection."""
 import io, json, math, sys, urllib.parse, urllib.request
-from pathlib import Path
 from PIL import Image
-
-root = Path(__file__).parent.parent
-sys.path.insert(0, str(root))
+from town import root, source, AGENT, overpass, east as fx, north as fy
 from names import names
 TILE = names["tile"]
 HALF = TILE//2
 column, row = map(int, sys.argv[1:3])
-AGENT = {"User-Agent": "map-tile-tool/1.0"}
 # Origin of the town snapshot in ETRS89 / UTM 32N, fitted to the place index within 0.6 m.
 EAST, NORTH = 684260, 5305030
 east, north = EAST+54+TILE*column, NORTH+253-TILE*row
@@ -30,16 +26,6 @@ def photo():
 
 def paths():
     """Mapped paths near the tile, in the metres of the town snapshot."""
-    places = [p for p in json.loads((root/"src/data/towns/geretsried.json").read_text())["places"] if "lat" in p]
-    def fit(key):
-        rows = [[1, (p["lat"]-47.874)*1e3, (p["lon"]-11.465)*1e3, p[key]] for p in places]
-        m = [[sum(r[i]*r[j] for r in rows) for j in range(4)] for i in range(3)]
-        for i in range(3):
-            for j in range(3):
-                if i != j: m[j] = [a-m[j][i]/m[i][i]*b for a, b in zip(m[j], m[i])]
-        c = [m[i][3]/m[i][i] for i in range(3)]
-        return lambda lat, lon: c[0]+c[1]*(lat-47.874)*1e3+c[2]*(lon-11.465)*1e3
-    fx, fy = fit("x"), fit("y")
     # Degrees of the tile centre, by two steps of Newton's method.
     lat, lon, x, y = 47.874, 11.465, 54+TILE*column, 253-TILE*row
     for _ in range(3):
@@ -48,9 +34,8 @@ def paths():
         lat, lon = lat+(r*d-b*s)/(a*d-b*c)*1e-3, lon+(a*s-r*c)/(a*d-b*c)*1e-3
     high, wide = 240/111200, 240/(111320*math.cos(math.radians(lat)))
     query = f'[out:json][timeout:60];way[highway~"^(path|footway|cycleway|steps|track|pedestrian)$"]({lat-high:.5f},{lon-wide:.5f},{lat+high:.5f},{lon+wide:.5f});out tags geom;'
-    ask = urllib.request.Request("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data":query}).encode(), AGENT)
-    with urllib.request.urlopen(ask, timeout=90) as reply: ways = json.load(reply)["elements"]
-    file = root/"src/data/towns/geretsried-paths.json"
+    ways = overpass(query)
+    file = source/"geretsried-paths.json"
     known = json.loads(file.read_text())
     have = {p["osm"] for p in known["paths"]}
     fresh = 0

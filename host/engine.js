@@ -20,7 +20,7 @@ export async function startEngine(wasm,heights,area){
   // Everything is allocated up front: growing the Wasm memory later would detach the views.
   const relief=allocate(heights.byteLength/4)
   const input=allocate(512*1024), ends=allocate(4), city=allocate(8*1024*1024)
-  const lenses=allocate(65536), state=allocate(60), rows=allocate(65536), mould=allocate(9*24000)
+  const lenses=allocate(65536), state=allocate(60), rows=allocate(65536), plan=allocate(256*1024), mould=allocate(9*24000)
   const field=allocate(LIGHT_CELLS**2/2*area), grid=allocate(ROOF_CELLS**2/4*area)
   const bytes=([ptr,length])=>[ptr,length*4]
   const floats=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
@@ -68,8 +68,15 @@ export async function startEngine(wasm,heights,area){
     },
     // One prototype mesh, nine floats per vertex.
     form:kind=>floats(mould,e.form(kind,...mould)*9).slice(),
-    // produce and blooms stand still. cars, people and bikes take the time in seconds.
-    rows:(name,...time)=>list(name,...rows,...relief,...time),
-    signals:time=>floats(lenses,e.signals(...lenses,...relief,time)*5)
+    // produce and blooms stand still.
+    rows:name=>list(name,...rows,...relief),
+    // Everyone who moves on one tile at a time in seconds. timetable is its file from traffic/plan.mjs, open
+    // says on which sides the model ends (see within() in engine/traffic.blood).
+    traffic(timetable,open,time){
+      if(timetable.length>plan[1]) throw Error('Timetable buffer is too small')
+      floats(plan).set(timetable)
+      const data=[plan[0],timetable.length], moving=name=>list(name,...data,...rows,...relief,time,open)
+      return {cars:moving('cars'),people:moving('people'),bikes:moving('bikes'),lit:floats(lenses,e.signals(...data,...lenses,...relief,time)*5).slice()}
+    }
   }
 }

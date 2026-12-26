@@ -85,4 +85,5 @@
 #define REC_ROOFLIGHT 16
 #define REC_GARDEN 17
 #define REC_FLOOR 18
+#define REC_SIGNAL 19
 #define REC_WALL 1000

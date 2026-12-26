@@ -85,8 +85,10 @@
     "rooflight": 16,
     "garden": 17,
     "floor": 18,
+    "signal": 19,
     "wall": 1000
   },
+  "signals": {"cycle": 60, "green": [[0, 25], [30, 40], [45, 54], [0, 27], [33, 54]]},
   "levelled": [[60, -180, 190, -70], [-20, -10, 30, 25]],
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets"]

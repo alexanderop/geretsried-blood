@@ -354,8 +354,8 @@ fn centre(mut dst:[f32],mut n:u64,relief:[f32]) {
     zone_board(mut dst,mut n,66.6,-14.6,-0.64,0.768)
     for k in 0..2 {
         // Bus stop pylons on the B11.
-        let x = if k == 0 { 98.0f32 } else { 113.0 }
-        let z = if k == 0 { 99.6f32 } else { 135.4 }
+        let x = if k == 0 { 98.0f32 } else { 111.9 }
+        let z = if k == 0 { 99.6f32 } else { 139.3 }
         block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.32,0.06,0.0,2.3,MAT_BOTTLE)
         block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.325,0.065,1.0,1.75,MAT_IVORY)
         block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.325,0.065,1.85,2.2,MAT_TEAL)
