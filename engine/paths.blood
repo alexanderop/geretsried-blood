@@ -180,7 +180,14 @@ pub fn hedges(src:[f32],mut dst:[f32],home:i32) -> u32 {
     // Garden hedges beside the residential streets, from tools/gardens.py.
     for k in 0..src.len()/10 {
         let i = k*10
-        if src[i] == REC_GARDEN && src[i+5] < 0.5 { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
+        if src[i] == REC_GARDEN && src[i+5] == GARDEN_SHRUB {
+            // Two blocks of leaves across each other make a round bush. Kind 1 is left out in the overview.
+            let s = 0.50+0.45*chance(src[i+1]*0.7)
+            let g = 0.1+0.6*chance(src[i+2]*0.9)
+            row(mut dst,mut n,src[i+1],-0.04,src[i+2],src[i+3],src[i+4],s*1.15,g,1.0)
+            row(mut dst,mut n,src[i+1],-0.02,src[i+2],-src[i+4],src[i+3],s,g,1.0)
+        }
+        if src[i] == REC_GARDEN && src[i+5] == GARDEN_HEDGE { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
     }
     if home == 0 { return (n/8).to_u32() }
     hedge_line(mut dst,mut n,[-86.0f32,2.4,-60.0,15.2,-39.3,24.9,-24.0,32.2,-14.0,36.9])

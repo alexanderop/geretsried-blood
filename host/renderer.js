@@ -38,7 +38,7 @@ export function createRenderer(programs,world,camera){
     const blocks=()=>{
       for(const tile of seen){
         gl.uniform2f(city.at('tile'),tile.x,tile.z)
-        if(!shadow) show('ortho',tile.photo)
+        if(!shadow){show('ortho',tile.photo);show('cover',tile.ground)}
         gl.bindVertexArray(tile.vao)
         gl.drawArrays(gl.TRIANGLES,0,tile.count)
       }
@@ -62,21 +62,44 @@ export function createRenderer(programs,world,camera){
       gl.bindVertexArray(lenses.vao)
       gl.drawArrays(gl.TRIANGLES,0,lenses.count)
     }
+    // Spokes, fruit and bushes are too small to see in the overview.
+    const close=camera.distance<420
     gl.useProgram(model.program)
     gl.uniform1i(model.at('vehicle'),0)
     for(const tile of seen){
-      // Seen from further away than this, simpler crowns look the same.
-      const away=Math.hypot(Math.max(0,Math.abs(camera.eyeX-tile.x)-TILE/2),camera.eyeY,Math.max(0,Math.abs(camera.eyeZ-tile.z)-TILE/2))
-      for(const [near,far] of tile.plants) copies(far && away>170?far:near)
+      for(const {levels} of tile.trees) levels.forEach(copies)
+      copies(tile.greens)
+      if(close) copies(tile.bushes)
     }
-    // Spokes and fruit are smaller than a pixel in the overview.
-    const close=camera.distance<420
     if(close){copies(world.crates);copies(world.beds)}
     gl.uniform1i(model.at('vehicle'),1)
     if(close) copies(world.wheels)
     world.cars.forEach((car,k)=>{gl.uniform1i(model.at('shape'),k%4);copies(car)})
     gl.useProgram(body.program)
     for(const figure of world.people){gl.uniform1i(body.at('first'),figure.first);copies(figure)}
+  }
+
+  // Blades of grass around the target of the camera. Fewer on phones, none in the overview.
+  const across=coarse?110:240, spacing=coarse?.36:.22
+  function meadow(){
+    if(camera.distance>130) return
+    const {grass}=programs, {tuft}=world, x=camera.targetX, z=camera.targetZ, reach=across*spacing/2+TILE/2
+    gl.useProgram(grass.program)
+    gl.uniform2f(grass.at('middle'),x,z)
+    gl.uniform1i(grass.at('across'),across)
+    gl.uniform1f(grass.at('spacing'),spacing)
+    gl.bindVertexArray(tuft.vao)
+    // Blades leave no depth: contact.frag would take every one for a crease and darken it.
+    gl.depthMask(false)
+    for(const tile of world.tiles){
+      if(Math.max(Math.abs(x-tile.x),Math.abs(z-tile.z))>reach) continue
+      show('ortho',tile.photo)
+      show('cover',tile.ground)
+      gl.uniform2f(grass.at('tile'),tile.x,tile.z)
+      gl.drawArraysInstanced(gl.TRIANGLES,0,tuft.vertices,across**2)
+      triangles+=tuft.vertices/3*across**2
+    }
+    gl.depthMask(true)
   }
 
   const size=coarse?2048:3072
@@ -173,6 +196,7 @@ export function createRenderer(programs,world,camera){
     cover()
     gl.enable(gl.DEPTH_TEST)
     scene(camera.view,false)
+    meadow()
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,drawing)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,resolve)
     gl.blitFramebuffer(0,0,wide,high,0,0,wide,high,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)

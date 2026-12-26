@@ -2,7 +2,7 @@
 import {TILE} from './names.js'
 
 // Camera state after the two matrices, as listed in engine/camera.blood.
-const SLOTS={heading:32,pitch:33,distance:34,idle:37,flying:38,west:46,north:47,span:48,east:49,south:50,
+const SLOTS={heading:32,pitch:33,distance:34,targetX:35,targetZ:36,idle:37,flying:38,west:46,north:47,span:48,east:49,south:50,
   eyeX:51,eyeY:52,eyeZ:53,lift:54,near:55,far:56}
 // Lamp light has 512 cells per tile, roof heights two per metre.
 const LIGHT_CELLS=512, ROOF_CELLS=TILE*2

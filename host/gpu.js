@@ -5,17 +5,18 @@ export const canvas=document.querySelector('canvas')
 export const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
 export const coarse=matchMedia('(pointer: coarse)').matches
 // Texture unit of every sampler.
-const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13}
+const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14}
 
 export const show=(unit,texture)=>{gl.activeTexture(gl.TEXTURE0+UNITS[unit]);gl.bindTexture(gl.TEXTURE_2D,texture)}
 
 export function createPrograms(glsl){
   function build(vert,frag){
     const program=gl.createProgram()
-    for(const [type,src] of [[gl.VERTEX_SHADER,glsl[vert]],[gl.FRAGMENT_SHADER,glsl[frag].startsWith('#version')?glsl[frag]:glsl['light.glsl']+glsl[frag]]]){
+    for(const [type,src] of [[gl.VERTEX_SHADER,glsl[vert]],[gl.FRAGMENT_SHADER,glsl[frag]]]){
       const shader=gl.createShader(type)
-      // The shared numbers go right below the #version line.
-      gl.shaderSource(shader,src.replace('\n','\n'+glsl['names.glsl']))
+      // Shaders without their own #version line build on light.glsl. The shared numbers go below that line.
+      const whole=src.startsWith('#version')?src:glsl['light.glsl']+src
+      gl.shaderSource(shader,whole.replace('\n','\n'+(type===gl.VERTEX_SHADER?'#define VERTEX\n':'')+glsl['names.glsl']))
       gl.compileShader(shader)
       if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(vert+'/'+frag+' '+gl.getShaderInfoLog(shader))
       gl.attachShader(program,shader)
@@ -26,7 +27,8 @@ export function createPrograms(glsl){
     return {program,at:name=>name in at?at[name]:at[name]=gl.getUniformLocation(program,name)}
   }
   const world={city:build('city.vert','city.frag'),model:build('model.vert','model.frag'),
-    figure:build('figure.vert','model.frag'),sky:build('sky.vert','sky.frag')}
+    figure:build('figure.vert','model.frag'),sky:build('sky.vert','sky.frag'),
+    grass:build('grass.vert','grass.frag')}
   const contact=build('post.vert','contact.frag'), post=build('post.vert','post.frag')
   // Sets uniforms on all programs that draw the world.
   const each=set=>{for(const p of Object.values(world)){gl.useProgram(p.program);set(p.at)}}
@@ -48,8 +50,9 @@ export async function picture(name,file,type){
   else gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image)
   gl.generateMipmap(target)
   gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)
-  if(name==='sky' || name==='ortho') gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-  if(name==='ortho') gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
+  const map=name==='ortho' || name==='cover'
+  if(name==='sky' || map) gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
+  if(map) gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
   if(sharp && name!=='leaves') gl.texParameterf(target,sharp.TEXTURE_MAX_ANISOTROPY_EXT,8)
   gl.activeTexture(gl.TEXTURE0)
   return texture

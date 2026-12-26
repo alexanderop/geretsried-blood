@@ -69,7 +69,8 @@ To add a tile, for example 1,1:
 
 1. `python3 tools/tile.py 1 1` downloads the aerial photo and the mapped paths.
 2. Add `[1, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
-3. `python3 tools/gardens.py 1 1 && python3 crop.py` adds hedges and fences.
+3. `sh build.sh && uv run --with pillow --with numpy --with scipy python tools/ground.py` maps the ground,
+   then `python3 tools/gardens.py 1 1 && python3 crop.py` adds hedges, fences and what stands in the gardens.
 4. Extend the routes in `engine/traffic.blood` to the new edge, so that no car
    ends in view. `traffic.test.mjs` checks this.
 5. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`.
@@ -102,6 +103,17 @@ Plaster colours, windows, doors, balconies, fences, parked cars and traffic are 
   `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
+
+## Ground
+
+From above the ground shows the aerial photo. Close up its 20 cm pixels are too coarse, and the cars
+and shadows in it look wrong. There `city.frag` draws clean materials instead (`underfoot()`), and
+`ground.webp` says which: red lawn, green gravel or soil, blue slabs, black asphalt or concrete.
+`tools/ground.py` derives this map from the photo and cuts out everything the engine builds.
+It can mistake one surface for another, mostly below trees. Run it again when roads or houses change.
+
+`grass.vert` spreads blades over the lawns near the camera. Trees within 70 m get finer foliage.
+Bushes, dustbins, clothes lines, garden tables, weeds, cracks and daisies are invented.
 
 ## Shared numbers
 
@@ -150,6 +162,7 @@ Pillow. The normal build does not.
 | File | Made by | Source |
 |---|---|---|
 | `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
+| `ground.webp`, `tiles/ground_*.webp` | `tools/ground.py` | Derived from the DOP20 photos and the engine's own mesh |
 | `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |
 | `sky.jpg` | `tools/materials.py` | Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), in `sky/` |
 | `leaves.webp` | `tools/leaves.py`, then `tools/materials.py` | Poly Haven tree_small_02 and fir_tree_01 (CC0), in `mod/` |
@@ -268,5 +281,5 @@ Kerbside cars are moved up to a metre so that traffic can pass.
 
 Invented or estimated: the block at Karl-Lederer-Platz 7 (outline from OpenStreetMap and the
 satellite image, height and windows guessed), house doors, garage doors, canopies, which side
-has balconies on some houses, garden hedges and fences (`tools/gardens.py` puts them where the
+has balconies on some houses, garden hedges, fences, bushes and furniture (`tools/gardens.py` puts them where the
 aerial is green), playground equipment, cafe tables and curtains.

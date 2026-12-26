@@ -135,7 +135,12 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
             let w = src[i+5]
             let cx = x+dx*0.5
             let cz = z+dz*0.5
-            strip(mut dst,mut n,cx,0.04,cz,u,v,len*0.5+w*0.45,w+0.8,MAT_VERGE)
+            // Drives and service roads. The narrow kinds after them are footways, see geretsried-paths.json.
+            if src[i+6] == 3.0 && !forecourt_zone(cx,cz) && !traced(cx,cz,2.0) && !paved_centre(cx,cz) {
+                lane(mut dst,mut n,cx,cz,u,v,len*0.5,w,0.025,MAT_DRIVE)
+                patch(mut dst,mut n,x,z,w,0.025,MAT_DRIVE)
+                patch(mut dst,mut n,src[i+3],src[i+4],w,0.025,MAT_DRIVE)
+            }
             if src[i+6] <= 2.0 {
                 if src[i+6] >= 1.0 && w > 1.9 { pavement(mut dst,mut n,cx,cz,u,v,len*0.5,w) }
                 strip(mut dst,mut n,cx,0.09,cz,u,v,len*0.5+w*0.4,w,MAT_ROAD)

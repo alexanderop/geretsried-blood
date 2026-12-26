@@ -5,19 +5,8 @@ in vec2 panel;
 flat in vec2 along;
 uniform bool prepass; // depth only, so that hidden walls are never shaded
 uniform vec2 tile; // centre of the map tile being drawn
-uniform sampler2D ortho, tower, signs, verkehr, laeden;
+uniform sampler2D ortho, cover, tower, signs, verkehr, laeden;
 out vec4 color;
-float noise(vec2 p){
-    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
-// Smooth value noise for natural surfaces.
-float soft(vec2 p){
-    vec2 i=floor(p), f=fract(p);
-    f*=f*(3.-2.*f);
-    return mix(mix(noise(i),noise(i+vec2(1,0)),f.x),mix(noise(i+vec2(0,1)),noise(i+vec2(1,1)),f.x),f.y);
-}
 float hand(vec2 q,float angle,float radius,float thickness){
     vec2 axis=vec2(sin(angle),cos(angle));
     float d=length(q-axis*clamp(dot(q,axis),-.09,radius));
@@ -27,6 +16,77 @@ float hand(vec2 q,float angle,float radius,float thickness){
 vec3 concrete(vec2 q){
     vec3 grit=relief(q/1.5,0);
     return vec3(.465,.455,.435)*(.70+.32*grit.x)*(.93+.12*soft(q*.45))*(1.-.10*smoothstep(.55,.85,soft(q*.21+3.)));
+}
+// Slabs of 42 cm in half bond. Also used for terraces.
+vec3 slabs(vec2 at,float near,out vec3 n){
+    vec2 grid=at/.42;
+    grid.x+=.5*mod(floor(grid.y),2.);
+    vec2 cell=floor(grid), q=fract(grid), w=fwidth(at)/.42+.035;
+    vec2 gap=smoothstep(vec2(0.),w,q)*smoothstep(vec2(0.),w,1.-q);
+    vec3 face=relief(at/1.1+noise(cell)*3.,4);
+    n=normalize(vec3(face.y*.2,1.,-face.z*.2));
+    return vec3(.535,.525,.505)*(.78+.24*noise(cell))*(.55+.45*face.x)*mix(1.,.45+.55*gap.x*gap.y,near);
+}
+// What the ground looks like from nearby. The photo is far too coarse for that, so it only
+// tints the lawn, and ground.webp decides which material lies where.
+vec3 underfoot(vec2 at,vec2 uv,int id,float near,out vec3 n){
+    // Edges wander by a few centimetres.
+    vec2 fray=vec2(soft(at*5.),soft(at.yx*5.+9.))-.5;
+    vec3 what=texture(cover,uv+fray*.00025).rgb;
+    float w=.08+.5*near*fwidth(what.r);
+    float grass=smoothstep(.5-w,.5+w,what.r), loose=smoothstep(.42,.58,what.g), slab=smoothstep(.42,.58,what.b);
+    float yard=textureLod(cover,uv,4.).r;
+    if(id!=MAT_GROUND){grass=0.;loose=0.;slab=0.;}
+    // Asphalt, patched and cracked, paler in yards than on the road.
+    vec3 tar=relief(at/1.7,0), broad=relief(at.yx/9.,4);
+    vec3 c=(id==MAT_ROAD?vec3(.400,.402,.405):vec3(.475,.468,.450))*(.34+.68*tar.x)*mix(1.,broad.x,.55)*(.92+.15*soft(at*.35));
+    vec2 slope=tar.yz*.42;
+    float mend=step(.95,noise(floor(vec2(dot(at,vec2(.86,.5)),dot(at,vec2(-.5,.86)))/vec2(5.3,1.7))));
+    c*=1.-.09*mend;
+    float crack=abs(soft(at*.8+7.)-.5)+.6*abs(soft(at*3.1)-.5)*.12;
+    c*=1.-.20*smoothstep(.016,.002,crack)*smoothstep(.45,.65,soft(at*.19));
+    c*=1.-.10*smoothstep(.55,.95,soft(at*.55+40.));
+    if(slab>0.){
+        vec3 m;
+        c=mix(c,slabs(at,near,m),slab);
+        slope=mix(slope,vec2(m.x,-m.z),slab);
+    }
+    if(loose>0.){
+        // Pebbles, with soil showing between them and weeds here and there.
+        vec3 grit=relief(at/.9,0);
+        vec2 q=at*17.+1.6*vec2(soft(at*7.),soft(at*7.+20.)), cell=floor(q);
+        float stone=noise(cell), round=smoothstep(.62,.25,length(fract(q)-.5+.35*(vec2(stone,noise(cell+5.))-.5)));
+        vec3 pebble=mix(vec3(.40,.375,.33),mix(vec3(.50,.47,.42),vec3(.70,.68,.63),stone),round*near);
+        pebble=mix(pebble,vec3(.36,.29,.215),.75*smoothstep(.50,.72,soft(at*.33+12.)));
+        pebble=mix(pebble,vec3(.27,.35,.14),.8*smoothstep(.70,.80,soft(at*1.9+3.)));
+        c=mix(c,pebble*(.50+.50*grit.x)*(.90+.2*soft(at*2.)),loose);
+        slope=mix(slope,grit.yz*.7,loose);
+    }
+    // Soil and dead leaves collect where something hard meets the lawn.
+    float rim=smoothstep(.03,.42,what.r)*(1.-grass)*float(id==MAT_GROUND);
+    c=mix(c,vec3(.265,.225,.155)*(.7+.6*tar.x*.5),rim*(.05+.42*soft(at*2.3)));
+    if(id==MAT_DRIVE){
+        // Kerb stones where the drive runs through a garden.
+        float edge=min(panel.y,1.-panel.y);
+        float kerb=smoothstep(.030,.024,edge)*smoothstep(.22,.42,yard);
+        c=mix(c,vec3(.56,.555,.535)*(.75+.25*tar.x),kerb);
+        c=mix(c,vec3(.27,.25,.18),.5*smoothstep(.10,.03,edge)*(1.-kerb)*soft(at*2.5)*smoothstep(.22,.42,yard));
+    }
+    if(grass>0.){
+        vec3 turf=relief(at/2.3,1)*.55+relief(at.yx/5.3+.3,1)*.45;
+        vec3 green=lawn(at,textureLod(ortho,uv,5.).rgb)*(.40+.62*turf.x);
+        // Worn spots, and daisies.
+        green=mix(green,vec3(.41,.375,.275)*(.6+.4*turf.x),.45*smoothstep(.70,.95,.7*soft(at*.62+77.)+.3*soft(at*3.3)));
+        vec2 bed=at*4.5;
+        float bloom=step(.955,noise(floor(bed)+13.))*smoothstep(.62,.72,soft(at*.28+60.))*step(length(fract(bed)-.5),.085);
+        green=mix(green,vec3(.93,.92,.86),bloom*near);
+        // The cut edge of the turf throws a small shadow.
+        green*=1.-.18*smoothstep(.80,.50,what.r);
+        c=mix(c,green,grass);
+        slope=mix(slope,turf.yz*.8,grass);
+    }
+    n=normalize(vec3(slope.x,1.,-slope.y));
+    return c;
 }
 struct Wall{vec3 base,glow;float gloss,f0,hollow;};
 // Light from a room, or not, per window.
@@ -280,9 +340,10 @@ void main(){
     vec2 front=pos.xz-vec2(18.6,10.3);
     float side=dot(front,vec2(.857,.515));
     float u=dot(front,vec2(.515,-.857));
-    if(id==MAT_GROUND || id==MAT_ROAD || id==MAT_VERGE){
+    if(id==MAT_GROUND || id==MAT_ROAD || id==MAT_DRIVE){
         base=mix(aerial,vec3(.62,.64,.53),.14);
         if(id==MAT_ROAD) base=mix(base,vec3(.335,.34,.35),.70);
+        if(id==MAT_DRIVE) base=mix(base,vec3(.50,.495,.48),.55);
         vec2 st=pos.xz-vec2(81.,-48.);
         vec2 square=vec2(dot(st,vec2(-.64,.768)),dot(st,vec2(.768,.64)));
         if(u> -14. && u<25. && side> -2. && side<18.){
@@ -306,11 +367,11 @@ void main(){
             || (abs(dot(pos.xz-vec2(27.,-23.),vec2(.5,-.87)))<6. && abs(dot(pos.xz-vec2(27.,-23.),vec2(.87,.5)))<15.);
         if(centre){
             // Exposed aggregate: pale cement with small dark and warm stones, cast in long fields.
-            float close=1.-smoothstep(.010,.045,length(fwidth(pos)));
+            float detail=1.-smoothstep(.010,.045,length(fwidth(pos)));
             vec2 grit=pos.xz*26.;
             float stone=noise(floor(grit)), chip=smoothstep(.42,.20,length(fract(grit)-.5+.3*(vec2(stone,noise(floor(grit)+7.))-.5)));
             base=vec3(.665,.640,.590)*(.93+.10*soft(pos.xz*.7)+.05*soft(pos.xz*4.));
-            base=mix(base,stone<.35?vec3(.30,.29,.28):stone<.5?vec3(.52,.40,.30):vec3(.80,.78,.73),chip*.62*close);
+            base=mix(base,stone<.35?vec3(.30,.29,.28):stone<.5?vec3(.52,.40,.30):vec3(.80,.78,.73),chip*.62*detail);
             vec2 field=(abs(street.y)<18.&&street.x> -84.&&pos.z< -90.?street:square)/vec2(6.,4.);
             vec2 cut=min(fract(field),1.-fract(field))*vec2(6.,4.);
             base*=1.-.22*(1.-smoothstep(.012,.012+fwidth(pos.x)*1.5,min(cut.x,cut.y)));
@@ -319,27 +380,35 @@ void main(){
             if(id==MAT_ROAD) base=concrete(pos.xz);
             aerial=base;
         }
-        base+=.045*(grain-.5);
-        // Official 20 cm imagery gives the colour, scanned turf and tarmac the relief.
-        // Borders in the photo are soft: break them up and draw them crisp.
-        vec2 frayed=mapUV+(vec2(soft(pos.xz*2.7),soft(pos.zx*2.7+9.))-.5)*.0012;
-        vec3 calm=textureLod(ortho,frayed,1.5).rgb*.80;
-        calm=mix(calm,calm*vec3(2.1,1.85,1.65)+vec3(.09,.085,.065),dim);
-        float green=(calm.g-max(calm.r,calm.b))*16.+.12+.35*(soft(pos.xz*9.)-.5);
-        float grass=centre?0.:smoothstep(.30,.52,green)*float(id!=MAT_ROAD);
-        // Colour from the wider surroundings, detail from the scans.
-        vec3 wide=textureLod(ortho,mapUV,3.).rgb*.80;
-        base=mix(base,wide,id==MAT_ROAD||centre?0.:.55*near);
-        if(id!=MAT_ROAD && !centre && grass<.5) base=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.03,1.,.95),.55);
-        vec3 turf=relief(pos.xz/2.3,1)*.6+relief(pos.zx/6.1+.3,1)*.4;
-        vec3 tar=relief(pos.xz/1.9,0);
-        vec3 worn=relief(pos.zx/7.3,4);
-        if(centre) base*=.80+.22*worn.x;
-        else base*=mix(tar.x*mix(1.,worn.x,.5),.30+.75*turf.x,grass);
-        base=mix(base,vec3(dot(base,vec3(.34,.55,.11)))*vec3(.93,1.10,.66),grass*.62);
-        vec2 slope=mix(tar.yz*.35,turf.yz*.95,grass);
-        n=normalize(vec3(slope.x,1.,-slope.y));
-        if(id==MAT_GROUND) base=mix(base,base*vec3(.93,.94,.95),1.-grass);
+        float close=centre?0.:1.-smoothstep(.22,.85,length(fwidth(pos)));
+        if(close<1.){
+            base+=.045*(grain-.5);
+            // Official 20 cm imagery gives the colour, scanned turf and tarmac the relief.
+            // Borders in the photo are soft: break them up and draw them crisp.
+            vec2 frayed=mapUV+(vec2(soft(pos.xz*2.7),soft(pos.zx*2.7+9.))-.5)*.0012;
+            vec3 calm=textureLod(ortho,frayed,1.5).rgb*.80;
+            calm=mix(calm,calm*vec3(2.1,1.85,1.65)+vec3(.09,.085,.065),dim);
+            float green=(calm.g-max(calm.r,calm.b))*16.+.12+.35*(soft(pos.xz*9.)-.5);
+            float grass=centre?0.:smoothstep(.30,.52,green)*float(id!=MAT_ROAD);
+            // Colour from the wider surroundings, detail from the scans.
+            vec3 wide=textureLod(ortho,mapUV,3.).rgb*.80;
+            base=mix(base,wide,id==MAT_ROAD||centre?0.:.55*near);
+            if(id!=MAT_ROAD && !centre && grass<.5) base=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.03,1.,.95),.55);
+            vec3 turf=relief(pos.xz/2.3,1)*.6+relief(pos.zx/6.1+.3,1)*.4;
+            vec3 tar=relief(pos.xz/1.9,0);
+            vec3 worn=relief(pos.zx/7.3,4);
+            if(centre) base*=.80+.22*worn.x;
+            else base*=mix(tar.x*mix(1.,worn.x,.5),.30+.75*turf.x,grass);
+            base=mix(base,vec3(dot(base,vec3(.34,.55,.11)))*vec3(.93,1.10,.66),grass*.62);
+            vec2 slope=mix(tar.yz*.35,turf.yz*.95,grass);
+            n=normalize(vec3(slope.x,1.,-slope.y));
+            if(id==MAT_GROUND) base=mix(base,base*vec3(.93,.94,.95),1.-grass);
+        }
+        if(close>0.){
+            vec3 m, nearby=underfoot(pos.xz,mapUV,id,near,m);
+            base=mix(base,nearby,close);
+            n=normalize(mix(n,m,close));
+        }
     }else if(id==MAT_BUILDING){
         if(along==vec2(0.)){
             float pitch=sqrt(max(0.,1.-n.y*n.y));
@@ -679,14 +748,7 @@ void main(){
         n=normalize(vec3(tar.y*.4,1.,-tar.z*.4));
     }
     else if(id==MAT_PATH_SLABS){
-        // Concrete slabs, 40 cm, laid in half bond.
-        vec2 along2=pos.xz/.42;
-        along2.x+=.5*mod(floor(along2.y),2.);
-        vec2 cell=floor(along2), q=fract(along2);
-        vec2 gap=smoothstep(vec2(0.),fwidth(along2)+.035,q)*smoothstep(vec2(0.),fwidth(along2)+.035,1.-q);
-        vec3 face=relief(pos.xz/1.1+noise(cell)*3.,4);
-        base=vec3(.535,.525,.505)*(.78+.24*noise(cell))*(.55+.45*face.x)*mix(1.,.45+.55*gap.x*gap.y,near);
-        n=normalize(vec3(face.y*.2,1.,-face.z*.2));
+        base=slabs(pos.xz,near,n);
     }
     else if(id==MAT_PATH_GRAVEL){
         // Compacted gravel with a greener middle strip.

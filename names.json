@@ -5,7 +5,7 @@
     "ground": 0,
     "building": 1,
     "road": 2,
-    "verge": 3,
+    "drive": 3,
     "soil": 5,
     "edge": 8,
     "cable": 11,
@@ -86,5 +86,6 @@
     "garden": 17,
     "wall": 1000
   },
+  "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets"]
 }

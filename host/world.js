@@ -20,7 +20,8 @@ export function createWorld(engine,programs,figures){
   const prototype=kind=>shape(kind)()
   const filled=(kind,rows)=>{const b=prototype(kind);b.set(rows);return b}
 
-  const species=[0,1,2,10].map(shape), distant=[20,21].map(shape), clipped=shape(8)
+  // Meshes per tree species for close by, further away and far away. Conifers have just one.
+  const species=[[22,0,20],[23,1,21],[2],[10]].map(kinds=>kinds.map(shape)), clipped=shape(8), tuft=prototype(24)
   const crates=filled(7,engine.rows('produce')), beds=filled(7,engine.rows('blooms')), wheels=prototype(9)
   // Body style by seed: mostly hatchbacks and estates, some SUVs and vans.
   const styles=[0,1,0,2,1,0,2,3,1,0,2]
@@ -43,18 +44,30 @@ export function createWorld(engine,programs,figures){
   // Builds one tile and adds it to the model.
   async function raise(tile,raw){
     raw??=await load(tile.data,true)
-    const photo=await picture('ortho',tile.photo,'image/jpeg')
+    const photo=await picture('ortho',tile.photo,'image/jpeg'), ground=await picture('cover',tile.ground,'image/webp')
     const {mesh,count,plants,hedges,parked}=engine.tile(raw,tile.at), vao=plain(store(mesh))
-    // Pairs of a detailed tree and, where there is one, its simpler crown for the distance.
-    const trees=species.map((make,kind)=>[make,distant[kind]].filter(Boolean).map(make=>{
-      const tree=make()
-      tree.set(ofKind(plants,kind))
-      return tree
-    }))
-    const greens=clipped()
-    greens.set(hedges)
-    tiles.push({...tile,raw,photo,count,vao,parked,plants:[...trees,[greens]],x:tile.at[0]*TILE,z:tile.at[1]*TILE})
+    const trees=species.map((makers,kind)=>({rows:ofKind(plants,kind),levels:makers.map(make=>make())}))
+    const greens=clipped(), bushes=clipped()
+    greens.set(ofKind(hedges,0))
+    bushes.set(ofKind(hedges,1))
+    tiles.push({...tile,raw,photo,ground,count,vao,parked,trees,greens,bushes,x:tile.at[0]*TILE,z:tile.at[1]*TILE})
+    seen=null
     measure()
+  }
+  // Sorts the trees by distance into their meshes, whenever the camera has moved a little.
+  let seen=null
+  function grow(){
+    const at=[camera.eyeX,camera.eyeY,camera.eyeZ]
+    if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<3) return
+    seen=at
+    for(const tile of tiles) for(const {rows,levels} of tile.trees){
+      const lists=levels.map(()=>[])
+      for(let i=0;i<rows.length;i+=8){
+        const away=Math.hypot(rows[i]-at[0],rows[i+5]*.6-at[1],rows[i+2]-at[2])
+        lists[levels.length===1?0:away<70?0:away<170?1:2].push(...rows.subarray(i,i+8))
+      }
+      levels.forEach((tree,k)=>tree.set(new Float32Array(lists[k])))
+    }
   }
   function park(moving){
     const lists=cars.map(()=>[])
@@ -66,6 +79,7 @@ export function createWorld(engine,programs,figures){
   }
   // Moves traffic, people and signals to a point in time.
   function update(time){
+    grow()
     park(engine.rows('cars',time))
     const walking=engine.rows('people',time)
     people.forEach((figure,kind)=>figure.set(ofKind(walking,kind)))
@@ -75,7 +89,7 @@ export function createWorld(engine,programs,figures){
     gl.bindBuffer(gl.ARRAY_BUFFER,lensBuffer)
     gl.bufferData(gl.ARRAY_BUFFER,lit,gl.STREAM_DRAW)
   }
-  return {tiles,raise,update,lenses,crates,beds,wheels,cars,people}
+  return {tiles,raise,update,lenses,tuft,crates,beds,wheels,cars,people}
 }
 
 // Baked figures: static rest pose plus a texture of poses (see tools/people.py).

@@ -59,8 +59,49 @@ for n, r in enumerate(r for r in rows if r[0] == R.road and r[6] == 2 and r[5] >
             if any(math.dist(p, q) < (.9 if not kind else 1.8) for q in seen): continue
             seen.append(p)
             out.append([round(p[0]+54, 1), round(253-p[1], 1), round(math.degrees(math.atan2(v, u))), kind])
-# A single leftover piece looks like litter.
+# A single leftover piece of fence looks like litter.
 out = [q for q in out if sum(q[3] == o[3] and math.dist(q[:2], o[:2]) < 2.6 for o in out) > 1]
+
+# Things in the gardens. Where they stand follows the ground map, what stands there is invented.
+G = {name: k for k, name in enumerate(names["gardens"])}
+ground = Image.open(root/tile["ground"]).convert("RGB").getchannel(0).resize((TILE*2, TILE*2), Image.BOX)
+def lawn(x, z, reach=0):
+    """Is everything within reach of a point mown?"""
+    points = [(x, z)]+[(x+reach*math.cos(k), z+reach*math.sin(k)) for k in range(6) if reach]
+    return all(0 <= (a-ox+TILE/2)*2 < TILE*2 and 0 <= (b-oz+TILE/2)*2 < TILE*2 and ground.getpixel((int((a-ox+TILE/2)*2), int((b-oz+TILE/2)*2))) > 215 for a, b in points)
+def chance(*k): return math.modf(abs(math.sin(k[0]*12.9898+k[1]*78.233+(k[2] if len(k) > 2 else 0)*37.719)*43758.5453))[0]
+def put(kind, x, z, u, v): out.append([round(x+54, 1), round(253-z, 1), round(math.degrees(math.atan2(v, u))), G[kind]])
+trees = [r[1:3] for r in rows if r[0] == R.tree]
+doors = [(r[1:3], r[3:5]) for r in rows if r[0] == R.front_door]
+planted = []
+# Bushes in groups along the walls, but not in front of doors.
+for (a, b) in feet:
+    l = math.dist(a, b)
+    if l < 3: continue
+    u, v = (b[0]-a[0])/l, (b[1]-a[1])/l
+    for side in (-1, 1):
+        for k in range(int(l/1.35)):
+            t = (k+.5)*1.35+.4*(chance(a[0], k)-.5)
+            o = 1.15+.35*chance(b[1], k)
+            x, z = a[0]+u*t-v*o*side, a[1]+v*t+u*o*side
+            if chance(round(x/6), round(z/6)) > .5 or chance(x, z) > .8 or not lawn(x, z): continue
+            if any(math.dist((x, z), q) < 1 for q in planted) or any(math.dist((x, z), (q[0]+f[0]*1.5, q[1]+f[1]*1.5)) < 2.6 for q, f in walls): continue
+            planted.append((x, z)); put("shrub", x, z, math.cos(x*9), math.sin(x*9))
+# Dustbins beside every second front door.
+for (x, z), (fx, fz) in doors:
+    if chance(x, z) > .5: continue
+    x, z = x+fz*3+fx*.75, z-fx*3+fz*.75
+    if any(gap((x, z), *f) < .5 for f in feet) or any(math.dist((x, z), q) < 1.6 for q in planted): continue
+    planted.append((x, z)); put("bins", x, z, fz, -fx)
+# One clothes line or table per garden, on open lawn near a house.
+for gx in range(-TILE//2+6, TILE//2-6, 13):
+    for gz in range(-TILE//2+6, TILE//2-6, 13):
+        x, z = ox+gx+6*chance(gx, gz), oz+gz+6*chance(gz, gx, 1)
+        if chance(gx, gz, 2) > .62 or not lawn(x, z, 2.4): continue
+        near = min((gap((x, z), *f) for f in feet), default=99)
+        if not 3 < near < 13 or any(math.dist((x, z), q) < 2.5 for q in [*trees, *planted, *cars]) or any(gap((x, z), c, d) < w+5 for c, d, w in roads): continue
+        planted.append((x, z)); put("laundry" if chance(gx, gz, 3) < .45 else "table", x, z, math.cos(gx), math.sin(gx))
+
 file = root/"src/data/towns/geretsried-gardens.json"
 # Rows of the other tiles stay as they are.
 others = [q for q in json.loads(file.read_text())["rows"] if max(abs(q[0]-54-ox), abs(253-q[1]-oz)) > TILE/2]

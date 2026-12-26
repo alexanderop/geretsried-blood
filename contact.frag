@@ -19,7 +19,11 @@ void main(){
     if(!(c.r>=0. && c.g>=0. && c.b>=0.)) c=vec4(0.,0.,0.,1.);
     vec3 p=place(at);
     if(-p.z>lens.y*.94){color=c;return;}
-    vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+    // Slope from the flatter neighbour on each axis, so that small steps draw no dotted line.
+    vec2 texel=1./vec2(textureSize(distance,0));
+    vec3 left=p-place(at-vec2(texel.x,0.)), right=place(at+vec2(texel.x,0.))-p;
+    vec3 below=p-place(at-vec2(0.,texel.y)), above=place(at+vec2(0.,texel.y))-p;
+    vec3 n=normalize(cross(abs(left.z)<abs(right.z)?left:right,abs(below.z)<abs(above.z)?below:above));
     float radius=max(.75,-p.z*.011), spread=radius*lens.z*.5/-p.z;
     float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
     for(int i=0;i<11;i++){

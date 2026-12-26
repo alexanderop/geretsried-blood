@@ -232,12 +232,29 @@ void main(){
     }
     if(outside(pos.xz) || (part<10 && part>1 && pos.y<-.02)) discard;
     vec4 leaf=vec4(1.);
+    vec3 twig=vec3(.5); // chance per leaf
     if(part==0){
-        leaf=texture(leaves,uv);
+        leaf=texture(leaves,uv,-.7);
         // Keep crowns from thinning out in the distance.
         vec2 w=fwidth(uv)*vec2(2048.,1024.);
         float level=max(0.,log2(max(w.x,w.y)));
         if(leaf.a*(1.+level*.10)<(shadowPass?.40:.50)) discard;
+        // From a few metres on, the leaves in the photo melt into one flat shape. Cut
+        // leaves into it until they are too small to see.
+        float cut=smoothstep(1.2,2.4,level)*(1.-smoothstep(3.8,5.2,level));
+        if(!shadowPass && cut>0.){
+            vec2 g=uv*vec2(4.,2.)*15.;
+            g.x+=.5*mod(floor(g.y),2.);
+            vec2 cell=floor(g)+floor(tag.x*50.), q=fract(g)-.5;
+            q+=.5*(twig.yz-.5);
+            twig=fract(cell.xyx*vec3(.1031,.1030,.0973));
+            twig+=dot(twig,twig.yzx+33.33);
+            twig=fract((twig.xxy+twig.yzz)*twig.zyx);
+            float a=twig.x*6.2831853;
+            q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;
+            if(length(q*vec2(1.,1.7))>mix(1.2,.56,cut) && twig.y>.35) discard;
+            twig=mix(vec3(.5),twig,cut);
+        }
     }
     if(shadowPass){color=vec4(0.);return;}
     vec3 n=normalize(bend), v=viewer(pos);
@@ -281,6 +298,8 @@ void main(){
     float t=tag.x;
     bool fir=tag.y>1.5;
     c*=fir?vec3(.42,.56,.50):mix(vec3(.44,.56,.36),vec3(.62,.66,.34),fract(t*5.7));
+    c*=.62+.76*twig.z;
+    n=normalize(n+1.1*(twig-.5));
     float inside=smoothstep(.04,.34,length(local.xz)+.5*max(0.,local.y-.55))*(.55+.45*smoothstep(-.7,.6,n.y));
     float occlusion=.38+.62*inside;
     vec3 s=sunward();

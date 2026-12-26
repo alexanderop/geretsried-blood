@@ -3,7 +3,7 @@
 #define MAT_GROUND 0
 #define MAT_BUILDING 1
 #define MAT_ROAD 2
-#define MAT_VERGE 3
+#define MAT_DRIVE 3
 #define MAT_SOIL 5
 #define MAT_EDGE 8
 #define MAT_CABLE 11

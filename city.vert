@@ -19,7 +19,7 @@ void main(){
     int corner=int(fract(vertex.w)*4.);
     panel=vec2(corner==1||corner==2,corner>=2);
     // Round joints of a path count as its middle.
-    if(fract(vertex.w)>.94 && vertex.w>float(MAT_PATH_ASPHALT) && vertex.w<float(MAT_SHOP_SIGN)) panel=vec2(.5);
+    if(fract(vertex.w)>.94 && (int(vertex.w)==MAT_DRIVE || vertex.w>float(MAT_PATH_ASPHALT) && vertex.w<float(MAT_SHOP_SIGN))) panel=vec2(.5);
     gl_Position=camera*vec4(pos,1.);
     light=(sun*vec4(pos,1.)).xyz*.5+.5;
 }

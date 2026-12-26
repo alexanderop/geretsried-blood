@@ -3,7 +3,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
 precision highp sampler2DArray;
-// Shared by every fragment shader: one sun, one sky, one tone curve.
+// Shared by every fragment shader and by grass.vert: one sun, one sky, one tone curve.
 uniform sampler2D sky;
 uniform sampler2DArray materials;
 uniform sampler2D field;
@@ -42,6 +42,12 @@ vec3 ambient(vec3 n){
     vec3 low=mode==0?vec3(.42,.40,.34):mode==1?vec3(.27,.19,.14):vec3(.020,.022,.032);
     return mix(low,top,.5+.5*n.y);
 }
+// One hard sample, for shaders without a pixel position.
+float shaded(vec3 light){
+    if(min(light.x,light.y)<0. || max(light.x,light.y)>1.) return 1.;
+    return textureLod(depth,vec3(light.xy,light.z-.0004),0.);
+}
+#ifndef VERTEX
 float shadowed(vec3 light,vec3 n){
     if(min(light.x,light.y)<0. || max(light.x,light.y)>1.) return 1.;
     float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -55,6 +61,7 @@ float shadowed(vec3 light,vec3 n){
     }
     return sum*.125;
 }
+#endif
 // Street lamps baked on the ground plan: r is contact shade, g is lamp light.
 vec3 lamps(vec3 at,vec3 n){
     if(mode==0) return vec3(0.);
@@ -87,4 +94,25 @@ vec4 finish(vec3 c,vec3 at){return vec4(min(c,vec3(60.)),1.);}
 vec3 relief(vec2 uv,int layer){
     vec3 m=texture(materials,vec3(uv,float(layer))).rgb;
     return vec3(m.r*2.,m.gb*2.-1.);
+}
+float noise(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+// Smooth value noise for natural surfaces.
+float soft(vec2 p){
+    vec2 i=floor(p), f=fract(p);
+    f*=f*(3.-2.*f);
+    return mix(mix(noise(i),noise(i+vec2(1,0)),f.x),mix(noise(i+vec2(0,1)),noise(i+vec2(1,1)),f.x),f.y);
+}
+// Colour of mown grass before light falls on it. photo is the aerial, blurred over several
+// metres: it only says how dry the lawn is, not how bright, so its shadows stay out.
+vec3 lawn(vec2 at,vec3 photo){
+    float dry=clamp((photo.r/max(photo.g,.01)-.90)*4.,0.,1.);
+    dry=clamp(dry+.55*(soft(at*.23)-.5)+.35*(soft(at*1.1+5.)-.5),0.,1.);
+    vec3 c=mix(vec3(.330,.385,.215),vec3(.445,.440,.285),dry);
+    // Clover and moss in patches.
+    c=mix(c,vec3(.285,.365,.215),.55*smoothstep(.62,.80,soft(at*.8+31.)));
+    return c*(.90+.12*soft(at*3.7)+.08*soft(at*.5+3.));
 }

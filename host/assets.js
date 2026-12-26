@@ -1,5 +1,5 @@
-// Every file the page loads. The bundle embeds exactly these and the photo of the centre.
-export const SHADERS=['names.glsl','light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','post.vert','contact.frag','post.frag']
+// Every file the page loads. The bundle embeds exactly these and the pictures of the centre.
+export const SHADERS=['names.glsl','light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','grass.vert','grass.frag','post.vert','contact.frag','post.frag']
 // Sampler name in the shaders, file, media type.
 export const PICTURES=[
   ['tower','tower.svg','image/svg+xml'],

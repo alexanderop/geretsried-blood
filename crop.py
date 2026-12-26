@@ -454,7 +454,7 @@ for column, row in TILES:
                      f'<text transform="scale({stretch:.3f} 1)" y="{size*.35:.1f}" font-size="{size:.1f}">{escape(name)}</text></g>')
     name = "district.bin" if home else f"tiles/{column}_{row}.bin"
     (root/name).write_bytes(data)
-    manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg"})
+    manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg", "ground":"ground.webp" if home else f"tiles/ground_{column}_{row}.webp"})
     print(name, houses, "houses", trees, "trees", roads, "roads", len(data)//40, "records")
     if home and not hall_found: raise ValueError("Check Rathaus identity and tower alignment before rebuilding the map")
 (root/"tiles.json").write_text(json.dumps(manifest)+"\n")

@@ -21,6 +21,7 @@ for name, value in names["materials"].items():
 if max(taken) >= names["records"]["wall"]: raise ValueError("Materials must stay below the wall records")
 if len(set(names["records"].values())) < len(names["records"]): raise ValueError("Two records share a number")
 numbers |= {"REC_"+name.upper(): number for name, number in names["records"].items()}
+gardens = {"GARDEN_"+name.upper(): k for k, name in enumerate(names["gardens"])}
 items = {"ITEM_"+name.upper(): k for k, name in enumerate(names["items"])}
 # Edges of the whole model in metres.
 edges = {"TILE":names["tile"], "HALF_TILE":half, "WEST":min(columns)*names["tile"]-half, "NORTH":min(rows)*names["tile"]-half,
@@ -31,7 +32,7 @@ def write(name, lines):
     if not (root/name).exists() or (root/name).read_text() != text: (root/name).write_text(text)
 
 if __name__ == "__main__":
-    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **numbers}.items()),
+    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **numbers, **gardens}.items()),
                                  *(f"const {k}: u64 = {v}" for k, v in items.items())])
     write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in numbers.items())])
     (root/"host").mkdir(exist_ok=True)
