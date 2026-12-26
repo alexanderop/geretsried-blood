@@ -3,6 +3,8 @@ in vec3 light;
 flat in float material;
 in vec2 panel;
 flat in vec2 along;
+uniform bool prepass; // depth only, so that hidden walls are never shaded
+uniform vec2 tile; // centre of the map tile being drawn
 uniform sampler2D ortho, tower, signs, verkehr, laeden;
 out vec4 color;
 float noise(vec2 p){
@@ -239,6 +241,9 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     return o;
 }
 void main(){
+    if(max(abs(pos.x-tile.x),abs(pos.z-tile.y))>220.005 || (pos.y<-.01 && material!=8.)) discard;
+    // These have holes that only the full shader knows.
+    if(prepass && (material==4. || material>=80. && material<100. || material>=185. && material<193.)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
     vec4 plate=vec4(1.);
     if((material>=60. && material<80.) || (material>=180. && material<185.)){
@@ -259,7 +264,6 @@ void main(){
     if(dot(n,v)<0.) n=-n;
     float gloss=0., f0=.04, hollow=1.;
     float near=1.-smoothstep(.03,.12,length(fwidth(pos)));
-    if(max(abs(pos.x),abs(pos.z))>220.01 || (pos.y<-.01 && material!=8.)) discard;
     if(along!=vec2(0.)){
         vec3 square=vec3(along.y,0.,-along.x);
         n=square*(dot(square,n)<0.?-1.:1.);
@@ -269,7 +273,7 @@ void main(){
     bool dusk=mode==1, night=mode==2;
     vec3 base=vec3(.52,.63,.36);
     vec3 glow=vec3(0.);
-    vec2 mapUV=pos.xz/440.+.5;
+    vec2 mapUV=(pos.xz-tile)/440.+.5;
     // The photo already contains sunlight: scale it back to a surface colour.
     vec3 aerial=texture(ortho,mapUV).rgb*.80;
     // Lift the bluish shadows that the photo already contains. The scene casts its own.
@@ -435,7 +439,7 @@ void main(){
             }
             vec2 flank=vec2(dot(v.xz,along),v.y)/max(dot(v,n),.16);
             if(!hall && seed<.70){
-                bool shop=pos.y<3.41 && pos.x>32. && (pos.z<0. && pos.z> -98. || pos.z< -186.);
+                bool shop=pos.y<3.41 && pos.x>32. && pos.x<252. && (pos.z<0. && pos.z> -98. || pos.z< -186.);
                 vec2 metre=vec2(3.15,3.12), open=shop?vec2(.42,.40):vec2(.185,.225);
                 float kind=noise(floor(uv)+seed*30.), other=noise(floor(uv)*1.7+seed*51.);
                 vec2 deep=q-flank*.17/metre, room=q-flank*.62/metre;
@@ -457,6 +461,10 @@ void main(){
                 if(pos.y<.42) base=mix(base,vec3(.46,.45,.43),.75);
                 hollow*=.80+.20*smoothstep(.0,.35,max(-edge.x,-edge.y));
                 if(!shop && abs(q.x)<open.x+.022 && abs(q.y+open.y+.012)<.013) base=vec3(.62,.60,.57);
+                // Windows smaller than a few pixels melt into the wall instead of flickering.
+                vec2 step2=fwidth(vec2(width,pos.y));
+                float melt=smoothstep(.22,.62,max(step2.x,step2.y));
+                vec3 plain=base*(shop?.42:.80);
                 if(min(edge.x,edge.y)>0.){
                     float sunk=min(inner.x,inner.y);
                     if(sunk<0.){base*=.80;hollow=.62;}
@@ -482,6 +490,9 @@ void main(){
                         }
                     }
                 }
+                base=mix(base,plain,melt);
+                gloss*=1.-melt;hollow=mix(hollow,.95,melt);
+                if(mode!=0) glow=mix(glow,vec3(1.,.72,.38)*(shop?.22:.05),melt);
             }
             if(!hall && seed>.70) mask=0.;
             if(seed>.9705 && seed<.98){base=aerial;n=vec3(0.,1.,0.);}
@@ -500,6 +511,15 @@ void main(){
                     base=vec3(.66,.68,.69)*(.72+.28*smoothstep(-.6,.6,sin(width*31.4)));gloss=.3;f0=.12;
                 }else{
                     Wall w=facade(style,width,pos.y,flank,n);
+                    // From far away one sample per pixel would flicker: take the mean of four.
+                    vec2 right=dFdx(vec2(width,pos.y)), upward=dFdy(vec2(width,pos.y));
+                    if(max(length(right),length(upward))>.16) for(int k=0;k<3;k++){
+                        vec2 to=(vec2(k==1?0.:.5,k==0?0.:.5))*mat2(right.x,upward.x,right.y,upward.y);
+                        Wall more=facade(style,width+to.x,pos.y+to.y,flank,n);
+                        float part=1./float(k+2);
+                        w.base=mix(w.base,more.base,part);w.glow=mix(w.glow,more.glow,part);
+                        w.gloss=mix(w.gloss,more.gloss,part);w.hollow=mix(w.hollow,more.hollow,part);
+                    }
                     base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;
                 }
             }
@@ -529,7 +549,7 @@ void main(){
         if(seed>.93) base=vec3(.62,.36,.12);
     }else if(id==8){
         // Cut edge of the model: turf, soil and a dark timber frame below.
-        float run=abs(pos.x)>219.9?pos.z:pos.x;
+        float run=abs(n.x)>.5?pos.z:pos.x;
         float lip=.45+.5*soft(vec2(run*.35,2.));
         if(pos.y>-lip) base=vec3(.25,.33,.15)*(.7+.5*soft(pos.zx*3.+pos.y*5.));
         else if(pos.y>-2.6) base=mix(vec3(.31,.22,.15),vec3(.40,.33,.25),soft(vec2(run*.8,pos.y*2.5)))*(.75+.4*soft(vec2(run*3.,pos.y*7.)));
@@ -735,7 +755,7 @@ void main(){
         base=mix(base,vec3(.14,.29,.12),.23);
     }
     if(id>=15 && id<=16 && n.y>.5) gloss=id==16?.9:.1;
-    vec2 baked=texture(field,mapUV).rg;
+    vec2 baked=texture(field,(pos.xz-area.xy)/area.zw).rg;
     float occlusion=hollow*(id==8?1.:1.-.50*baked.r*(1.-smoothstep(0.,3.2,pos.y)));
     vec3 rgb=vec3(0.);
     if(mode!=0){

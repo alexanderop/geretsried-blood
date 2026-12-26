@@ -11,7 +11,11 @@ const span=seconds=>{
   for(let i=0;i<n*8;i+=8) cars.push({x:f[i],y:f[i+1]-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6]})
   return {cars,used:n*8}
 }
-const gone=c=>Math.max(Math.abs(c.x),Math.abs(c.z))>219 || c.y<-1.4
+// All tiles of the model, 440 m each.
+const tiles=JSON.parse(readFileSync(new URL('./tiles.json',import.meta.url)))
+const on=(x,z)=>tiles.some(({at})=>Math.max(Math.abs(x-at[0]*440),Math.abs(z-at[1]*440))<=220)
+const inside=c=>[[-1,-1],[-1,1],[1,-1],[1,1]].every(([a,b])=>on(c.x+a,c.z+b))
+const gone=c=>!inside(c) || c.y<-1.4
 const apart=(a,b)=>[a,b].some(({u,v})=>[[u,v],[-v,u]].some(([s,t])=>
   Math.abs((b.x-a.x)*s+(b.z-a.z)*t)>[a,b].reduce((r,c)=>r+2.08*Math.abs(c.u*s+c.v*t)+.88*Math.abs(-c.v*s+c.u*t),0)))
 const jumps=new Map, crashes=new Map
@@ -43,11 +47,14 @@ for(let i=0;i<3600;i++){
   }
 }
 // Parked cars stand clear of the lanes.
-const survey=readFileSync(new URL('./district.bin',import.meta.url)), input=e.blood_alloc(survey.length,16)
-new Uint8Array(e.memory.buffer,input,survey.length).set(survey)
-const standing=e.blood_alloc(size*4,16), count=e.parked(input,survey.length/4,standing,size), scraped=new Map
-const rows=new Float32Array(e.memory.buffer,standing,count*8).slice(), still=[]
-for(let i=0;i<rows.length;i+=8) still.push({x:rows[i],z:rows[i+2],u:rows[i+3],v:rows[i+4]})
+const standing=e.blood_alloc(size*4,16), scraped=new Map, still=[]
+for(const {at,data} of tiles){
+  const survey=readFileSync(new URL('./'+data,import.meta.url)), input=e.blood_alloc(survey.length,16)
+  new Uint8Array(e.memory.buffer,input,survey.length).set(survey)
+  const count=e.parked(input,survey.length/4,standing,size,at.join()==='0,0'?1:0)
+  const rows=new Float32Array(e.memory.buffer,standing,count*8)
+  for(let i=0;i<rows.length;i+=8) still.push({x:rows[i],z:rows[i+2],u:rows[i+3],v:rows[i+4]})
+}
 for(let i=0;i<1200;i++){
   const t=i*.1
   for(const c of span(t).cars) for(const p of still) if(!gone(c) && Math.hypot(c.x-p.x,c.z-p.z)<4.8 && !apart(c,p)) note(scraped,p,t)

@@ -25,7 +25,7 @@ motion starts paused and replaces flights and fades with cuts.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model is a 440 m square centred near the Rathaus with flattened ground.
+- The model consists of 440 m square tiles with flattened ground, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars follow closed
@@ -55,13 +55,34 @@ Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
 
-Keep the district as the reference view. The town snapshot already covers the
-rest of Geretsried. The aerial texture covers only the current square. Add new
-areas as neighbouring tiles with their own imagery and shared world coordinates.
-The existing district origin is 54 m east and 253 m north of the town origin.
-The crop uses east and south as its horizontal axes.
+The map is made of tiles, 440 × 440 m each, counted east and south from the Rathaus square.
+Tile 0,0 is the reference district with everything built by hand. All tiles share its
+coordinates: its origin is 54 m east and 253 m north of the town origin, and the axes point
+east and south. The town snapshot already covers all of Geretsried.
 
-- `crop.py` extracts the survey. It matches the Rathaus through its place ID.
+| Tile | Area | Data |
+|---|---|---|
+| 0,0 | Rathaus, Karl-Lederer-Platz, B11 junction | `district.bin`, `aerial.jpg` |
+| 1,0 | Homes around Böhmerwaldstraße, east of the centre | `tiles/1_0.bin`, `tiles/1_0.jpg` |
+
+To add a tile, for example 1,1:
+
+1. `python3 tools/tile.py 1 1` downloads the aerial photo and the mapped paths.
+2. Add `(1,1)` to `TILES` in `crop.py`, then run `python3 crop.py`.
+3. `python3 tools/gardens.py 1 1 && python3 crop.py` adds hedges and fences.
+4. Extend the routes in `engine/traffic.blood` and `beyond()` to the new edge, so that no car
+   ends in view. `traffic.test.mjs` checks this.
+5. Update the sizes in `smoke.mjs` and run `pnpm check`.
+
+The website shows the centre first and then loads the other tiles listed in `tiles.json`.
+A tile that fails to load is left out. `Geretsried.html` contains the centre only.
+Ground is flat everywhere, although the survey includes heights.
+
+In tiles other than 0,0 the buildings, roofs, roads, trees and paths are surveyed or mapped.
+Plaster colours, windows, doors, balconies, fences, parked cars and traffic are invented by rule.
+
+- `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
+- `tools/tile.py` downloads what a new tile needs.
 - `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
 - `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
@@ -97,7 +118,7 @@ describes how the three water carriers are arranged. Their geometry and position
 are approximate. The [Rathaus reference photograph](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/rathaus-umbau-in-geretsried-mehr-arbeitsplaetze-und-ein-modernes-arbeitsumfeld-93660492.html)
 informed the custom tower drawing and shutters. The clock advances one simulated minute every two seconds from the selected lighting preset.
 
-The aerial ground and roof texture is a 440 m crop of
+The aerial ground and roof textures are 440 m crops of
 [Bavarian DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb),
 © Bayerische Vermessungsverwaltung, CC BY 4.0, 20 cm per pixel, converted to JPEG and
 relit in the shader. Shadows and vehicles in the photograph can be visible underneath

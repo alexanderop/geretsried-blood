@@ -1,5 +1,7 @@
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
 const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
 const file=process.argv[2] ?? new URL('./Geretsried.html',import.meta.url).href
 try {
@@ -87,5 +89,48 @@ for(const width of [1440,390]){
  assert.ok(!there.equals(still))
  assert.equal(errors.length,0)
  await page.close()
+}
+// The website adds the outer map tiles that the single file leaves out.
+if(!process.argv[2]){
+ const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}
+ const server=createServer(async(ask,reply)=>{
+  const path=new URL(ask.url,'http://x').pathname.replace(/\/$/,'/index.html')
+  try{
+   const body=await readFile(new URL('.'+path,import.meta.url))
+   reply.writeHead(200,{'content-type':types[path.split('.').pop()]??'application/octet-stream'}).end(body)
+  }catch{reply.writeHead(404).end()}
+ })
+ await new Promise(done=>server.listen(0,'127.0.0.1',done))
+ const site=`http://127.0.0.1:${server.address().port}/`, tiles=JSON.parse(await readFile(new URL('./tiles.json',import.meta.url)))
+ try{
+  for(const width of [1440,390]){
+   const page=await browser.newPage({viewport:{width,height:width===390?844:900},deviceScaleFactor:width===390?2:1}), errors=[]
+   page.on('pageerror',e=>errors.push(e))
+   await page.goto(site)
+   await page.waitForFunction(()=>document.body.dataset.tiles,null,{timeout:30000})
+   assert.equal(await page.evaluate(()=>document.body.dataset.tiles),String(tiles.length))
+   assert.match(await page.locator('header p').textContent(),/880 × 440 m/)
+   await page.waitForTimeout(4200)
+   await page.screenshot({path:'/tmp/isar-tiles-'+width+'.png'})
+   console.log('All tiles',width,await page.locator('#fps').textContent(),'FPS')
+   // Fly into the eastern tile.
+   await page.mouse.dblclick(width*.64,width===390?452:560)
+   await page.waitForTimeout(3000)
+   await page.screenshot({path:'/tmp/isar-east-'+width+'.png'})
+   console.log('East',width,await page.locator('#fps').textContent(),'FPS')
+   assert.equal(errors.length,0)
+   await page.close()
+  }
+  // A tile that fails to load leaves the centre intact.
+  const page=await browser.newPage(), errors=[]
+  page.on('pageerror',e=>errors.push(e))
+  await page.route('**/tiles/*.bin',route=>route.abort())
+  await page.goto(site)
+  await page.waitForFunction(()=>document.body.dataset.tiles==='1',null,{timeout:30000})
+  assert.match(await page.locator('header p').textContent(),/440 × 440 m/)
+  assert.equal(await page.locator('#error').textContent(),'')
+  assert.equal(errors.length,0)
+  await page.close()
+ }finally{server.close()}
 }
 }finally{await browser.close()}

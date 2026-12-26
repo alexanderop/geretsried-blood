@@ -14,6 +14,8 @@ uniform int mode;
 uniform bool shadowPass;
 uniform float reach; // width of the shadow map in metres
 uniform float clock;
+uniform vec4 area; // west, north, width and depth of the loaded tiles
+bool outside(vec2 at){return any(lessThan(at,area.xy-.01)) || any(greaterThan(at,area.xy+area.zw+.01));}
 vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 sunward(){return -normalize(vec3(sun[0].z,sun[1].z,sun[2].z));}
 vec3 viewer(vec3 at){return normalize(eye-at);}
@@ -56,7 +58,7 @@ float shadowed(vec3 light,vec3 n){
 // Street lamps baked on the ground plan: r is contact shade, g is lamp light.
 vec3 lamps(vec3 at,vec3 n){
     if(mode==0) return vec3(0.);
-    float g=texture(field,at.xz/440.+.5).g;
+    float g=texture(field,(at.xz-area.xy)/area.zw).g;
     vec3 c=linear(vec3(1.,.80,.54))*g*(mode==2?2.1:.34)*(1.-smoothstep(1.,7.,at.y))*(.45+.55*max(n.y,.2));
     // Festoon lights over the market aisle, in the axes of plaza().
     vec2 st=at.xz-vec2(81.,-48.);

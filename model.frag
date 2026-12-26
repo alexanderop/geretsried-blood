@@ -222,7 +222,7 @@ void main(){
         return;
     }
     if(part==8){
-        if(shadowPass || mode==0 || tag.y>1.5 || pos.y<.10 || max(abs(pos.x),abs(pos.z))>220.) discard;
+        if(shadowPass || mode==0 || tag.y>1.5 || pos.y<.10 || outside(pos.xz)) discard;
         // Two dipped beams that widen and fade. Alpha 0 adds light to the road below.
         float reachOut=clamp(uv.x,0.,1.), spread=.10+.42*reachOut;
         float side=abs(uv.y)-.17;
@@ -230,7 +230,7 @@ void main(){
         color=vec4(vec3(1.,.88,.66)*beam*(mode==2?.34:.20),0.);
         return;
     }
-    if(max(abs(pos.x),abs(pos.z))>220.01 || (part<10 && part>1 && pos.y<-.02)) discard;
+    if(outside(pos.xz) || (part<10 && part>1 && pos.y<-.02)) discard;
     vec4 leaf=vec4(1.);
     if(part==0){
         leaf=texture(leaves,uv);

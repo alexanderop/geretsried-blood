@@ -100,16 +100,21 @@ fn overhang(mut dst:[f32],mut n:u64,e:[f32]) {
         }
     }
 }
+// One map tile: ground, surveyed records and, on the home tile, everything built by hand.
+// column and row count tiles east and south of the Rathaus square. All tiles share its
+// coordinates; city.frag cuts each one at its own border.
 @export("mesh")
-pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
+pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
     let n:u64 = 0
-    strip(mut dst,mut n,0.0,0.0,0.0,1.0,0.0,220.0,220.0,0.0)
+    let ox = column.to_f32()*440.0
+    let oz = row.to_f32()*440.0
+    strip(mut dst,mut n,ox,0.0,oz,1.0,0.0,220.0,220.0,0.0)
     for j in 0..4 {
         let a = j.to_f32()*1.57079633
         let x = a.cos()*220.0
         let z = a.sin()*220.0
-        quad(mut dst,mut n,p(x-z,0.0,z+x),p(x+z,0.0,z-x),
-            p(x+z,-18.0,z-x),p(x-z,-18.0,z+x),8.0)
+        quad(mut dst,mut n,p(ox+x-z,0.0,oz+z+x),p(ox+x+z,0.0,oz+z-x),
+            p(ox+x+z,-18.0,oz+z-x),p(ox+x-z,-18.0,oz+z+x),8.0)
     }
     for k in 0..src.len()/10 {
         let i = k*10
@@ -132,7 +137,7 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
             let cz = z+dz*0.5
             strip(mut dst,mut n,cx,0.04,cz,u,v,len*0.5+w*0.45,w+0.8,3.0)
             if src[i+6] <= 2.0 {
-                if src[i+6] == 2.0 && w > 1.9 { pavement(mut dst,mut n,cx,cz,u,v,len*0.5,w) }
+                if src[i+6] >= 1.0 && w > 1.9 { pavement(mut dst,mut n,cx,cz,u,v,len*0.5,w) }
                 strip(mut dst,mut n,cx,0.09,cz,u,v,len*0.5+w*0.4,w,2.0)
                 let offset = lamp_start(src[i+7])
                 while offset < len {
@@ -159,6 +164,7 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
             // Records of kind 3 are trees, placed by plants().
         }
     }
+    if column != 0 || row != 0 { return (n/4).to_u32() }
     furniture(mut dst,mut n)
     trim(mut dst,mut n)
     forecourt(mut dst,mut n)
@@ -200,19 +206,23 @@ pub fn signals(mut dst:[f32],seconds:f32) -> u32 {
 }
 
 // Bake contact shade (R) and lamp falloff (G) once, outside the render loop.
-fn paint(mut field:[u8],x:f32,z:f32,r:f32,channel:u64) {
-    let cx = (x+220.0)*512.0/440.0
-    let cy = (z+220.0)*512.0/440.0
-    let left = (cx-r).max(0.0).min(512.0).to_u64()
-    let right = (cx+r+1.0).max(0.0).min(512.0).to_u64()
-    let top = (cy-r).max(0.0).min(512.0).to_u64()
-    let bottom = (cy+r+1.0).max(0.0).min(512.0).to_u64()
+// The field covers the whole model, 512 cells per tile (see area in camera.blood).
+fn paint(mut field:[u8],s:[f32],x:f32,z:f32,r:f32,channel:u64) {
+    let wide = (s[49]-s[46])*512.0/440.0
+    let deep = (s[50]-s[47])*512.0/440.0
+    let columns = wide.to_u64()
+    let cx = (x-s[46])*512.0/440.0
+    let cy = (z-s[47])*512.0/440.0
+    let left = (cx-r).max(0.0).min(wide).to_u64()
+    let right = (cx+r+1.0).max(0.0).min(wide).to_u64()
+    let top = (cy-r).max(0.0).min(deep).to_u64()
+    let bottom = (cy+r+1.0).max(0.0).min(deep).to_u64()
     for j in top..bottom {
         for i in left..right {
             let dx = i.to_f32()+0.5-cx
             let dy = j.to_f32()+0.5-cy
             let s = (1.0-(dx*dx+dy*dy)/(r*r)).max(0.0)
-            let idx = (j*512+i)*2+channel
+            let idx = (j*columns+i)*2+channel
             let value = (255.0*s*s*s).to_u8()
             if value > field[idx] { field[idx] = value }
         }
@@ -220,20 +230,20 @@ fn paint(mut field:[u8],x:f32,z:f32,r:f32,channel:u64) {
 }
 
 @export("lighting")
-pub fn lighting(src:[f32],mut field:[u8]) {
-    for j in 0..field.len() { field[j] = 0 }
+pub fn lighting(src:[f32],mut field:[u8],s:[f32]) {
+    // Adds one tile. The host clears the field before the first.
     for u in [-2.75f32,17.4f32] {
         let lamp = front(u,8.15,0.0)
-        paint(mut field,lamp.x,lamp.z,11.0,1)
+        paint(mut field,s,lamp.x,lamp.z,11.0,1)
     }
     let kerbside = streetlights()
-    for j in 0..kerbside.len()/2 { paint(mut field,kerbside[j*2],kerbside[j*2+1],14.0,1) }
+    for j in 0..kerbside.len()/2 { paint(mut field,s,kerbside[j*2],kerbside[j*2+1],14.0,1) }
     for k in 0..src.len()/10 {
         let i = k*10
         let x = src[i+1]
         let z = src[i+2]
         if src[i] == 3.0 {
-            paint(mut field,x,z,src[i+3]*0.55,0)
+            paint(mut field,s,x,z,src[i+3]*0.55,0)
         } else if src[i] == 2.0 && src[i+6] <= 2.0 {
             let dx = src[i+3]-x
             let dz = src[i+4]-z
@@ -243,7 +253,7 @@ pub fn lighting(src:[f32],mut field:[u8]) {
                 let w = src[i+5]
                 let lx = x+(t*dx-(w+1.3)*dz)/len
                 let lz = z+(t*dz+(w+1.3)*dx)/len
-                if !forecourt_zone(lx,lz) && !traced(lx,lz,src[i+6]) { paint(mut field,lx,lz,14.0,1) }
+                if !forecourt_zone(lx,lz) && !traced(lx,lz,src[i+6]) { paint(mut field,s,lx,lz,14.0,1) }
                 t += 31.0
             }
         } else if surveyed(src[i]) {
@@ -256,7 +266,7 @@ pub fn lighting(src:[f32],mut field:[u8]) {
                 let len = (dx*dx+dz*dz).sqrt()
                 let t:f32 = 0.0
                 while t < len {
-                    paint(mut field,src[a]+dx*t/len,src[a+2]+dz*t/len,5.0,0)
+                    paint(mut field,s,src[a]+dx*t/len,src[a+2]+dz*t/len,5.0,0)
                     t += 1.6
                 }
             }
