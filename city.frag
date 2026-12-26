@@ -5,6 +5,7 @@ in vec2 panel;
 flat in vec2 along;
 uniform bool prepass; // depth only, so that hidden walls are never shaded
 uniform vec2 tile; // centre of the map tile being drawn
+uniform float shrunk; // how often the photo of this tile has been halved
 uniform sampler2D ortho, cover, tower, signs, verkehr, laeden;
 out vec4 color;
 float hand(vec2 q,float angle,float radius,float thickness){
@@ -35,7 +36,7 @@ vec3 underfoot(vec2 at,vec2 uv,int id,float near,out vec3 n){
     vec3 what=texture(cover,uv+fray*.00025).rgb;
     float w=.08+.5*near*fwidth(what.r);
     float grass=smoothstep(.5-w,.5+w,what.r), loose=smoothstep(.42,.58,what.g), slab=smoothstep(.42,.58,what.b);
-    float yard=textureLod(cover,uv,4.).r;
+    float yard=textureLod(cover,uv,4.-shrunk).r;
     if(id!=MAT_GROUND){grass=0.;loose=0.;slab=0.;}
     // Asphalt, patched and cracked, paler in yards than on the road.
     vec3 tar=relief(at/1.7,0), broad=relief(at.yx/9.,4);
@@ -74,7 +75,7 @@ vec3 underfoot(vec2 at,vec2 uv,int id,float near,out vec3 n){
     }
     if(grass>0.){
         vec3 turf=relief(at/2.3,1)*.55+relief(at.yx/5.3+.3,1)*.45;
-        vec3 green=lawn(at,textureLod(ortho,uv,5.).rgb)*(.40+.62*turf.x);
+        vec3 green=lawn(at,textureLod(ortho,uv,5.-shrunk).rgb)*(.40+.62*turf.x);
         // Worn spots, and daisies.
         green=mix(green,vec3(.41,.375,.275)*(.6+.4*turf.x),.45*smoothstep(.70,.95,.7*soft(at*.62+77.)+.3*soft(at*3.3)));
         vec2 bed=at*4.5;
@@ -296,6 +297,7 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     return o;
 }
 void main(){
+    dissolve(length(eye-pos),-1.);
     int id=int(material);
     if(max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005 || (pos.y<-.01 && id!=MAT_EDGE)) discard;
     // These have holes that only the full shader knows.
@@ -386,12 +388,12 @@ void main(){
             // Official 20 cm imagery gives the colour, scanned turf and tarmac the relief.
             // Borders in the photo are soft: break them up and draw them crisp.
             vec2 frayed=mapUV+(vec2(soft(pos.xz*2.7),soft(pos.zx*2.7+9.))-.5)*.0012;
-            vec3 calm=textureLod(ortho,frayed,1.5).rgb*.80;
+            vec3 calm=textureLod(ortho,frayed,max(0.,1.5-shrunk)).rgb*.80;
             calm=mix(calm,calm*vec3(2.1,1.85,1.65)+vec3(.09,.085,.065),dim);
             float green=(calm.g-max(calm.r,calm.b))*16.+.12+.35*(soft(pos.xz*9.)-.5);
             float grass=centre?0.:smoothstep(.30,.52,green)*float(id!=MAT_ROAD);
             // Colour from the wider surroundings, detail from the scans.
-            vec3 wide=textureLod(ortho,mapUV,3.).rgb*.80;
+            vec3 wide=textureLod(ortho,mapUV,3.-shrunk).rgb*.80;
             base=mix(base,wide,id==MAT_ROAD||centre?0.:.55*near);
             if(id!=MAT_ROAD && !centre && grass<.5) base=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.03,1.,.95),.55);
             vec3 turf=relief(pos.xz/2.3,1)*.6+relief(pos.zx/6.1+.3,1)*.4;

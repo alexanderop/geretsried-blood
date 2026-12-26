@@ -160,8 +160,9 @@ fn chimney(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32) {
 }
 
 // ---- Hedges: clipped boxes of real leaves ----
-fn hedge_block(mut dst:[f32],mut n:u64) {
+fn hedge_block(mut dst:[f32],mut n:u64,thin:u64,grow:f32) {
     for k in 0..46 {
+        if k%thin != 0 { continue }
         let f = k.to_f32()+500.0
         let side = k%4
         let a = 1.24*(chance(f)-0.5)
@@ -171,7 +172,7 @@ fn hedge_block(mut dst:[f32],mut n:u64) {
         let out = if side == 0 { p(0.0,0.35,0.94) } else if side == 1 { p(0.0,0.35,-0.94) } else { p(0.0,1.0,0.0) }
         let look = unit(p(out.x+0.7*(chance(f+3.0)-0.5),out.y+0.5*(chance(f+4.0)-0.5),out.z+0.5*(chance(f+5.0)-0.5)))
         let e = unit(cross(p(0.13,0.21,1.0),look))
-        card(mut dst,mut n,q,e,cross(look,e),0.27+0.07*chance(f+6.0),out,(k%4).to_f32(),0.0)
+        card(mut dst,mut n,q,e,cross(look,e),(0.27+0.07*chance(f+6.0))*grow,out,(k%4).to_f32(),0.0)
     }
 }
 @export("hedges")

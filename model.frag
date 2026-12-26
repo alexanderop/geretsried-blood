@@ -2,6 +2,7 @@ in vec3 pos, bend, local, light;
 in vec2 uv;
 flat in int part;
 flat in vec2 tag;
+flat in float away;
 uniform sampler2D leaves;
 uniform int shape; // 0 hatchback, 1 estate, 2 SUV, 3 van
 out vec4 color;
@@ -212,6 +213,7 @@ void person(vec3 n,float shade){
     color=finish(lit(c,n,pos,shade,occlusion,gloss,.04),pos);
 }
 void main(){
+    dissolve(away,moment(tag.x));
     if(part==4){
         if(shadowPass) discard;
         // Soft contact shadow under a vehicle.

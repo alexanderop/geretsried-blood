@@ -20,7 +20,7 @@ async function start(){
   const engine=await startEngine(wasm,(east-west)*(south-north)/TILE**2), {camera}=engine
   const programs=createPrograms(Object.fromEntries(SHADERS.map((name,i)=>[name,sources[i]])))
   for(const entry of PICTURES) await picture(...entry)
-  const world=createWorld(engine,programs,figures)
+  const world=createWorld(engine,programs,figures,request)
   await world.raise(tiles[0],centre)
   const renderer=createRenderer(programs,world,camera), {aspect}=renderer
 

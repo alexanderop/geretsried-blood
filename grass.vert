@@ -5,7 +5,7 @@ layout(location=1) in vec3 normal;
 uniform mat4 camera;
 uniform vec2 tile, middle; // centre of the map tile and of the patch of grass
 uniform int across; // tufts along one side of the patch
-uniform float spacing;
+uniform float spacing, shrunk;
 uniform sampler2D cover, ortho;
 out vec3 shine;
 float chance(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -30,7 +30,7 @@ void main(){
     vec3 n=normal;
     n.xz=turn*n.xz;
     n=normalize(n+vec3(0.,1.5,0.));
-    vec3 c=lawn(at,textureLod(ortho,(at-tile)/TILE+.5,5.).rgb);
+    vec3 c=lawn(at,textureLod(ortho,(at-tile)/TILE+.5,5.-shrunk).rgb);
     c=linear(c*mix(.85,1.32,rise)*(.88+.24*seed));
     float shade=shaded((sun*vec4(pos,1.)).xyz*.5+.5);
     // Low light shines through the blades.

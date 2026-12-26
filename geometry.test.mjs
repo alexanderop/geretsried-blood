@@ -10,7 +10,7 @@ const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
 const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
-const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000)
+const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(60), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const now={}, seen=new Set
 const paint=(block,floats)=>{
@@ -29,6 +29,12 @@ for(const {at:[column,row],data} of tiles){
   const floats=e.mesh(...records,...city,column,row)*4
   note(name+'mesh',city,floats)
   paint(city,floats)
+  // The host draws a copy that is sorted from coarse to fine.
+  const copy=[city[0]+floats*4,floats]
+  e.sorted(city[0],floats,...copy,...ends)
+  note(name+'sorted',copy,floats)
+  note(name+'levels',ends,3)
+  if(view(ends)[2]*4!==floats) throw Error(name+'loses triangles when sorted')
   note(name+'plants',rows,e.plants(...records,...rows)*8)
   note(name+'hedges',rows,e.hedges(...records,...rows,home)*8)
   note(name+'parked',rows,e.parked(...records,...rows,home)*8)
@@ -48,7 +54,7 @@ for(const {at:[column,row],data} of tiles){
     note(name+'view '+action,state,state[1])
   }
 }
-for(let kind=0;kind<=21;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+for(let kind=0;kind<=34;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows)*8)
 note('blooms',rows,e.blooms(...rows)*8)
 for(const seconds of [0,17.3,59.5,1234.5]){

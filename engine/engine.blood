@@ -181,6 +181,36 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
     (n/4).to_u32()
 }
 
+// How far away a triangle still matters: 0 to the horizon, 1 until a roof edge is smaller
+// than a pixel, 2 for thin parts such as railings, gutters and window frames.
+fn grade(t:[f32]) -> u64 {
+    let m = t[3]
+    if surveyed(m) || m <= MAT_DRIVE || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
+    let a = p(t[4]-t[0],t[5]-t[1],t[6]-t[2])
+    let b = p(t[8]-t[0],t[9]-t[1],t[10]-t[2])
+    let c = p(b.x-a.x,b.y-a.y,b.z-a.z)
+    let n = cross(a,b)
+    let long = square_of(a).max(square_of(b)).max(square_of(c)).max(0.000001)
+    // Height over the longest side, squared.
+    if square_of(n)/long < 0.04 { 2 } else { 1 }
+}
+fn square_of(a:P) -> f32 { a.x*a.x+a.y*a.y+a.z*a.z }
+// Copies a mesh with its triangles in the order of grade(), so that a distant tile draws
+// only the beginning. ends receives the number of vertices up to the end of each grade.
+@export("sorted")
+pub fn sorted(src:[f32],mut dst:[f32],mut ends:[f32]) {
+    let n:u64 = 0
+    for level in 0..3 {
+        for k in 0..src.len()/12 {
+            let t = src[k*12..k*12+12]
+            if grade(t) != level { continue }
+            for i in 0..12 { dst[n+i] = t[i] }
+            n += 12
+        }
+        ends[level] = (n/4).to_f32()
+    }
+}
+
 fn body(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,l:f32,w:f32,y:f32,h:f32,m:f32) {
     strip(mut dst,mut n,x,h,z,u,v,l,w,m)
     for j in 0..2 {
@@ -289,6 +319,19 @@ test "the camera projects its target to the centre" {
     for i in 0..3 {
         assert (dst[i]*35.0-dst[8+i]*17.0+dst[12+i]).abs() < 0.00001
     }
+}
+test "a sorted mesh starts with the buildings and ends with the thin parts" {
+    let mesh = [0.0f32; 72]
+    let n:u64 = 0
+    // A railing, a slab and a wall.
+    quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.05,0.0),p(0.0,0.05,0.0),MAT_STEEL)
+    quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.9,0.0),p(0.0,0.9,0.0),MAT_STONE)
+    quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.1,0.0),p(0.0,0.1,0.0),REC_WALL+90.5)
+    let dst = [0.0f32; 72]
+    let ends = [0.0f32; 3]
+    sorted(mesh,mut dst,mut ends)
+    assert ends[0] == 6.0 && ends[1] == 12.0 && ends[2] == 18.0
+    assert dst[3] == REC_WALL+90.5 && dst[27] == MAT_STONE && dst[51] == MAT_STEEL
 }
 test "streetlights stay evenly spaced across road vertices" {
     assert lamp_start(0.0) == 13.0

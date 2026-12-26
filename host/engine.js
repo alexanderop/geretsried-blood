@@ -17,7 +17,7 @@ export async function startEngine(wasm,area){
     return [ptr,length]
   }
   // Everything is allocated up front: growing the Wasm memory later would detach the views.
-  const input=allocate(512*1024), city=allocate(8*1024*1024)
+  const input=allocate(512*1024), ends=allocate(4), city=allocate(8*1024*1024)
   const lenses=allocate(65536), state=allocate(60), rows=allocate(65536), mould=allocate(9*24000)
   const field=allocate(LIGHT_CELLS**2/2*area), grid=allocate(ROOF_CELLS**2/4*area)
   const bytes=([ptr,length])=>[ptr,length*4]
@@ -42,8 +42,11 @@ export async function startEngine(wasm,area){
     tile(raw,[column,row]){
       const records=survey(raw), home=column===0 && row===0?1:0
       const count=e.mesh(...records,...city,column,row)
-      if(count*4>city[1]) throw Error('City buffer is too small')
-      return {mesh:floats(city,count*4),count,plants:list('plants',...records,...rows),
+      // The sorted copy goes into the second half of the same buffer.
+      const size=count*4, copy=[city[0]+size*4,size]
+      if(size*2>city[1]) throw Error('City buffer is too small')
+      e.sorted(city[0],size,...copy,...ends)
+      return {mesh:floats(copy),ends:[...floats(ends,3)],plants:list('plants',...records,...rows),
         hedges:list('hedges',...records,...rows,home),parked:list('parked',...records,...rows,home)}
     },
     // Bakes lamp light, contact shade and roof heights for all tiles and limits the camera to them.

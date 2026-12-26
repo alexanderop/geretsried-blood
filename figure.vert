@@ -7,12 +7,14 @@ layout(location=0) in vec4 rest;
 layout(location=3) in vec4 rowA;
 layout(location=4) in vec4 rowB;
 uniform mat4 camera, sun;
+uniform vec3 eye;
 uniform isampler2D poses;
 uniform int first; // row of this figure's first pose
 out vec3 pos, bend, local, light;
 out vec2 uv;
 flat out int part;
 flat out vec2 tag;
+flat out float away;
 vec3 facing(int w){
     int k=w+32768;
     vec2 e=vec2(k>>8,k&255)/127.5-1.;
@@ -35,6 +37,7 @@ void main(){
     local=rest.xyz*.001;
     uv=vec2(0.);
     tag=rowB.zw;
+    away=length(eye-rowA.xyz);
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(ahead.y,-ahead.x);
     pos=vec3(rowA.x+ahead.x*v.z+side.x*v.x,rowA.y+v.y,rowA.z+ahead.y*v.z+side.y*v.x);
     bend=vec3(ahead.x*n.z+side.x*n.x,n.y,ahead.y*n.z+side.y*n.x);

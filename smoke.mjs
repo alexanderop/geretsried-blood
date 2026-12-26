@@ -116,11 +116,18 @@ if(!process.argv[2]){
    await page.waitForTimeout(4200)
    await page.screenshot({path:'/tmp/isar-tiles-'+width+'.png'})
    console.log('All tiles',width,await page.locator('#fps').textContent(),'FPS')
+   // Distant tiles are drawn with less detail (see host/levels.js), and get it back up close.
+   const triangles=async()=>Number((await page.locator('#stats').textContent()).replace(/\D/g,''))
+   const far=await triangles()
+   assert.ok(far<300000*tiles.length,`The overview draws ${far} triangles`)
    // Fly into the eastern tile.
    await page.mouse.dblclick(width*.64,width===390?452:560)
    await page.waitForTimeout(3000)
    await page.screenshot({path:'/tmp/isar-east-'+width+'.png'})
    console.log('East',width,await page.locator('#fps').textContent(),'FPS')
+   await page.getByRole('button',{name:'Rathaus',exact:true}).click()
+   await page.waitForTimeout(4200)
+   assert.ok(await triangles()>far*2,'Detail should return close up')
    assert.equal(errors.length,0)
    await page.close()
   }

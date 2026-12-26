@@ -1,8 +1,9 @@
 // Draws the world: shadow map, scene in linear light, contact shade, then the final picture.
 import {TILE} from './names.js'
 import {canvas,gl,coarse,show} from './gpu.js'
+import {FOCAL,FADES,NEVER,metres,distanceTo} from './levels.js'
 
-const FOCAL=3.7320508, EXPOSURES=[.54,.72,1.75]
+const EXPOSURES=[.54,.72,1.75]
 
 // Is any part of a tile, trees included, in front of this projection?
 function visible(m,{x,z}){
@@ -21,12 +22,16 @@ export function createRenderer(programs,world,camera){
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
 
-  const copies=b=>{
-    if(!b.copies) return
-    gl.bindVertexArray(b.vao)
-    if(b.indices) gl.drawElementsInstanced(gl.TRIANGLES,b.indices,gl.UNSIGNED_SHORT,0,b.copies)
-    else gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.copies)
-    triangles+=(b.indices??b.vertices)/3*b.copies
+  // Draws the versions of one mesh, each between its own distances.
+  const copies=(batches,at)=>{
+    for(const b of batches){
+      if(!b.copies) continue
+      gl.uniform4f(at('span'),...b.span)
+      gl.bindVertexArray(b.vao)
+      if(b.indices) gl.drawElementsInstanced(gl.TRIANGLES,b.indices,gl.UNSIGNED_SHORT,0,b.copies)
+      else gl.drawArraysInstanced(gl.TRIANGLES,0,b.vertices,b.copies)
+      triangles+=(b.indices??b.vertices)/3*b.copies
+    }
   }
   // One pass over the scene from the given projection.
   function scene(matrix,shadow){
@@ -34,13 +39,22 @@ export function createRenderer(programs,world,camera){
     triangles=lenses.count/3
     programs.each(at=>{gl.uniformMatrix4fv(at('camera'),false,matrix);gl.uniform1i(at('shadowPass'),shadow?1:0)})
     const {city,model,figure:body}=programs
+    // The mesh of a tile runs from coarse to fine. The finer parts are drawn until they have faded out.
+    const grades=[NEVER,metres(FADES.PARTS),metres(FADES.TRIM)]
     gl.useProgram(city.program)
-    const blocks=()=>{
+    const blocks=count=>{
       for(const tile of seen){
+        const away=distanceTo(camera,tile,TILE/2)
         gl.uniform2f(city.at('tile'),tile.x,tile.z)
-        if(!shadow){show('ortho',tile.photo);show('cover',tile.ground)}
+        if(!shadow){show('ortho',tile.photo);show('cover',tile.ground);gl.uniform1f(city.at('shrunk'),tile.shrunk)}
         gl.bindVertexArray(tile.vao)
-        gl.drawArrays(gl.TRIANGLES,0,tile.count)
+        grades.forEach((fade,k)=>{
+          const start=k?tile.ends[k-1]:0, vertices=tile.ends[k]-start
+          if(away>=fade[1] || !vertices) return
+          gl.uniform4f(city.at('span'),0,0,...fade)
+          gl.drawArrays(gl.TRIANGLES,start,vertices)
+          if(count) triangles+=vertices/3
+        })
       }
     }
     if(!shadow){
@@ -48,35 +62,34 @@ export function createRenderer(programs,world,camera){
       gl.uniform1i(city.at('prepass'),1)
       gl.uniform1i(city.at('shadowPass'),1)
       gl.colorMask(false,false,false,false)
-      blocks()
+      blocks(false)
       gl.colorMask(true,true,true,true)
       gl.uniform1i(city.at('prepass'),0)
       gl.uniform1i(city.at('shadowPass'),0)
       gl.depthFunc(gl.LEQUAL)
     }
-    blocks()
+    blocks(true)
     gl.depthFunc(gl.LESS)
-    for(const tile of seen) triangles+=tile.count/3
     if(!shadow){
       gl.uniform2f(city.at('tile'),0,0)
+      gl.uniform4f(city.at('span'),0,0,...NEVER)
       gl.bindVertexArray(lenses.vao)
       gl.drawArrays(gl.TRIANGLES,0,lenses.count)
     }
-    // Spokes, fruit and bushes are too small to see in the overview.
-    const close=camera.distance<420
     gl.useProgram(model.program)
     gl.uniform1i(model.at('vehicle'),0)
     for(const tile of seen){
-      for(const {levels} of tile.trees) levels.forEach(copies)
-      copies(tile.greens)
-      if(close) copies(tile.bushes)
+      for(const {levels} of tile.trees) copies(levels,model.at)
+      copies(tile.greens,model.at)
+      copies(tile.bushes,model.at)
     }
-    if(close){copies(world.crates);copies(world.beds)}
+    copies(world.crates,model.at)
+    copies(world.beds,model.at)
     gl.uniform1i(model.at('vehicle'),1)
-    if(close) copies(world.wheels)
-    world.cars.forEach((car,k)=>{gl.uniform1i(model.at('shape'),k%4);copies(car)})
+    copies(world.wheels,model.at)
+    world.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at)})
     gl.useProgram(body.program)
-    for(const figure of world.people){gl.uniform1i(body.at('first'),figure.first);copies(figure)}
+    for(const levels of world.people){gl.uniform1i(body.at('first'),levels[0].first);copies(levels,body.at)}
   }
 
   // Blades of grass around the target of the camera. Fewer on phones, none in the overview.
@@ -95,6 +108,7 @@ export function createRenderer(programs,world,camera){
       if(Math.max(Math.abs(x-tile.x),Math.abs(z-tile.z))>reach) continue
       show('ortho',tile.photo)
       show('cover',tile.ground)
+      gl.uniform1f(grass.at('shrunk'),tile.shrunk)
       gl.uniform2f(grass.at('tile'),tile.x,tile.z)
       gl.drawArraysInstanced(gl.TRIANGLES,0,tuft.vertices,across**2)
       triangles+=tuft.vertices/3*across**2

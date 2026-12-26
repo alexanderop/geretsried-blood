@@ -14,6 +14,7 @@ uniform int mode;
 uniform bool shadowPass;
 uniform float reach; // width of the shadow map in metres
 uniform float clock;
+uniform vec4 span; // distances over which something fades in and out again, in metres
 uniform vec4 area; // west, north, width and depth of the loaded tiles
 bool outside(vec2 at){return any(lessThan(at,area.xy-.01)) || any(greaterThan(at,area.xy+area.zw+.01));}
 vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
@@ -48,6 +49,14 @@ float shaded(vec3 light){
     return textureLod(depth,vec3(light.xy,light.z-.0004),0.);
 }
 #ifndef VERTEX
+// Dissolves pixel by pixel. Whatever takes over at the same distances fills exactly the gaps.
+// Copies of a mesh take turns: each has its own moment, so few are half dissolved at a time.
+float moment(float seed){return fract(sin(seed*91.7)*4375.5);}
+void dissolve(float away,float turn){
+    float t=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    if(turn>=0.) t=turn*.88+t*.12;
+    if(away<mix(span.x,span.y,t) || away>=mix(span.z,span.w,t)) discard;
+}
 float shadowed(vec3 light,vec3 n){
     if(min(light.x,light.y)<0. || max(light.x,light.y)>1.) return 1.;
     float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));

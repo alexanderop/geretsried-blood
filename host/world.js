@@ -2,7 +2,8 @@
 import {TILE} from './names.js'
 import {extent} from './extent.js'
 import {load} from './load.js'
-import {gl,show,picture,store,layout,plain,batch} from './gpu.js'
+import {canvas,gl,show,upload,store,layout,plain,batch} from './gpu.js'
+import {FADES,NEVER,SLACK,metres,share,distanceTo} from './levels.js'
 
 const ofKind=(rows,kind)=>{
   const list=[]
@@ -10,7 +11,8 @@ const ofKind=(rows,kind)=>{
   return new Float32Array(list)
 }
 
-export function createWorld(engine,programs,figures){
+// request asks for a frame when a sharper photo has arrived.
+export function createWorld(engine,programs,figures,request){
   const {camera}=engine, tiles=[]
   // Returns a maker, so that every tile can have its own copies of one shared mesh.
   const shape=kind=>{
@@ -18,15 +20,15 @@ export function createWorld(engine,programs,figures){
     return ()=>batch(()=>layout(buffer,[[0,3,gl.FLOAT,36,0],[1,3,gl.FLOAT,36,12],[2,3,gl.FLOAT,36,24]]),mesh.length/9)
   }
   const prototype=kind=>shape(kind)()
-  const filled=(kind,rows)=>{const b=prototype(kind);b.set(rows);return b}
 
-  // Meshes per tree species for close by, further away and far away. Conifers have just one.
-  const species=[[22,0,20],[23,1,21],[2],[10]].map(kinds=>kinds.map(shape)), clipped=shape(8), tuft=prototype(24)
-  const crates=filled(7,engine.rows('produce')), beds=filled(7,engine.rows('blooms')), wheels=prototype(9)
+  // Meshes per tree species for close by, further away, far away and the overview. Conifers have fewer.
+  const species=[[22,0,20,25],[23,1,21,26],[2,27],[10,28]].map(kinds=>kinds.map(shape)), clipped=[8,29].map(shape), tuft=prototype(24)
+  const crates=[7,34].map(prototype), beds=[7,34].map(prototype), wheels=[prototype(9)]
+  const produce=engine.rows('produce'), blooms=engine.rows('blooms')
   // Body style by seed: mostly hatchbacks and estates, some SUVs and vans.
   const styles=[0,1,0,2,1,0,2,3,1,0,2]
-  // Four body styles near the lens and four simpler ones further away.
-  const cars=[3,4,5,6,13,14,15,16].map(prototype)
+  // Four body styles near the lens and simpler ones further away and in the overview.
+  const cars=[0,1,2,3].map(style=>[3,13,30].map(kind=>prototype(kind+style)))
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}
   const people=readFigures(figures), baked=gl.createTexture()
 
@@ -41,49 +43,72 @@ export function createWorld(engine,programs,figures){
     gl.activeTexture(gl.TEXTURE0)
     programs.each(at=>gl.uniform4f(at('area'),west,north,east-west,south-north))
   }
+  // Puts the photo and the ground map on the graphics card, halved a number of times.
+  async function develop(tile,shrunk){
+    const [photo,ground]=await Promise.all(tile.files.map(async file=>{
+      const whole=await createImageBitmap(file,{premultiplyAlpha:'none'})
+      if(!shrunk) return whole
+      const small=await createImageBitmap(whole,{resizeWidth:whole.width>>shrunk,resizeHeight:whole.height>>shrunk,resizeQuality:'high',premultiplyAlpha:'none'})
+      whole.close()
+      return small
+    }))
+    for(const old of [tile.photo,tile.ground]) if(old) gl.deleteTexture(old)
+    Object.assign(tile,{photo:upload('ortho',photo),ground:upload('cover',ground),shrunk})
+    photo.close()
+    ground.close()
+  }
+  // Swaps a photo for a smaller or larger one well before the difference could be seen.
+  function focus(tile){
+    if(tile.busy) return
+    const away=distanceTo(camera,tile,TILE/2), within=(fade,size)=>away<metres(fade)[1]*(tile.shrunk<=size?1.6:1.25)
+    const wanted=within(FADES.TRIM,0)?0:within(FADES.PARTS,1)?1:3
+    if(wanted===tile.shrunk) return
+    tile.busy=true
+    // After a failure the tile stays busy and keeps the photo it has.
+    develop(tile,wanted).then(()=>{tile.busy=false;request()},err=>console.warn('The photo of map tile '+tile.at+' stays as it is.',err))
+  }
   // Builds one tile and adds it to the model.
-  async function raise(tile,raw){
-    raw??=await load(tile.data,true)
-    const photo=await picture('ortho',tile.photo,'image/jpeg'), ground=await picture('cover',tile.ground,'image/webp')
-    const {mesh,count,plants,hedges,parked}=engine.tile(raw,tile.at), vao=plain(store(mesh))
-    const trees=species.map((makers,kind)=>({rows:ofKind(plants,kind),levels:makers.map(make=>make())}))
-    const greens=clipped(), bushes=clipped()
-    greens.set(ofKind(hedges,0))
-    bushes.set(ofKind(hedges,1))
-    tiles.push({...tile,raw,photo,ground,count,vao,parked,trees,greens,bushes,x:tile.at[0]*TILE,z:tile.at[1]*TILE})
+  async function raise({at,data,photo,ground},raw){
+    raw??=await load(data,true)
+    const files=await Promise.all([[photo,'image/jpeg'],[ground,'image/webp']].map(async([file,type])=>new Blob([await load(file,true)],{type})))
+    const tile={at,raw,files,x:at[0]*TILE,z:at[1]*TILE}
+    await develop(tile,1)
+    const {mesh,ends,plants,hedges,parked}=engine.tile(raw,at), make=makers=>makers.map(one=>one())
+    Object.assign(tile,{ends,parked,vao:plain(store(mesh)),greens:make(clipped),bushes:[clipped[0]()],
+      trees:species.map((makers,kind)=>({rows:ofKind(plants,kind),levels:make(makers)})),
+      clipped:ofKind(hedges,0),shrubs:ofKind(hedges,1)})
+    tiles.push(tile)
     seen=null
     measure()
   }
-  // Sorts the trees by distance into their meshes, whenever the camera has moved a little.
+  // Sorts everything that stands still by distance, whenever the camera has moved a little.
   let seen=null
   function grow(){
-    const at=[camera.eyeX,camera.eyeY,camera.eyeZ]
-    if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<3) return
+    const at=[camera.eyeX,camera.eyeY,camera.eyeZ,canvas.height*1e3]
+    if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<SLACK) return
     seen=at
-    for(const tile of tiles) for(const {rows,levels} of tile.trees){
-      const lists=levels.map(()=>[])
-      for(let i=0;i<rows.length;i+=8){
-        const away=Math.hypot(rows[i]-at[0],rows[i+5]*.6-at[1],rows[i+2]-at[2])
-        lists[levels.length===1?0:away<70?0:away<170?1:2].push(...rows.subarray(i,i+8))
-      }
-      levels.forEach((tree,k)=>tree.set(new Float32Array(lists[k])))
+    const {TREES,HEDGES,BUSHES,SMALL,FRUIT}=FADES
+    for(const tile of tiles){
+      for(const {rows,levels} of tile.trees) share(levels,[...[[70,70],[170,170]].slice(0,levels.length-2),metres(TREES),NEVER],[rows],camera)
+      share(tile.greens,[metres(HEDGES),NEVER],[tile.clipped],camera)
+      share(tile.bushes,[metres(BUSHES)],[tile.shrubs],camera)
     }
+    share(crates,[metres(FRUIT),metres(SMALL)],[produce],camera)
+    share(beds,[metres(FRUIT),metres(SMALL)],[blooms],camera)
   }
   function park(moving){
     const lists=cars.map(()=>[])
-    for(const all of [...tiles.map(t=>t.parked),moving]) for(let i=0;i<all.length;i+=8){
-      const far=Math.hypot(all[i]-camera.eyeX,all[i+1]-camera.eyeY,all[i+2]-camera.eyeZ)>75
-      lists[styles[Math.floor(all[i+6])%11]+(far?4:0)].push(...all.subarray(i,i+8))
-    }
-    cars.forEach((car,k)=>car.set(new Float32Array(lists[k])))
+    for(const all of [...tiles.map(t=>t.parked),moving]) for(let i=0;i<all.length;i+=8) lists[styles[Math.floor(all[i+6])%11]].push(...all.subarray(i,i+8))
+    cars.forEach((levels,style)=>share(levels,[[75,75],metres(FADES.CARS),NEVER],[new Float32Array(lists[style])],camera))
   }
   // Moves traffic, people and signals to a point in time.
   function update(time){
+    tiles.forEach(focus)
     grow()
     park(engine.rows('cars',time))
     const walking=engine.rows('people',time)
-    people.forEach((figure,kind)=>figure.set(ofKind(walking,kind)))
-    wheels.set(engine.rows('bikes',time))
+    people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),NEVER],[ofKind(walking,kind)],camera))
+    share(wheels,[metres(FADES.SMALL)],[engine.rows('bikes',time)],camera)
     const lit=engine.signals(time)
     lenses.count=lit.length/4
     gl.bindBuffer(gl.ARRAY_BUFFER,lensBuffer)
@@ -92,20 +117,33 @@ export function createWorld(engine,programs,figures){
   return {tiles,raise,update,lenses,tuft,crates,beds,wheels,cars,people}
 }
 
+// The same figure with far fewer triangles: corners within a hand's width become one.
+function coarser(rest,order){
+  const first=new Map, corner=i=>{
+    const key=[0,1,2].map(k=>Math.round(rest[i*4+k]/110)).join()
+    if(!first.has(key)) first.set(key,i)
+    return first.get(key)
+  }
+  const kept=[]
+  for(let i=0;i<order.length;i+=3){
+    const [a,b,c]=[0,1,2].map(k=>corner(order[i+k]))
+    if(a!==b && b!==c && c!==a) kept.push(a,b,c)
+  }
+  return new Uint16Array(kept)
+}
 // Baked figures: static rest pose plus a texture of poses (see tools/people.py).
 function readFigures(file){
   const header=new DataView(file), people=[], poseRows=[], widest=4096, poseCount=36
   for(let i=0,at=4,first=0;i<header.getUint32(0,true);i++){
     const vertices=header.getUint32(at,true), indices=header.getUint32(at+4,true)
     at+=8
-    const rest=store(new Int16Array(file,at,vertices*4)); at+=vertices*8
+    const corners=new Int16Array(file,at,vertices*4), rest=store(corners); at+=vertices*8
     const order=new Uint16Array(file,at,indices); at+=indices*2+(indices%2)*2
-    const figure=batch(()=>{
+    people.push([order,coarser(corners,order)].map(list=>Object.assign(batch(()=>{
       layout(rest,[[0,4,gl.SHORT,0,0]])
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,order,gl.STATIC_DRAW)
-    },vertices)
-    people.push(Object.assign(figure,{indices,first}))
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,list,gl.STATIC_DRAW)
+    },vertices),{indices:list.length,first})))
     poseRows.push([first,vertices,new Int16Array(file,at,vertices*4*poseCount)])
     at+=vertices*8*poseCount
     first+=poseCount

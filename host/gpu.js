@@ -42,6 +42,9 @@ export async function picture(name,file,type){
   image.src=URL.createObjectURL(new Blob([await load(file,true)],{type}))
   await image.decode()
   URL.revokeObjectURL(image.src)
+  return upload(name,image)
+}
+export function upload(name,image){
   const stacked=name==='materials', target=stacked?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   const sharp=gl.getExtension('EXT_texture_filter_anisotropic'), texture=gl.createTexture()
   gl.activeTexture(gl.TEXTURE0+UNITS[name])

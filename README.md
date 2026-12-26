@@ -99,7 +99,7 @@ Plaster colours, windows, doors, balconies, fences, parked cars and traffic are 
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
 - `host.js` starts the page and runs the frame loop. In `host/`, `engine.js` owns the Wasm buffers
-  and their limits, `world.js` the tiles and everything on them, `renderer.js` the drawing passes,
+  and their limits, `levels.js` the detail for each distance, `world.js` the tiles and everything on them, `renderer.js` the drawing passes,
   `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
@@ -114,6 +114,21 @@ It can mistake one surface for another, mostly below trees. Run it again when ro
 
 `grass.vert` spreads blades over the lawns near the camera. Trees within 70 m get finer foliage.
 Bushes, dustbins, clothes lines, garden tables, weeds, cracks and daisies are invented.
+
+## Detail and distance
+
+What counts is how many metres one pixel covers. `host/levels.js` holds the limits:
+
+| Distance | What is drawn |
+|---|---|
+| Near | Everything |
+| Middle, a pixel covers 0.4 m | Buildings, roofs, chimneys, lamps, simpler trees, cars and people, photo at half size. No bushes, bicycles, fruit or parts thinner than 20 cm |
+| Far, a pixel covers 1.7 m | Plain building blocks, roads, trees, cars and people, photo at an eighth |
+
+`sorted()` in `engine.blood` puts the triangles of a tile in this order, so a distant tile draws
+only the beginning of its mesh. Nothing switches at once: parts dissolve pixel by pixel over a range
+of distances (`dissolve()` in `light.glsl`). Trees, cars and people take turns, one copy after another.
+A larger photo is loaded onto the graphics card before it is needed and removed when it is not.
 
 ## Shared numbers
 
