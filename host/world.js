@@ -2,7 +2,7 @@
 // their detail and traffic, the others a distant version. See stream.js for when they are loaded.
 import {TILE} from './names.js'
 import {GLOW,LIGHT} from './mason.js'
-import {canvas,gl,show,paper,store,layout,plain,batch} from './gpu.js'
+import {canvas,gl,show,paper,store,layout,plain,batch,decoded,upload} from './gpu.js'
 import {FADES,NEVER,SLACK,Pile,metres,share,shareTile,distanceTo} from './levels.js'
 
 const HALF=TILE/2, SIDES=[[-1,0],[0,-1],[1,0],[0,1]]
@@ -165,7 +165,7 @@ export function createWorld({engine,crew,programs,figures,terrain,manifest,bound
     brighten(tile,light)
     seen=null
   }
-  async function raiseNear(tile,[raw,timetable,photo,ground],signal){
+  async function raiseNear(tile,[raw,timetable,photo,ground,signs],signal){
     const files=[new Blob([photo],{type:'image/jpeg'}),new Blob([ground],{type:'image/webp'})]
     const {mesh,ends,light,plants,hedges,parked:cars}=await crew.tile(raw,tile.at)
     const version={meshes:[],files,shrunk:levelOf(tile),light,parked:cars,timetable:new Float32Array(timetable),plants:[]}
@@ -175,6 +175,7 @@ export function createWorld({engine,crew,programs,figures,terrain,manifest,bound
       signal.throwIfAborted()
       version.photo=await develop('ortho',files[0],version.shrunk[0])
       version.ground=await develop('cover',files[1],version.shrunk[1])
+      if(signs){const image=await decoded(signs,'image/svg+xml');version.signs=await chore(image.width*image.height*4,()=>upload('laeden',image))}
       signal.throwIfAborted()
     }catch(err){discard(version);throw err}
     version.plants=flora(plants,species)
@@ -192,7 +193,7 @@ export function createWorld({engine,crew,programs,figures,terrain,manifest,bound
   }
   function discard(version){
     for(const {vao,buffer} of version.meshes){gl.deleteVertexArray(vao);gl.deleteBuffer(buffer)}
-    for(const made of [version.photo,version.ground,version.field]) if(made) gl.deleteTexture(made)
+    for(const made of [version.photo,version.ground,version.field,version.signs]) if(made) gl.deleteTexture(made)
     for(const one of [...version.plants.flatMap(p=>p.levels),...version.greens ?? [],...version.bushes ?? []]) one.free()
     version.gone=true
   }

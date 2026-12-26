@@ -34,10 +34,11 @@ export function createRenderer(programs,world,camera){
     }
   }
   // Photo, ground map and baked light of one version of a tile.
-  const dress=({at},{photo,ground,field,shrunk})=>{
+  const dress=({at},{photo,ground,field,signs,shrunk})=>{
     show('ortho',photo)
     show('cover',ground)
     if(field) show('field',field)
+    if(signs) show('laeden',signs)
     gl.uniform1i(at('own'),field?1:0)
     gl.uniform2f(at('shrunk'),...shrunk)
   }

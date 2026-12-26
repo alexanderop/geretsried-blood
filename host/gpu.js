@@ -37,13 +37,14 @@ export function createPrograms(glsl){
   return {...world,contact,post,each}
 }
 
-export async function picture(name,file,type){
+export async function decoded(file,type){
   const image=new Image()
-  image.src=URL.createObjectURL(new Blob([await load(file,true)],{type}))
+  image.src=URL.createObjectURL(new Blob([file],{type}))
   await image.decode()
   URL.revokeObjectURL(image.src)
-  return upload(name,image)
+  return image
 }
+export const picture=async(name,file,type)=>upload(name,await decoded(await load(file,true),type))
 // Ground heights for the shaders, see light.glsl.
 export function survey(file){
   const [west,north,step,wide,lowest]=new Float32Array(file,0,6), heights=new Float32Array(file,24), deep=heights.length/wide

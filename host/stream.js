@@ -11,7 +11,7 @@ const PAUSE=[2,30]
 
 // kept holds the files that have arrived already, so that another attempt only fetches the rest.
 const gather=(names,signal,kept)=>Promise.all(names.map(async name=>kept[name]??=await load(name,true,signal)))
-export const fetchNear=(tile,signal,kept)=>gather([tile.data,tile.traffic,tile.photo,tile.ground],signal,kept)
+export const fetchNear=(tile,signal,kept)=>gather([tile.data,tile.traffic,tile.photo,tile.ground,...tile.signs?[tile.signs]:[]],signal,kept)
 const fetchFar=(tile,signal,kept)=>gather([tile.far,tile.distant],signal,kept)
 
 export function createStream({world,files,camera,request}){

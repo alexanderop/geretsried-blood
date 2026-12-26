@@ -15,9 +15,13 @@ const ground=(x,z)=>e.altitude(...relief,x,z)
 // ---- The slopes match the survey ----
 // The town snapshot holds a height every 20 m in tenths of a metre, each as the step from its western neighbour.
 const raw=gunzipSync(read('src/data/towns/geretsried.bin')), start=4+raw.readUInt32LE(0), meta=JSON.parse(raw.subarray(4,start))
-const [offset]=meta.sections.heights, {columns,rows,step}=meta, survey=[]
-for(let k=0;k<columns*rows;k++) survey.push(raw.readInt16LE(start+offset+k*2)+(k%columns?survey[k-1]:0))
-const node=(i,j)=>({x:(i-(columns-1)/2)*step-54,z:253-(j-(rows-1)/2)*step,h:survey[j*columns+i]/10})
+const [offset]=meta.sections.heights, {columns:wide,rows:deep,step}=meta, steps=[]
+for(let k=0;k<wide*deep;k++) steps.push(raw.readInt16LE(start+offset+k*2)+(k%wide?steps[k-1]:0))
+// tools/rim.py adds a strip from the same terrain model on every side.
+const rim=JSON.parse(read('src/data/towns/geretsried-rim.json')), columns=wide+rim.west+rim.east, rows=deep+rim.south+rim.north
+const survey=rim.rows.flatMap((row,j)=>row.length===columns?row:[...row.slice(0,rim.west),...steps.slice((j-rim.south)*wide,(j-rim.south+1)*wide),...row.slice(rim.west)])
+assert.equal(survey.length,columns*rows)
+const node=(i,j)=>({x:(i-rim.west-(wide-1)/2)*step-54,z:253-(j-rim.south-(deep-1)/2)*step,h:survey[j*columns+i]/10})
 const edge=(side,k)=>Math[side](...tiles.map(t=>t.at[k]))*size+(side==='min'?-size/2:size/2)
 const west=edge('min',0), north=edge('min',1), east=edge('max',0), south=edge('max',1)
 const made=({x,z})=>names.levelled.some(([a,b,c,d])=>x>=a && x<=c && z>=b && z<=d)
@@ -66,7 +70,7 @@ assert.ok(below>10,'Cars should use the garage')
 
 // ---- Triangles ----
 const city=allocate(8*1024*1024), ends=allocate(4), borders=new Map
-const lying=new Set([M.ground,M.road,M.drive,M.asphalt,M.marking,M.concrete,M.path_asphalt,M.path_slabs,M.path_gravel,M.granite,M.bicycle_mark])
+const lying=new Set([M.ground,M.road,M.drive,M.asphalt,M.marking,M.concrete,M.path_asphalt,M.path_slabs,M.path_gravel,M.granite,M.bicycle_mark,M.river])
 let pieces=0, walls=0, dug=0, bare=0
 for(const {at:[column,row],data} of tiles){
   const records=fill(input,read(data)), home=column===0 && row===0?1:0

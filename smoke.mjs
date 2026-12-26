@@ -203,7 +203,7 @@ if(!process.argv[2]){
  })
  await new Promise(done=>server.listen(0,'127.0.0.1',done))
  const site=`http://127.0.0.1:${server.address().port}/`, tiles=JSON.parse(await readFile(new URL('./tiles.json',import.meta.url)))
- const [west,north,east,south]=extent(tiles), detailed=new Set(tiles.slice(1).flatMap(t=>[t.data,t.photo,t.ground,t.traffic]).map(n=>'/'+n))
+ const [west,north,east,south]=extent(tiles), detailed=new Set(tiles.slice(1).flatMap(t=>[t.data,t.photo,t.ground,t.traffic,t.signs]).filter(Boolean).map(n=>'/'+n))
  const data=(page,name)=>page.evaluate(name=>Number(document.body.dataset[name]),name)
  const all=page=>page.waitForFunction(()=>document.body.dataset.tiles,null,{timeout:60000})
  async function visit(width,options={},prepare){
