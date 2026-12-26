@@ -302,7 +302,7 @@ fn planters() -> [f32; 26] {
     [128.4,-104.6, 119.6,-94.8, 125.2,-91.2, 106.6,-77.4, 92.4,-72.2, 90.4,-60.4, 99.4,-41.0, 157.6,-117.4, 131.0,-131.0, 109.6,-149.0,
      43.4,-19.2, 179.0,-101.0, 88.0,-163.6]
 }
-fn centre(mut dst:[f32],mut n:u64) {
+fn centre(mut dst:[f32],mut n:u64,relief:[f32]) {
     let tubs = planters()
     for k in 0..13 {
         let x = tubs[k*2]
@@ -325,7 +325,9 @@ fn centre(mut dst:[f32],mut n:u64) {
     bed(mut dst,mut n,102.2,-153.8,5.6,1.7)
     bed(mut dst,mut n,122.8,-138.6,5.8,1.7)
     bed(mut dst,mut n,165.6,-108.4,4.6,1.8)
+    let from = n
     basin(mut dst,mut n)
+    level(mut dst,from,n,height(relief,145.6,-120.8))
     // Café terrace with large parasols.
     for k in 0..4 {
         let x = 100.6+k.to_f32()*2.95
@@ -337,7 +339,9 @@ fn centre(mut dst:[f32],mut n:u64) {
     // Ice cream cafe on the pavement of Martin-Luther-Weg.
     for k in 0..6 { table(mut dst,mut n,69.4+k.to_f32()*1.75,-5.0+k.to_f32()*1.33,MAT_VIOLET) }
     // Long glass canopy over the shop windows of the Aldi block.
+    from = n
     awning(mut dst,mut n,103.6,-161.9,191.0,-96.4)
+    level(mut dst,from,n,height(relief,147.3,-129.1))
     // Bicycle hoops in front of it.
     for k in 0..12 {
         let t = 40.0+k.to_f32()*1.05+(k/6).to_f32()*6.0
@@ -374,7 +378,9 @@ fn centre(mut dst:[f32],mut n:u64) {
     playground(mut dst,mut n)
     parking_bays(mut dst,mut n)
     // The big red S on the brick wall is reduced to a plain red panel.
+    from = n
     block(mut dst,mut n,159.0,-92.0,0.61,-0.79,0.0,0.15,0.55,0.08,7.6,9.6,MAT_RED)
+    level(mut dst,from,n,height(relief,159.0,-92.0))
 }
 fn marker(mut dst:[f32],mut n:u64,x:f32,z:f32) {
     body(mut dst,mut n,x,z,0.86,0.5,0.03,0.06,0.0,0.72,MAT_IVORY)
@@ -417,7 +423,7 @@ fn basin(mut dst:[f32],mut n:u64) {
         let j = (k+1)%7
         let a = p(e[k*2],0.0,e[k*2+1])
         let b = p(e[j*2],0.0,e[j*2+1])
-        quad(mut dst,mut n,shrink(cx,cz,a,1.0,0.0),shrink(cx,cz,b,1.0,0.0),shrink(cx,cz,b,1.0,0.46),shrink(cx,cz,a,1.0,0.46),MAT_STONE)
+        quad(mut dst,mut n,shrink(cx,cz,a,1.0,-0.3),shrink(cx,cz,b,1.0,-0.3),shrink(cx,cz,b,1.0,0.46),shrink(cx,cz,a,1.0,0.46),MAT_STONE)
         quad(mut dst,mut n,shrink(cx,cz,a,1.0,0.46),shrink(cx,cz,b,1.0,0.46),shrink(cx,cz,b,0.88,0.46),shrink(cx,cz,a,0.88,0.46),MAT_STONE)
         quad(mut dst,mut n,shrink(cx,cz,a,0.88,0.46),shrink(cx,cz,b,0.88,0.46),shrink(cx,cz,b,0.88,0.2),shrink(cx,cz,a,0.88,0.2),MAT_STONE)
         vertex(mut dst,mut n,p(cx,0.33,cz),MAT_WATER)

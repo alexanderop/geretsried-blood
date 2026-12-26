@@ -45,7 +45,7 @@ fn garlands(mut dst:[f32],mut n:u64) {
 
 // Geraniums in the window boxes and tubs, and the jugs of the water carriers.
 @export("blooms")
-pub fn blooms(mut dst:[f32]) -> u32 {
+pub fn blooms(mut dst:[f32],relief:[f32]) -> u32 {
     let n:u64 = 0
     for i in 0..11 {
         let d = if i == 10 { 0.0 } else { bay(i) }
@@ -60,6 +60,8 @@ pub fn blooms(mut dst:[f32]) -> u32 {
             flower(mut dst,mut n,x+t*0.515+out*0.857,y,z-t*0.857+out*0.515,f,k)
         }
     }
+    // The boxes hang on the Rathaus, whose floor is at height 0.
+    let boxes = n
     for j in 0..3 {
         let c = front(if j == 0 { -11.2 } else { 10.1+6.3*(j-1).to_f32() },4.1,0.0)
         for k in 0..170 {
@@ -84,6 +86,7 @@ pub fn blooms(mut dst:[f32]) -> u32 {
         row(mut dst,mut n,c.x-0.05,c.y+2.03,c.z+0.16,1.0,0.0,0.17,0.5,7.0)
         row(mut dst,mut n,c.x-0.05,c.y+2.20,c.z+0.16,1.0,0.0,0.09,0.5,7.0)
     }
+    raise(mut dst,boxes,n,relief)
     (n/8).to_u32()
 }
 fn flower(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,f:f32,k:u64) {

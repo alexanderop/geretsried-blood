@@ -25,7 +25,7 @@ motion starts paused and replaces flights and fades with cuts.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model consists of nine 440 m square tiles with flattened ground, 1320 × 1320 m in all, the first centred near the Rathaus.
+- The model consists of nine 440 m square tiles on the surveyed ground, 1320 × 1320 m in all, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars follow closed
@@ -50,7 +50,7 @@ pnpm check
 ```
 
 The check runs Blood tests, crops the district, compiles the engine, bundles the
-offline file, compares the geometry with its snapshot, follows the traffic and visits every flight, control and lighting at desktop and phone widths.
+offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
@@ -86,13 +86,13 @@ To add a tile, for example 2,1:
 
 The website shows the centre first and then loads the other tiles listed in `tiles.json`.
 A tile that fails to load is left out. `Geretsried.html` contains the centre only.
-Ground is flat everywhere, although the survey includes heights.
+The ground heights of all tiles are in one file, `heights.bin`, which `Geretsried.html` contains as well.
 
 Neighbouring tiles must agree along their border. `crop.py` therefore looks at a whole house on
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours. After adding a tile, also do the ground maps of the tiles beside it again.
 
-In tiles other than 0,0 the buildings, roofs, roads, trees and paths are surveyed or mapped.
+In tiles other than 0,0 the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. This also goes for the lamps along the B11 outside the town and for schools
 and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
@@ -113,7 +113,8 @@ entry times are invented. All other new streets have parked cars but no traffic 
   bicycles and the people on the paths.
 - `engine/details.blood` owns doors, balconies, street furniture, solar rows, dormers, the
   water basin and the paving bands of the new centre.
-- `engine/camera.blood` owns the camera, flights and clearance over roofs.
+- `engine/relief.blood` owns the ground heights and puts everything on them.
+- `engine/camera.blood` owns the camera, flights and clearance over roofs and slopes.
 - `laeden.svg` holds the shop names. `crop.py` generates it from the place index.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
@@ -123,6 +124,31 @@ entry times are invented. All other new streets have parked cars but no traffic 
   `controls.js` mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
+
+## Hills and slopes
+
+The survey has a ground height every 20 m, rounded to 10 cm. `crop.py` writes those of the map to
+`heights.bin`, measured from the Rathaus square. Between them the ground is two flat triangles per
+cell. Inside the map it rises 59 m, nearly all of it in the wooded slope west of the B11.
+
+Everything is built as if the ground were level at height 0, and is put on the ground in one place,
+`engine/relief.blood`:
+
+- Roads, paths, paint, fences and street furniture follow the ground. Their triangles are cut where the
+  ground bends, so that a road neither floats nor sinks.
+- A house stays level. It is dug in by about 40 cm at most and shows its foundation on the lower side.
+- Cars, bicycles, people and plants get the height below them. Cars and bicycles tilt with the slope.
+- Colours and patterns in the shaders use the height above the ground, so they look the same everywhere.
+
+`height()` in `relief.blood`, `ground()` in `light.glsl` and `ground_at()` in `crop.py` must stay the same.
+
+The survey flight saw the new centre as a building site, with a pit 3 m deep and a heap of soil 5 m high.
+There and around the Rathaus the heights are not surveyed: the ground runs evenly between the heights around
+the two areas listed under `levelled` in `names.json`. This concerns 48 of the 4,624 heights.
+Cuttings, walls and kerbs finer than 20 m are missing. Which side of a house is dug in is a rule, not a survey.
+
+`relief.test.mjs` compares the slopes with the survey and measures cars, people, plants, surfaces, walls and
+the borders between tiles against the ground.
 
 ## Ground
 
@@ -154,7 +180,7 @@ A larger photo is loaded onto the graphics card before it is needed and removed 
 
 ## Shared numbers
 
-`names.json` holds the numbers that several languages use: the tile size and list, surface
+`names.json` holds the numbers that several languages use: the tile size and list, levelled areas, surface
 materials, survey records and street furniture. `names.py` turns it into `engine/names.blood`,
 `names.glsl` and `host/names.js`. `crop.py` and the tools read it directly. A material called
 `fence` is `MAT_FENCE` in Blood and GLSL, a record `tree` is `REC_TREE`, or `R.tree` in Python.
@@ -168,7 +194,7 @@ not used. After an intended change run `node geometry.test.mjs --update` and com
 Shaders are not covered: compare the screenshots of `smoke.mjs`.
 
 Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
-under ODbL. Buildings and tree survey derived from
+under ODbL. Ground heights, buildings and tree survey derived from
 [Bayerische Vermessungsverwaltung](https://geodaten.bayern.de/opengeodata/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data cropped,
 reprojected to local coordinates, simplified and styled for this simulation.

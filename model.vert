@@ -1,15 +1,10 @@
-#version 300 es
-precision highp float;
-precision highp int;
 // Trees and cars: one prototype mesh, one row per copy (see engine/models.blood).
 layout(location=0) in vec3 vertex;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 surface;
 layout(location=3) in vec4 rowA;
 layout(location=4) in vec4 rowB;
-uniform mat4 camera, sun;
-uniform vec3 eye;
-uniform float clock;
+uniform mat4 camera;
 uniform bool vehicle;
 out vec3 pos, bend, local, light;
 out vec2 uv;
@@ -50,8 +45,16 @@ void main(){
             v.y+=.012*sin(clock*4.+v.x*5.+v.z*4.)*uv.x;
         }
     }
-    pos=vec3(rowA.x+ahead.x*v.x+side.x*v.z,rowA.y+v.y,rowA.z+ahead.y*v.x+side.y*v.z);
+    pos=vec3(rowA.x+ahead.x*v.x+side.x*v.z,v.y,rowA.z+ahead.y*v.x+side.y*v.z);
+    lift=rowA.y;
+    // Vehicles stand on the slope with every wheel, plants only with their foot: they grow upright.
+    // From further away nobody can see the difference.
+    if(vehicle || part==7){
+        float own=ground(rowA.xz);
+        pos.y+=rowA.y-own;
+        lift=vehicle && away<120.?ground(pos.xz):own;
+    }else if(v.y<1.5 && away<80.) lift=mix(lift+ground(pos.xz)-ground(rowA.xz),lift,max(v.y,0.)/1.5);
     bend=vec3(ahead.x*n.x+side.x*n.z,n.y,ahead.y*n.x+side.y*n.z);
-    gl_Position=camera*vec4(pos,1.);
-    light=(sun*vec4(pos,1.)).xyz*.5+.5;
+    gl_Position=camera*vec4(raised(pos),1.);
+    light=(sun*vec4(raised(pos),1.)).xyz*.5+.5;
 }

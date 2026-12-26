@@ -1,6 +1,7 @@
 """Offline crop of Geretsried's survey into fixed-size records for Wasm, one file per map tile."""
 from pathlib import Path
 import gzip, json, struct, math
+from itertools import accumulate, product
 from html import escape
 from types import SimpleNamespace
 from names import names
@@ -29,6 +30,36 @@ def read(name, planes):
     vals = struct.unpack_from("<" + str(n) + {"u1":"B","i2":"h","u2":"H"}[typ], raw, end+start)
     return iter(zip(*(vals[i:i+n//planes] for i in range(0,n,n//planes))))
 
+# Ground heights: the survey has one every 20 m, stored as the step from the western neighbour.
+# heights.bin holds those of the map as numbers above the Rathaus square, from the north-west corner.
+STEP, WIDE, DEEP = meta["step"], meta["columns"], meta["rows"]
+columns, rows = [[at[k] for at in TILES] for k in (0,1)]
+FIRST_X, FIRST_Z = -(WIDE-1)*STEP/2-54, 253-(DEEP-1)*STEP/2
+first, last = [[edge(k)*TILE+side*(HALF+STEP) for k in (columns, rows)] for edge, side in ((min,-1), (max,1))]
+left, top = math.floor((first[0]-FIRST_X)/STEP), math.floor((first[1]-FIRST_Z)/STEP)
+right, bottom = math.ceil((last[0]-FIRST_X)/STEP), math.ceil((last[1]-FIRST_Z)/STEP)
+steps = [v for v, in read("heights", 1)]
+survey = [list(accumulate(steps[j*WIDE:(j+1)*WIDE])) for j in range(DEEP)]
+heights = [[survey[DEEP-1-j][i]/10 for i in range(left, right+1)] for j in range(top, bottom+1)]
+WEST, NORTH = FIRST_X+left*STEP, FIRST_Z+top*STEP
+def ground_at(x, z):
+    """Height of the ground, on the same two triangles per cell as height() in engine/relief.blood."""
+    s, t = min(max((x-WEST)/STEP, 0), right-left-.001), min(max((z-NORTH)/STEP, 0), bottom-top-.001)
+    i, j = int(s), int(t)
+    s, t = s-i, t-j
+    a, b, c, d = heights[j][i], heights[j][i+1], heights[j+1][i], heights[j+1][i+1]
+    return a+s*(b-a)+t*(d-b) if s > t else a+t*(c-a)+s*(d-c)
+# The survey flight saw the new centre as a building site, with a pit 3 m deep and a heap of soil.
+# There, and under the Rathaus, the ground runs evenly between the heights around it.
+levelled = [(i, j) for j in range(len(heights)) for i in range(len(heights[0])) for x, z in [(WEST+i*STEP, NORTH+j*STEP)]
+            if any(a <= x <= c and b <= z <= d for a, b, c, d in names["levelled"])]
+for _ in range(400):
+    for i, j in levelled: heights[j][i] = (heights[j][i-1]+heights[j][i+1]+heights[j-1][i]+heights[j+1][i])/4
+square = ground_at(18.6, 10.3)
+heights = [[h-square for h in row] for row in heights]
+flat = [h for row in heights for h in row]
+(root/"heights.bin").write_bytes(struct.pack(f"<{6+len(flat)}f", WEST, NORTH, STEP, len(heights[0]), min(flat), max(flat), *flat))
+
 data = bytearray()
 def emit(*values):
     data.extend(struct.pack("<10f", *values, *([0]*(10-len(values)))))
@@ -36,6 +67,10 @@ def emit(*values):
 def hang(kind, x, z, *rest):
     """Emit something that is fixed to a wall, if it stands on this tile or reaches onto it."""
     if away(x, z) < HALF+3: emit(kind, x, z, *rest)
+
+def stand(floor):
+    """Everything on a building that follows is measured from this height, its ground floor."""
+    emit(R.floor, floor)
 
 def local(x,y):
     return x-54, 253-y
@@ -204,9 +239,9 @@ def outline(faces):
         if not inside(x+nx*.3, z+nz*.3): yield ax, az, bx, bz, nx, nz, top
 
 def roof_at(x, z):
-    """Height of the highest survey roof above a point."""
-    best = 0
-    for _, faces, *_ in standing:
+    """Height of the highest survey roof above a point, measured from the floor of that house, and the house."""
+    best = 0, None
+    for i, faces, *_ in standing:
         for f in faces:
             a, b, c = f[:3], f[3:6], f[6:]
             if upright(f) or not covers((a, b, c), x, z): continue
@@ -214,7 +249,7 @@ def roof_at(x, z):
             if abs(d) < 1e-6: continue
             u = ((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d
             v = ((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d
-            best = max(best, u*a[1]+v*b[1]+(1-u-v)*c[1])
+            best = max(best, (u*a[1]+v*b[1]+(1-u-v)*c[1], i))
     return best
 
 def toward_road(x, z):
@@ -236,7 +271,7 @@ for column, row in TILES:
     corners = read("buildingVertices",3)
     indices = read("buildingIndices",1)
     houses = trees = roads = 0
-    standing, footprints, streets = [], [], []
+    standing, footprints, streets, ground_floor = [], [], [], {}
     hall_found = False
     for i, ((nv,nt),(x,y,z)) in enumerate(zip(read("buildingCounts",2),read("buildingOrigins",3))):
         pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(corners) for _ in range(nv))]
@@ -247,6 +282,12 @@ for column, row in TILES:
         near = use or min(away(a,b) for a,b,_ in pts) < HALF+30
         owner = tile_of(sum(p[0] for p in pts)/nv, sum(p[1] for p in pts)/nv)
         low = min(p[2] for p in pts) + 2
+        # A house stands level. On a slope it is dug in a little, and its walls reach down on the other side.
+        soil = [ground_at(a,b) for a,b,_ in pts] if near else [0]
+        floor = 0 if i == hall["building"] else max(sum(soil)/len(soil), max(soil)-.35)
+        # The ground can be lower between two corners than at both.
+        span = [(min(axis), max(axis)) for axis in list(zip(*pts))[:2]]
+        deepest = min(-2, min(ground_at(*(a+(b-a)*t/8 for (a, b), t in zip(span, at))) for at in product(range(9), repeat=2))-floor-.5) if near else -2
         idx = 0
         houses += use
         faces = []
@@ -258,7 +299,7 @@ for column, row in TILES:
             for j in range(3):
                 idx += next(indices)[0]
                 a,b,c = pts[idx]
-                face.extend((a,c-low,b))
+                face.extend((a,c-low if c-low > -1.9 else deepest,b))
             if use and i in walls:
                 # Ground-floor wall edges, for hanging shop signs.
                 foot = [(face[j], face[j+2]) for j in (0,3,6) if face[j+1] < 0.3]
@@ -270,6 +311,7 @@ for column, row in TILES:
         seed = .99999 if i==hall["building"] else house_seed(i) if i in STYLES else .965 if height < 3.4 else house_seed(i)
         if near: footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
         if not use: continue
+        stand(floor)
         for m, face in tag(faces, seed):
             # Joints between survey blocks show as slim walls on top of roofs: keep them plain.
             low_edge = min(face[1::3])
@@ -278,15 +320,18 @@ for column, row in TILES:
         if i != hall["building"] and height > 2.2: roof_edges(faces)
         if cut: section([piece for face in faces for piece in clipped(face)])
         standing.append((i, faces, height, owner))
+        ground_floor[i] = floor
         if 4.5 < height < 16 and seed < .70: chimneys(faces, i)
     # Karl-Lederer-Platz 7 was finished after the survey. The front block has the outline mapped in
     # OpenStreetMap, the one behind follows Google's satellite image. Heights are estimates.
     for i, height, ring in ((9001, 12.9, [(63.3,-63.4),(56.1,-50.7),(46.9,-56.0),(54.2,-68.7)]), (9002, 9.8, [(44.6,-70.2),(38.4,-59.4),(26.6,-66.2),(32.8,-77.0)])) if home else ():
         faces = []
         for (ax, az), (bx, bz) in zip(ring, ring[1:]+ring[:1]):
-            faces += [[ax,0,az, bx,0,bz, bx,height,bz], [bx,height,bz, ax,height,az, ax,0,az]]
+            faces += [[ax,-1,az, bx,-1,bz, bx,height,bz], [bx,height,bz, ax,height,az, ax,-1,az]]
         a, b, c, d = ([x, height, z] for x, z in ring)
         faces += [a+b+c, c+d+a]
+        ground_floor[i] = sum(ground_at(*q) for q in ring)/4
+        stand(ground_floor[i])
         for m, face in tag(faces, house_seed(i)): emit(m, *face)
         roof_edges(faces)
         standing.append((i, faces, height, (0,0)))
@@ -333,7 +378,7 @@ for column, row in TILES:
     planted = [(x, z) for x, z in (struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == R.tree)]
     for q in details["trees"] if home else ():
         x, z = local(*q)
-        if all(math.dist((x, z), t) > 3 for t in planted) and roof_at(x, z) == 0: emit(R.tree, x, z, 6.5, 0); trees += 1
+        if all(math.dist((x, z), t) > 3 for t in planted) and roof_at(x, z)[0] == 0: emit(R.tree, x, z, 6.5, 0); trees += 1
 
     # Doors, garage doors and balconies hang on the surveyed walls.
     def free(x, z, own):
@@ -347,6 +392,7 @@ for column, row in TILES:
         open_walls = [w for w in walls_out if size(w) > 2.4 and free(middle(w)[0]+w[4]*1.5, middle(w)[1]+w[5]*1.5, i)]
         if not open_walls: continue
         facing = lambda w: toward_road(*middle(w))
+        stand(ground_floor[i])
         if height < 5.2:
             # A garage opens to the side with a drive: short and close to a street.
             w = min(open_walls, key=lambda w: facing(w)[0]*1.0+size(w)*.4-4*max(0, facing(w)[1]*w[4]+facing(w)[2]*w[5]))
@@ -384,6 +430,7 @@ for column, row in TILES:
     for i, faces, height, _ in standing if home else ():
         c = [sum(f[k] for f in faces)/len(faces) for k in (0,2)]
         if not (height > 11 and c[0] > 30 and c[1] < -185): continue
+        stand(ground_floor[i])
         for w in outline(faces):
             n = int(math.dist(w[:2], w[2:4])/5.2)
             if w[4]*-.61+w[5]*.79 < .8 or not free((w[0]+w[2])/2+w[4]*2, (w[1]+w[3])/2+w[5]*2, i): continue
@@ -433,16 +480,16 @@ for column, row in TILES:
         for k in range(count):
             t = k/(count-1)
             x, z = a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
-            y = min(roof_at(x+u*half*s, z+v*half*s) for s in (-1,0,1))
-            if y > 3: emit(R.solar, x, y, z, u, v, half)
+            y, i = min(roof_at(x+u*half*s, z+v*half*s) for s in (-1,0,1))
+            if y > 3: stand(ground_floor[i]); emit(R.solar, x, y, z, u, v, half)
     # Dormers of the Rathaus wing, traced from DOP20.
     for x, z, fx, fz in [(-25.3,-6.2,-.5,.86),(-21.6,-3.8,-.5,.86),(-17.6,-1.5,-.5,.86),(-13.8,.9,-.5,.86),(-9.8,3.2,-.5,.86),(-6.3,5.4,-.5,.86),(-2.4,7.6,-.5,.86),
                          (-21.3,-14.2,.5,-.86),(-17.6,-12,.5,-.86),(-13.9,-9.7,.5,-.86),(-10,-7.4,.5,-.86),(-6.4,-5.2,.5,-.86),(-2.6,-2.9,.5,-.86),(1.2,-.6,.5,-.86)] if home else ():
-        y = roof_at(x, z)
-        if y > 6: emit(R.dormer, x, y, z, fx, fz)
+        y, i = roof_at(x, z)
+        if y > 6: stand(ground_floor[i]); emit(R.dormer, x, y, z, fx, fz)
     for x, z, half in ((-22,-8.6,3.2),(-8.6,-1,5.6)) if home else ():
-        y = roof_at(x, z)
-        if y > 6: emit(R.rooflight, x, y, z, .86, .5, half)
+        y, i = roof_at(x, z)
+        if y > 6: stand(ground_floor[i]); emit(R.rooflight, x, y, z, .86, .5, half)
     gardens = source/"geretsried-gardens.json"
     if gardens.exists():
         for x, z, turn, kind in json.loads(gardens.read_text())["rows"]:
@@ -470,6 +517,7 @@ for column, row in TILES:
         if spot is None or spot[0] > 25 or not holds(*spot[1:3]): continue
         if len(cells) == 64: raise ValueError("The sign atlas is full")
         k = len(cells)
+        stand(ground_floor[p["building"]])
         emit(R.shop, *spot[1:5], k, spot[5])
         name = p["name"]
         width = max(1.0, spot[5])

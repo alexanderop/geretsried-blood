@@ -179,7 +179,7 @@ fn hedge_block(mut dst:[f32],mut n:u64,thin:u64,grow:f32) {
     }
 }
 @export("hedges")
-pub fn hedges(src:[f32],mut dst:[f32],home:i32) -> u32 {
+pub fn hedges(src:[f32],mut dst:[f32],relief:[f32],home:i32) -> u32 {
     let n:u64 = 0
     // Garden hedges beside the residential streets, from tools/gardens.py.
     for k in 0..src.len()/10 {
@@ -193,11 +193,15 @@ pub fn hedges(src:[f32],mut dst:[f32],home:i32) -> u32 {
         }
         if src[i] == REC_GARDEN && src[i+5] == GARDEN_HEDGE { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
     }
-    if home == 0 { return (n/8).to_u32() }
+    if home == 0 {
+        raise(mut dst,0,n,relief)
+        return (n/8).to_u32()
+    }
     hedge_line(mut dst,mut n,[-86.0f32,2.4,-60.0,15.2,-39.3,24.9,-24.0,32.2,-14.0,36.9])
     hedge_line(mut dst,mut n,[66.4f32,72.9,74.8,76.6,99.4,88.6,140.0,105.9,176.0,121.2,218.0,140.5])
     hedge_line(mut dst,mut n,[-65.0f32,68.9,-17.6,98.0])
     hedge_line(mut dst,mut n,[-69.8f32,87.1,-41.0,105.4])
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 fn hedge_line(mut dst:[f32],mut n:u64,pts:[f32]) {
@@ -318,7 +322,7 @@ fn passers(mut dst:[f32],mut n:u64,seconds:f32,bikes:bool) {
     }
 }
 @export("bikes")
-pub fn bikes(mut dst:[f32],seconds:f32) -> u32 {
+pub fn bikes(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     let n:u64 = 0
     passers(mut dst,mut n,seconds,true)
     // Parked at the mapped stands and the Rathaus.
@@ -336,6 +340,7 @@ pub fn bikes(mut dst:[f32],seconds:f32) -> u32 {
         let c = front(near[k*2],near[k*2+1],0.0)
         row(mut dst,mut n,c.x,0.09,c.z,0.515,-0.857,0.0,(430+k).to_f32(),0.0)
     }
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 

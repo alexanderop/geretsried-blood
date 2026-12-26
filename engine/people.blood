@@ -3,7 +3,7 @@ namespace isar
 // One loop on either side keeps the middle open for the camera. Spacing
 // stays constant within each loop, including the turns at the two ends.
 @export("people")
-pub fn people(mut dst:[f32],seconds:f32) -> u32 {
+pub fn people(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     let n:u64 = 0
     for j in 0..58 {
         let sign = (j%2).to_f32()*2.0-1.0
@@ -32,5 +32,6 @@ pub fn people(mut dst:[f32],seconds:f32) -> u32 {
         row(mut dst,mut n,c.x,c.y,c.z,0.857,0.515,0.24+k.to_f32()*0.5,(200+k).to_f32(),0.0)
     }
     passers(mut dst,mut n,seconds,false)
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }

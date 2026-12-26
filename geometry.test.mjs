@@ -12,10 +12,21 @@ const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(60), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
+const heights=readFileSync(at('heights.bin')), relief=allocate(heights.length/4)
+new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
 const now={}, seen=new Set
 const paint=(block,floats)=>{
   const f=view(block,floats)
-  for(let i=3;i<floats;i+=4) seen.add(Math.floor(f[i])>=1000?materials.building:Math.floor(f[i]))
+  for(let i=3;i<floats;i+=5) seen.add(Math.floor(f[i])>=1000?materials.building:Math.floor(f[i]))
+}
+// Area from above of each material.
+const measure=(block,floats)=>{
+  const f=view(block,floats), kinds=new Map
+  for(let i=0;i<floats;i+=15){
+    const kind=Math.floor(f[i+3]), sum=kinds.get(kind)??0
+    kinds.set(kind,sum+Math.abs((f[i+5]-f[i])*(f[i+12]-f[i+2])-(f[i+7]-f[i+2])*(f[i+10]-f[i]))/2)
+  }
+  return kinds
 }
 // Rows that differ are reported by name with their size, the hash shows the rest.
 const note=(name,block,floats)=>{
@@ -26,18 +37,21 @@ for(const {at:[column,row],data} of tiles){
   const raw=readFileSync(at(data)), records=[survey[0],raw.length/4], name=`tile ${column},${row} `, home=column===0 && row===0?1:0
   if(raw.length/4>survey[1]) throw Error(data+' overflows the survey buffer')
   new Uint8Array(e.memory.buffer,survey[0],raw.length).set(raw)
-  const floats=e.mesh(...records,...city,column,row)*4
+  const floats=e.mesh(...records,...city,...relief,column,row)*5
   note(name+'mesh',city,floats)
   paint(city,floats)
-  // The host draws a copy that is sorted from coarse to fine.
-  const copy=[city[0]+floats*4,floats]
-  e.sorted(city[0],floats,...copy,...ends)
-  note(name+'sorted',copy,floats)
+  // The host draws a copy that is sorted from coarse to fine and cut where the ground bends.
+  const copy=[city[0]+floats*4,city[1]-floats]
+  e.sorted(city[0],floats,...copy,...ends,...relief)
+  const sorted=view(ends)[2]*5
+  note(name+'sorted',copy,sorted)
   note(name+'levels',ends,3)
-  if(view(ends)[2]*4!==floats) throw Error(name+'loses triangles when sorted')
-  note(name+'plants',rows,e.plants(...records,...rows)*8)
-  note(name+'hedges',rows,e.hedges(...records,...rows,home)*8)
-  note(name+'parked',rows,e.parked(...records,...rows,home)*8)
+  // Cutting changes the number of triangles, but not their area seen from above.
+  const flat=measure(city,floats), cut=measure(copy,sorted)
+  for(const [kind,area] of flat) if(!(Math.abs(area-cut.get(kind))<area*1e-3+.01)) throw Error(`${name}loses triangles of ${kind} when sorted`)
+  note(name+'plants',rows,e.plants(...records,...rows,...relief)*8)
+  note(name+'hedges',rows,e.hedges(...records,...rows,...relief,home)*8)
+  note(name+'parked',rows,e.parked(...records,...rows,...relief,home)*8)
   // Bounds of the loaded tiles, here just this one (see area() in camera.blood).
   const s=view(state)
   s.fill(0)
@@ -45,12 +59,12 @@ for(const {at:[column,row],data} of tiles){
   view(field).fill(0)
   view(grid).fill(0)
   e.lighting(...records,...bytes(field),...state)
-  e.roofs(...records,...bytes(grid),...state)
+  e.roofs(...records,...bytes(grid),...state,...relief)
   note(name+'lighting',field,field[1])
   note(name+'roofs',grid,grid[1])
   for(const action of [0,5,6,7,11]){
-    e.view(...state,...bytes(grid),1.6,0,action,1,0,0)
-    e.view(...state,...bytes(grid),1.6,1,4,1,0,0)
+    e.view(...state,...bytes(grid),...relief,1.6,0,action,1,0,0)
+    e.view(...state,...bytes(grid),...relief,1.6,1,4,1,0,0)
     note(name+'view '+action,state,state[1])
   }
 }
@@ -61,15 +75,15 @@ const whole=view(state)
 for(const mode of [0,1]){
   whole.fill(0)
   whole[46]=Math.min(...across)-size/2;whole[47]=Math.min(...down)-size/2;whole[49]=Math.max(...across)+size/2;whole[50]=Math.max(...down)+size/2
-  e.view(...state,...bytes(sky),1.6,0,0,1,0,mode)
+  e.view(...state,...bytes(sky),...relief,1.6,0,0,1,0,mode)
   note('whole map view '+mode,state,state[1])
 }
 for(let kind=0;kind<=34;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
-note('produce',rows,e.produce(...rows)*8)
-note('blooms',rows,e.blooms(...rows)*8)
+note('produce',rows,e.produce(...rows,...relief)*8)
+note('blooms',rows,e.blooms(...rows,...relief)*8)
 for(const seconds of [0,17.3,59.5,1234.5]){
-  for(const name of ['cars','people','bikes']) note(`${name} at ${seconds}`,rows,e[name](...rows,seconds)*8)
-  const floats=e.signals(...rows,seconds)*4
+  for(const name of ['cars','people','bikes']) note(`${name} at ${seconds}`,rows,e[name](...rows,...relief,seconds)*8)
+  const floats=e.signals(...rows,...relief,seconds)*5
   note(`signals at ${seconds}`,rows,floats)
   paint(rows,floats)
 }

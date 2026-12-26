@@ -18,15 +18,17 @@ from names import names
 TILE, MAT = names["tile"], names["materials"]
 SIZE = 2200
 METRE = SIZE/TILE
-# The engine's mesh of one tile: x, y, z and material per vertex.
+# The engine's mesh of one tile: x, height above the ground, z and material per vertex.
 DUMP = """
 import {readFileSync} from 'node:fs'
 const [file,column,row]=process.argv.slice(1), {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync('city.wasm'))
 e.__wasm_call_ctors?.()
 const raw=readFileSync(file), input=e.blood_alloc(raw.length,16), size=8*1024*1024, out=e.blood_alloc(size*4,16)
 new Uint8Array(e.memory.buffer,input,raw.length).set(raw)
-const n=e.mesh(input,raw.length/4,out,size,+column,+row)
-process.stdout.write(new Uint8Array(e.memory.buffer,out,n*16))
+const heights=readFileSync('heights.bin'), relief=e.blood_alloc(heights.length,16)
+new Uint8Array(e.memory.buffer,relief,heights.length).set(heights)
+const n=e.mesh(input,raw.length/4,out,size,relief,heights.length/4,+column,+row)
+process.stdout.write(new Uint8Array(e.memory.buffer,out,n*20))
 """
 def smooth(a, metres): return nd.gaussian_filter(a.astype("f4"), metres*METRE)
 def drop_small(mask, metres2):
@@ -54,7 +56,7 @@ def mesh(tile):
     at = tuple(tile["at"])
     if at not in meshes:
         out = subprocess.run(["node","--input-type=module","-e",DUMP,tile["data"],*map(str, at)], cwd=root, capture_output=True, check=True).stdout
-        all = np.frombuffer(out, "<f4").reshape(-1,3,4)
+        all = np.frombuffer(out, "<f4").reshape(-1,3,5)[:,:,:4]
         kind = all[:,0,3].astype(int)
         flat = (kind < names["records"]["wall"]) & ~np.isin(kind, SKIP) & (all[:,:,1].max(1) < .6)
         meshes[at] = all[(kind == MAT["building"]) | flat]

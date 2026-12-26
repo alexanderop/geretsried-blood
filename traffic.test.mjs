@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
 const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(new URL('./city.wasm',import.meta.url)))
 e.__wasm_call_ctors?.()
+const heights=readFileSync(new URL('./heights.bin',import.meta.url)), relief=[e.blood_alloc(heights.length,16),heights.length/4]
+new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
 const size=8192, out=e.blood_alloc(size*4,16)
-// Rows of eight: x, y, z, heading x, heading z, distance driven, seed, state.
+// Rows of eight: x, y (kept here as the height above the road), z, heading x, heading z, distance driven, seed, state.
 const span=seconds=>{
-  const n=e.cars(out,size,seconds), f=new Float32Array(e.memory.buffer,out,n*8), cars=[]
-  for(let i=0;i<n*8;i+=8) cars.push({x:f[i],y:f[i+1]-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6]})
+  const n=e.cars(out,size,...relief,seconds), f=new Float32Array(e.memory.buffer,out,n*8), cars=[]
+  for(let i=0;i<n*8;i+=8) cars.push({x:f[i],y:f[i+1]-e.altitude(...relief,f[i],f[i+2])-.1,z:f[i+2],u:f[i+3],v:f[i+4],seed:f[i+6]})
   return {cars,used:n*8}
 }
 // All tiles of the model.
@@ -35,7 +37,7 @@ for(let i=0;i<6000;i++){
 // Riders and walkers on the mapped paths keep clear of the cars where they cross.
 const close=new Map, riders=e.blood_alloc(size*4,16), walkers=e.blood_alloc(size*4,16)
 const people=(call,at,from,to,t)=>{
-  const n=call(at,size,t), f=new Float32Array(e.memory.buffer,at,n*8), list=[]
+  const n=call(at,size,...relief,t), f=new Float32Array(e.memory.buffer,at,n*8), list=[]
   for(let i=0;i<n*8;i+=8) if(f[i+6]>=from && f[i+6]<to) list.push({x:f[i],z:f[i+2],seed:f[i+6]})
   return list
 }
@@ -58,7 +60,7 @@ const standing=e.blood_alloc(size*4,16), scraped=new Map, still=[]
 for(const {at,data} of tiles){
   const survey=readFileSync(new URL('./'+data,import.meta.url)), input=e.blood_alloc(survey.length,16)
   new Uint8Array(e.memory.buffer,input,survey.length).set(survey)
-  const count=e.parked(input,survey.length/4,standing,size,at.join()==='0,0'?1:0)
+  const count=e.parked(input,survey.length/4,standing,size,...relief,at.join()==='0,0'?1:0)
   const rows=new Float32Array(e.memory.buffer,standing,count*8)
   for(let i=0;i<rows.length;i+=8) still.push({x:rows[i],z:rows[i+2],u:rows[i+3],v:rows[i+4]})
 }

@@ -1,0 +1,279 @@
+namespace isar
+
+// The real ground. Everything else in the engine is built as if the ground were level at height 0.
+// Here it is put onto the surveyed heights: rows, triangles and the rays of the camera.
+
+// relief is heights.bin from crop.py: west and north of the first height, step in metres,
+// heights per row, the lowest and the highest, then the heights themselves.
+const HEADER: u64 = 6
+fn lowest(relief:[f32]) -> f32 { relief[4] }
+fn highest(relief:[f32]) -> f32 { relief[5] }
+
+// Height of the ground. Each cell of the grid is two flat triangles that meet from north-west
+// to south-east. light.glsl and ground_at() in crop.py do the same.
+fn height(relief:[f32],x:f32,z:f32) -> f32 {
+    let columns = relief[3]
+    let rows = (relief.len()-HEADER).to_f32()/columns
+    let s = ((x-relief[0])/relief[2]).max(0.0).min(columns-1.001)
+    let t = ((z-relief[1])/relief[2]).max(0.0).min(rows-1.001)
+    let u = s-s.floor()
+    let v = t-t.floor()
+    let wide = columns.to_u64()
+    let k = HEADER+t.to_u64()*wide+s.to_u64()
+    let a = relief[k]
+    let d = relief[k+wide+1]
+    if u > v {
+        let b = relief[k+1]
+        return a+u*(b-a)+v*(d-b)
+    }
+    let c = relief[k+wide]
+    a+v*(c-a)+u*(d-c)
+}
+@export("altitude")
+pub fn altitude(relief:[f32],x:f32,z:f32) -> f32 { height(relief,x,z) }
+
+// Puts rows of copies onto the ground below them.
+fn raise(mut dst:[f32],from:u64,to:u64,relief:[f32]) {
+    for k in from/8..to/8 { dst[k*8+1] += height(relief,dst[k*8],dst[k*8+2]) }
+}
+// Marks vertices that belong to something rigid and level, such as a house. They all get
+// one height. Paving in front of a door still follows the ground.
+fn level(mut dst:[f32],from:u64,to:u64,floor:f32) {
+    let k = from
+    while k < to {
+        if dst[k+3].floor() != MAT_PATH_SLABS { dst[k+4] = floor }
+        k += 5
+    }
+}
+
+// ---- Triangles ----
+// A flat triangle would float over a hollow and sink into a ridge. It is therefore cut wherever
+// the ground bends: along the grid lines and along the diagonals of the cells.
+@derive(Copy)
+struct Corner { x:f32, y:f32, z:f32, u:f32, v:f32 }
+// Up to ten corners, five numbers each.
+fn corner(shape:[f32],k:u64) -> Corner { Corner { x: shape[k*5], y: shape[k*5+1], z: shape[k*5+2], u: shape[k*5+3], v: shape[k*5+4] } }
+fn keep(mut shape:[f32],mut count:u64,c:Corner) {
+    let i = count*5
+    shape[i] = c.x
+    shape[i+1] = c.y
+    shape[i+2] = c.z
+    shape[i+3] = c.u
+    shape[i+4] = c.v
+    count += 1
+}
+// Position across the lines of one family, in cells: north-south, east-west or diagonal.
+fn across(relief:[f32],family:u64,x:f32,z:f32) -> f32 {
+    let s = (x-relief[0])/relief[2]
+    let t = (z-relief[1])/relief[2]
+    if family == 0 { s } else if family == 1 { t } else { s-t }
+}
+fn between(a:Corner,b:Corner,f:f32) -> Corner {
+    Corner { x: a.x+(b.x-a.x)*f, y: a.y+(b.y-a.y)*f, z: a.z+(b.z-a.z)*f, u: a.u+(b.u-a.u)*f, v: a.v+(b.v-a.v)*f }
+}
+// Cuts a convex shape along one line. shape keeps the part beyond, below receives the rest.
+fn split(mut shape:[f32],mut count:u64,mut below:[f32],mut under:u64,relief:[f32],family:u64,line:f32) {
+    let beyond = [0.0f32; 60]
+    let over:u64 = 0
+    under = 0
+    for k in 0..count {
+        let a = corner(shape,k)
+        let b = corner(shape,(k+1)%count)
+        let p = across(relief,family,a.x,a.z)-line
+        let q = across(relief,family,b.x,b.z)-line
+        if p <= 0.0 { keep(mut below,mut under,a) }
+        if p >= 0.0 { keep(mut beyond,mut over,a) }
+        if p*q < 0.0 {
+            // The same end first from both sides, so that neighbours share the point exactly.
+            let c = if a.x < b.x || (a.x == b.x && (a.z < b.z || (a.z == b.z && a.y < b.y))) { between(a,b,p/(p-q)) } else { between(b,a,q/(q-p)) }
+            keep(mut below,mut under,c)
+            keep(mut beyond,mut over,c)
+        }
+    }
+    count = over
+    for i in 0..over*5 { shape[i] = beyond[i] }
+}
+// The lines of a family that run through a shape, as first and last.
+@derive(Copy)
+struct Lines { first:f32, last:f32 }
+fn lines(relief:[f32],family:u64,shape:[f32],count:u64) -> Lines {
+    let low:f32 = 1000000.0
+    let high:f32 = -1000000.0
+    for k in 0..count {
+        let q = across(relief,family,shape[k*5],shape[k*5+2])
+        low = low.min(q)
+        high = high.max(q)
+    }
+    Lines { first: low.floor()+1.0, last: high.ceil()-1.0 }
+}
+// Does the ground bend by more than a few millimetres below this triangle? Looks at every line
+// that crosses one of its sides. Triangles longer than a cell are always cut.
+fn bent(relief:[f32],t:[f32]) -> bool {
+    for k in 0..3 {
+        let i = k*5
+        let j = ((k+1)%3)*5
+        let dx = t[j]-t[i]
+        let dz = t[j+2]-t[i+2]
+        if dx.abs().max(dz.abs()) > relief[2] { return true }
+        let from = height(relief,t[i],t[i+2])
+        let to = height(relief,t[j],t[j+2])
+        for family in 0..3 {
+            let a = across(relief,family,t[i],t[i+2])
+            let b = across(relief,family,t[j],t[j+2])
+            let line = a.min(b).floor()+1.0
+            while line < a.max(b) {
+                let f = (line-a)/(b-a)
+                if (height(relief,t[i]+dx*f,t[i+2]+dz*f)-from-(to-from)*f).abs() > 0.004 { return true }
+                line += 1.0
+            }
+        }
+    }
+    false
+}
+// Position on a sign or across a path, from the fraction of the material (see lane()). A cut
+// falls between the corners, so the shaders get it as two numbers, packed into the same fraction.
+fn spot(m:f32) -> P {
+    let f = m-m.floor()
+    if f == 0.0 { return p(0.0,0.0,0.0) }
+    if f > 0.94 { return p(0.5,0.5,0.0) }
+    p(if f > 0.25 && f < 0.75 { 1.0 } else { 0.0 },if f > 0.5 { 1.0 } else { 0.0 },0.0)
+}
+fn marked(material:f32,u:f32,v:f32) -> f32 {
+    material+((u*63.0+0.5).floor()*1024.0+(v*1023.0+0.5).floor())/65536.0
+}
+// Draws one piece, whose corners all lie on the same flat part of the ground.
+fn piece(mut dst:[f32],mut n:u64,shape:[f32],count:u64,relief:[f32],material:f32) {
+    if count < 3 { return }
+    for k in 1..count-1 {
+        for j in 0..3 {
+            let c = corner(shape,if j == 0 { 0 } else { k+j-1 })
+            let h = height(relief,c.x,c.z)
+            // The underside of the model is level.
+            let y = if material == MAT_EDGE { c.y*(h-lowest(relief)+BASE)/BASE } else { c.y }
+            vertex(mut dst,mut n,p(c.x,y,c.z),marked(material,c.u,c.v))
+            dst[n-1] = h
+        }
+    }
+}
+fn drape(mut dst:[f32],mut n:u64,t:[f32],relief:[f32]) {
+    let shape = [0.0f32; 60]
+    let count:u64 = 0
+    for k in 0..3 {
+        let i = k*5
+        let c = spot(t[i+3])
+        keep(mut shape,mut count,Corner { x: t[i], y: t[i+1], z: t[i+2], u: c.x, v: c.y })
+    }
+    let material = t[3].floor()
+    if !bent(relief,t) {
+        piece(mut dst,mut n,shape,count,relief,material)
+        return
+    }
+    let slab = [0.0f32; 60]
+    let cell = [0.0f32; 60]
+    let half = [0.0f32; 60]
+    let wide:u64 = 0
+    let deep:u64 = 0
+    let part:u64 = 0
+    let a = lines(relief,0,shape,count)
+    loop (i: f32 = a.first) {
+        if i <= a.last { split(mut shape,mut count,mut slab,mut wide,relief,0,i) } else { take(mut slab,mut wide,shape,count) }
+        let b = lines(relief,1,slab,wide)
+        loop (j: f32 = b.first) {
+            if j <= b.last { split(mut slab,mut wide,mut cell,mut deep,relief,1,j) } else { take(mut cell,mut deep,slab,wide) }
+            let c = lines(relief,2,cell,deep)
+            loop (k: f32 = c.first) {
+                if k <= c.last { split(mut cell,mut deep,mut half,mut part,relief,2,k) } else { take(mut half,mut part,cell,deep) }
+                piece(mut dst,mut n,half,part,relief,material)
+                if k <= c.last { continue(k+1.0) }
+                break
+            }
+            if j <= b.last { continue(j+1.0) }
+            break
+        }
+        if i <= a.last { continue(i+1.0) }
+        break
+    }
+}
+fn take(mut dst:[f32],mut n:u64,src:[f32],count:u64) {
+    n = count
+    for i in 0..count*5 { dst[i] = src[i] }
+}
+// Puts triangles onto the ground, in their order.
+fn settled(mut dst:[f32],mut n:u64,t:[f32],relief:[f32]) {
+    if t[4] == FOLLOW { drape(mut dst,mut n,t,relief); return }
+    for k in 0..3 {
+        let i = k*5
+        let c = spot(t[i+3])
+        vertex(mut dst,mut n,p(t[i],t[i+1],t[i+2]),if surveyed(t[i+3]) { t[i+3] } else { marked(t[i+3].floor(),c.x,c.y) })
+        dst[n-1] = t[i+4]
+    }
+}
+
+// ---- Camera ----
+// Where a ray meets the ground. It always falls, by at least 6 cm per metre.
+fn strike(relief:[f32],r:Ray) -> P {
+    let fall = (-r.along.y).max(0.06)
+    let from = ((r.from.y-highest(relief))/fall).max(0.0)
+    let to = ((r.from.y-lowest(relief))/fall).max(from)
+    let step = (to-from)/160.0
+    let near = from
+    let far = to
+    for k in 1..161 {
+        let t = from+step*k.to_f32()
+        if above(relief,r,fall,t) <= 0.0 { far = t; break }
+        near = t
+    }
+    for k in 0..18 {
+        let t = (near+far)*0.5
+        if above(relief,r,fall,t) > 0.0 { near = t } else { far = t }
+    }
+    p(r.from.x+r.along.x*far,r.from.y-fall*far,r.from.z+r.along.z*far)
+}
+fn above(relief:[f32],r:Ray,fall:f32,t:f32) -> f32 {
+    r.from.y-fall*t-height(relief,r.from.x+r.along.x*t,r.from.z+r.along.z*t)
+}
+
+// A small piece of ground for tests: 100 m wide, with a ridge along x = 20.
+fn sample() -> [f32; 42] {
+    [-40.0,-40.0,20.0,6.0,0.0,6.0,
+     0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,3.0,6.0,2.0,2.0,
+     0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0, 0.0,1.0,2.0,6.0,2.0,2.0]
+}
+test "a road over a ridge is cut where the ground bends and keeps its area" {
+    let relief = sample()
+    let mesh = [0.0f32; 30]
+    let n:u64 = 0
+    strip(mut mesh,mut n,5.0,0.09,3.0,0.8,0.6,35.0,4.0,MAT_ROAD)
+    let dst = [0.0f32; 3000]
+    let m:u64 = 0
+    for k in 0..2 { settled(mut dst,mut m,mesh[k*15..k*15+15],relief) }
+    assert m > 60
+    let area:f32 = 0.0
+    for k in 0..m/15 {
+        let t = dst[k*15..k*15+15]
+        area += ((t[5]-t[0])*(t[12]-t[2])-(t[7]-t[2])*(t[10]-t[0])).abs()*0.5
+        // The middle of every piece lies on the ground as well as its corners.
+        let x = (t[0]+t[5]+t[10])/3.0
+        let z = (t[2]+t[7]+t[12])/3.0
+        assert ((t[4]+t[9]+t[14])/3.0-height(relief,x,z)).abs() < 0.001
+        assert (t[1]-0.09).abs() < 0.0001
+    }
+    assert (area-560.0).abs() < 0.1
+}
+test "a house stays level where the ground does not" {
+    let relief = sample()
+    let mesh = [0.0f32; 30]
+    let n:u64 = 0
+    quad(mut mesh,mut n,p(0.0,0.0,0.0),p(30.0,0.0,0.0),p(30.0,5.0,0.0),p(0.0,5.0,0.0),REC_WALL+0.5)
+    level(mut mesh,0,n,2.5)
+    let dst = [0.0f32; 60]
+    let m:u64 = 0
+    for k in 0..2 { settled(mut dst,mut m,mesh[k*15..k*15+15],relief) }
+    assert m == 30 && dst[4] == 2.5 && dst[24] == 2.5
+}
+test "a ray meets the slope that faces it" {
+    let relief = sample()
+    let hit = strike(relief,Ray { from: p(-30.0,12.0,0.0), along: p(1.0,-0.15,0.0) })
+    assert (hit.y-height(relief,hit.x,hit.z)).abs() < 0.01
+    assert (hit.x-20.0).abs() < 12.0 && hit.y > 3.0
+}

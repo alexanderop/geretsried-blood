@@ -380,7 +380,7 @@ fn row(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32,s:f32,seed:f32,kind
     n += 8
 }
 @export("plants")
-pub fn plants(src:[f32],mut dst:[f32]) -> u32 {
+pub fn plants(src:[f32],mut dst:[f32],relief:[f32]) -> u32 {
     let n:u64 = 0
     for k in 0..src.len()/10 {
         let i = k*10
@@ -390,6 +390,7 @@ pub fn plants(src:[f32],mut dst:[f32]) -> u32 {
         let z = src[i+2]
         row(mut dst,mut n,x,0.0,z,a.cos(),a.sin(),src[i+3],(k%97).to_f32()/97.0,if src[i+4] > 1.5 { 3.0 } else if src[i+4] > 0.0 { 2.0 } else { (k%2).to_f32() })
     }
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 

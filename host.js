@@ -1,8 +1,8 @@
 // Starts the model and runs its frame loop. The parts are in host/.
 import {TILE} from './host/names.js'
-import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES} from './host/assets.js'
+import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES,HEIGHTS} from './host/assets.js'
 import {load} from './host/load.js'
-import {gl,createPrograms,picture} from './host/gpu.js'
+import {gl,createPrograms,picture,survey} from './host/gpu.js'
 import {startEngine} from './host/engine.js'
 import {extent} from './host/extent.js'
 import {createWorld} from './host/world.js'
@@ -12,15 +12,15 @@ import {$,createPanel} from './host/panel.js'
 
 async function start(){
   if(!gl) throw Error('This model requires WebGL 2.')
-  const [wasm,atlas,centre,figures,...sources]=await Promise.all([
-    load(ENGINE,true),load(TILES),load(CENTRE,true),load(FIGURES,true),...SHADERS.map(name=>load(name))
+  const [wasm,atlas,centre,figures,heights,...sources]=await Promise.all([
+    load(ENGINE,true),load(TILES),load(CENTRE,true),load(FIGURES,true),load(HEIGHTS,true),...SHADERS.map(name=>load(name))
   ])
   // The first tile is the centre, the others follow once it is on screen.
   const tiles=JSON.parse(atlas), [west,north,east,south]=extent(tiles)
-  const engine=await startEngine(wasm,(east-west)*(south-north)/TILE**2), {camera}=engine
+  const engine=await startEngine(wasm,heights,(east-west)*(south-north)/TILE**2), {camera}=engine
   const programs=createPrograms(Object.fromEntries(SHADERS.map((name,i)=>[name,sources[i]])))
   for(const entry of PICTURES) await picture(...entry)
-  const world=createWorld(engine,programs,figures,request)
+  const world=createWorld(engine,programs,figures,survey(heights),request)
   await world.raise(tiles[0],centre)
   const renderer=createRenderer(programs,world,camera), {aspect}=renderer
 

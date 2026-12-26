@@ -12,8 +12,9 @@ const ofKind=(rows,kind)=>{
 }
 
 // request asks for a frame when a sharper photo has arrived.
-export function createWorld(engine,programs,figures,request){
+export function createWorld(engine,programs,figures,terrain,request){
   const {camera}=engine, tiles=[]
+  programs.each(at=>gl.uniform4f(at('grid'),...terrain.grid))
   // Returns a maker, so that every tile can have its own copies of one shared mesh.
   const shape=kind=>{
     const mesh=engine.form(kind), buffer=store(mesh)
@@ -72,6 +73,8 @@ export function createWorld(engine,programs,figures,request){
     raw??=await load(data,true)
     const files=await Promise.all([[photo,'image/jpeg'],[ground,'image/webp']].map(async([file,type])=>new Blob([await load(file,true)],{type})))
     const tile={at,raw,files,x:at[0]*TILE,z:at[1]*TILE}
+    tile.low=terrain.lowest
+    tile.high=terrain.top(tile.x,tile.z,TILE/2)
     await develop(tile,1)
     const {mesh,ends,plants,hedges,parked}=engine.tile(raw,at), make=makers=>makers.map(one=>one())
     Object.assign(tile,{ends,parked,vao:plain(store(mesh)),greens:make(clipped),bushes:[clipped[0]()],
@@ -110,7 +113,7 @@ export function createWorld(engine,programs,figures,request){
     people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),NEVER],[ofKind(walking,kind)],camera))
     share(wheels,[metres(FADES.SMALL)],[engine.rows('bikes',time)],camera)
     const lit=engine.signals(time)
-    lenses.count=lit.length/4
+    lenses.count=lit.length/5
     gl.bindBuffer(gl.ARRAY_BUFFER,lensBuffer)
     gl.bufferData(gl.ARRAY_BUFFER,lit,gl.STREAM_DRAW)
   }

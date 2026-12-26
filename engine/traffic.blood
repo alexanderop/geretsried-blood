@@ -256,7 +256,7 @@ fn car_park(mut dst:[f32],mut n:u64) {
     car_rows(mut dst,mut n,mut none,mut zero,true)
 }
 @export("parked")
-pub fn parked(src:[f32],mut dst:[f32],home:i32) -> u32 {
+pub fn parked(src:[f32],mut dst:[f32],relief:[f32],home:i32) -> u32 {
     let none = [0.0f32; 1]
     let zero:u64 = 0
     let n:u64 = 0
@@ -266,6 +266,7 @@ pub fn parked(src:[f32],mut dst:[f32],home:i32) -> u32 {
         let i = k*10
         if src[i] == REC_PARKED_CAR { auto(mut dst,mut n,src[i+1],src[i+2],src[i+3],src[i+4],0.10,0.0,src[i+5].to_u64(),2.0) }
     }
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 // Ground paint and hedges, or the cars standing on it.

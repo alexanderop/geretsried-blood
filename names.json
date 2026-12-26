@@ -84,8 +84,10 @@
     "dormer": 15,
     "rooflight": 16,
     "garden": 17,
+    "floor": 18,
     "wall": 1000
   },
+  "levelled": [[60, -180, 190, -70], [-20, -10, 30, 25]],
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets"]
 }

@@ -300,12 +300,12 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     return o;
 }
 void main(){
-    dissolve(length(eye-pos),-1.);
+    dissolve(length(eye-raised(pos)),-1.);
     int id=int(material);
     // Ground and houses already end exactly at the border of the tile. Cutting them again would leave
     // a dark line there, because a pixel can lie a little outside the triangle it belongs to.
     bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
-    if((!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) || (pos.y<-.01 && id!=MAT_EDGE)) discard;
+    if(!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) discard;
     // These have holes that only the full shader knows.
     if(prepass && (id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
@@ -323,7 +323,8 @@ void main(){
         plate=texture(laeden,vec2(mod(cell,4.)+uv.x,floor(cell/4.)+1.-uv.y)/vec2(4.,16.));
     }
     if(shadowPass){color=vec4(0.);return;}
-    vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+    vec3 toRight=dFdx(pos), toTop=dFdy(pos), n=normalize(cross(toRight,toTop));
+    vec2 climb=vec2(dFdx(lift),dFdy(lift));
     vec3 v=viewer(pos);
     // Derivative normals can face either way: turn them to the viewer.
     if(dot(n,v)<0.) n=-n;
@@ -441,6 +442,8 @@ void main(){
             if(seed>.86 && seed<.88) base=vec3(.60,.60,.59)*(.75+.3*relief(pos.xz/2.,0).x);
             if(hall) base=mix(vec3(.40,.235,.185),vec3(.21,.23,.27),step(12.81,pos.y)*step(13.,pos.x))*tiles;
         }else{
+            // Below its floor a house on a slope shows a plain foundation.
+            float up=max(pos.y,0.);
             // Plaster tones from the town's own survey photos: white, cream, ochre, pale green.
             // The first part of the fraction picks the tone (see TONES in crop.py).
             int tone=int(seed/.07);
@@ -448,14 +451,14 @@ void main(){
                 tone==4?vec3(.89,.71,.43):tone==5?vec3(.90,.79,.54):tone==6?vec3(.87,.79,.63):vec3(.92,.915,.88);
             base*=.96+.05*soft(vec2(pos.x+pos.z,pos.y)*9.);
             float width=dot(pos.xz,along);
-            vec2 uv=vec2(width/3.15,(pos.y-.28)/3.12);
-            if(hall) uv=vec2((dot(pos.xz-vec2(18.6,10.3),vec2(-.515,.857)))/3.5+.5,(pos.y+.15)/4.);
+            vec2 uv=vec2(width/3.15,(up-.28)/3.12);
+            if(hall) uv=vec2((dot(pos.xz-vec2(18.6,10.3),vec2(-.515,.857)))/3.5+.5,(up+.15)/4.);
             // Walls at right angles to the tower front count their windows along the other axis.
             if(hall && abs(dot(along,vec2(-.515,.857)))<.6) uv.x=dot(pos.xz-vec2(18.6,10.3),vec2(.857,.515))/3.5+.2;
             bool mainWall=hall && abs(side+1.93)<.29 && abs(n.x)>.7;
             if(mainWall){
                 float slot=u<0.?(u+9.35)/2.68:(u-4.1)/2.82;
-                uv=vec2(slot+.5,(pos.y-.02)/3.92);
+                uv=vec2(slot+.5,(up-.02)/3.92);
             }
             vec2 q=fract(uv)-.5;
             vec2 line=abs(q);
@@ -467,12 +470,12 @@ void main(){
                 base=vec3(.93,.905,.835);
                 if(line.x<.42 && line.y<.24) base=mod(floor((q.y+abs(q.x))*13.),2.)<1.?vec3(.93):vec3(.41,.54,.66);
                 if(line.x<.236 && line.y<.28) base=vec3(.84,.65,.41);
-                if(pos.y>8. && pos.y<10.2) mask=0.;
-                if(pos.y>8. && pos.y<10.2) base=pos.y>9.85?vec3(.75,.53,.27):vec3(.94,.88,.76);
+                if(up>8. && up<10.2) mask=0.;
+                if(up>8. && up<10.2) base=up>9.85?vec3(.75,.53,.27):vec3(.94,.88,.76);
             }
             if(mainWall){
                 float x=(u<0.?2.68:2.82)*q.x;
-                float y=pos.y;
+                float y=up;
                 float ax=abs(x);
                 float wx=abs(y-5.90);
                 float wy=min(abs(y-1.98),wx);
@@ -512,7 +515,7 @@ void main(){
             }
             vec2 flank=vec2(dot(v.xz,along),v.y)/max(dot(v,n),.16);
             if(!hall && seed<.70){
-                bool shop=pos.y<3.41 && pos.x>32. && pos.x<252. && (pos.z<0. && pos.z> -98. || pos.z< -186.);
+                bool shop=up<3.41 && pos.x>32. && pos.x<252. && (pos.z<0. && pos.z> -98. || pos.z< -186.);
                 vec2 metre=vec2(3.15,3.12), open=shop?vec2(.42,.40):vec2(.185,.225);
                 float kind=noise(floor(uv)+seed*30.), other=noise(floor(uv)*1.7+seed*51.);
                 vec2 deep=q-flank*.17/metre, room=q-flank*.62/metre;
@@ -531,11 +534,11 @@ void main(){
                 n=normalize(n+.10*(vec3(along.x,0.,along.y)*dust.y+vec3(0.,1.,0.)*dust.z));
                 // Rain streaks below the sills and a splash-dark plinth.
                 base*=1.-.07*soft(vec2(width*6.,pos.y*.5))*smoothstep(.0,.5,-q.y);
-                if(pos.y<.42) base=mix(base,vec3(.46,.45,.43),.75);
+                if(up<.42) base=mix(base,vec3(.46,.45,.43),.75);
                 hollow*=.80+.20*smoothstep(.0,.35,max(-edge.x,-edge.y));
                 if(!shop && abs(q.x)<open.x+.022 && abs(q.y+open.y+.012)<.013) base=vec3(.62,.60,.57);
                 // Windows smaller than a few pixels melt into the wall instead of flickering.
-                vec2 step2=fwidth(vec2(width,pos.y));
+                vec2 step2=fwidth(vec2(width,up));
                 float melt=smoothstep(.22,.62,max(step2.x,step2.y));
                 vec3 plain=base*(shop?.42:.80);
                 if(min(edge.x,edge.y)>0.){
@@ -547,7 +550,7 @@ void main(){
                         hollow=.55+.45*smoothstep(.0,.22,(open.y-deep.y)*metre.y);
                         if(deep.y>shutter){
                             // Roller shutter, partly down.
-                            base=vec3(.80,.79,.76)*(.72+.28*smoothstep(.08,.35,fract(pos.y*21.)));
+                            base=vec3(.80,.79,.76)*(.72+.28*smoothstep(.08,.35,fract(up*21.)));
                         }else if(sunk<.075 || bar<.045){base=trim;gloss=.35;}
                         else{
                             vec3 inside=vec3(.10,.105,.11);
@@ -575,7 +578,7 @@ void main(){
             glass*=.65+.35*noise(floor(uv));
             base=mix(base,mix(vec3(.83,.81,.76),glass,mullion),mask);
             if(mode!=0 && hall) glow=vec3(1.,.61,.24)*mask*lit*(.5+.7*mullion);
-            if(!mainWall && hall && pos.y<8. && pos.y>4. && line.x<.215 && abs(q.y+.247)<.046)
+            if(!mainWall && hall && up<8. && up>4. && line.x<.215 && abs(q.y+.247)<.046)
                 base=mix(vec3(.35,.03,.01),vec3(.98,.06,.12),noise(floor(pos.xy*24.)));
 
             if(seed>.70 && seed<.92){
@@ -583,12 +586,12 @@ void main(){
                 if(style==7){
                     base=vec3(.66,.68,.69)*(.72+.28*smoothstep(-.6,.6,sin(width*31.4)));gloss=.3;f0=.12;
                 }else{
-                    Wall w=facade(style,width,pos.y,flank,n);
+                    Wall w=facade(style,width,up,flank,n);
                     // From far away one sample per pixel would flicker: take the mean of four.
-                    vec2 right=dFdx(vec2(width,pos.y)), upward=dFdy(vec2(width,pos.y));
+                    vec2 right=dFdx(vec2(width,up)), upward=dFdy(vec2(width,up));
                     if(max(length(right),length(upward))>.16) for(int k=0;k<3;k++){
                         vec2 to=(vec2(k==1?0.:.5,k==0?0.:.5))*mat2(right.x,upward.x,right.y,upward.y);
-                        Wall more=facade(style,width+to.x,pos.y+to.y,flank,n);
+                        Wall more=facade(style,width+to.x,up+to.y,flank,n);
                         float part=1./float(k+2);
                         w.base=mix(w.base,more.base,part);w.glow=mix(w.glow,more.glow,part);
                         w.gloss=mix(w.gloss,more.gloss,part);w.hollow=mix(w.hollow,more.hollow,part);
@@ -597,8 +600,8 @@ void main(){
                 }
             }
             if(hall && abs(side)<.16 && abs(u)<2.06){
-                base=texture(tower,vec2(.5+u/4.,1.-pos.y/12.8)).rgb;
-                vec2 dial=vec2(u,pos.y-10.83);
+                base=texture(tower,vec2(.5+u/4.,1.-up/12.8)).rgb;
+                vec2 dial=vec2(u,up-10.83);
                 if(length(dial)<.88){
                     float mins=(night?1290.:dusk?1080.:610.)+clock*.5;
                     float hands=max(hand(dial,mins*.104719755,.757,.036),hand(dial,mins*.008726646,.57,.047));
@@ -622,7 +625,7 @@ void main(){
         else{
             float streak=soft(vec2(run*.05,pos.y*2.6))*.6+soft(vec2(run*.22,pos.y*11.))*.4;
             base=mix(vec3(.17,.105,.07),vec3(.29,.19,.125),streak);
-            float seam=min(abs(fract(run/55.+.5)-.5)*55.,min(abs(pos.y+3.1),abs(pos.y+16.6)));
+            float seam=min(abs(fract(run/55.+.5)-.5)*55.,min(abs(pos.y+3.1),abs(pos.y+lift-grid.w+16.6)));
             base*=.45+.55*smoothstep(.05,.18,seam);
             gloss=.45;
         }
@@ -798,6 +801,12 @@ void main(){
             if(id==MAT_BOARDS || id==MAT_CRATE) glow+=base*.55;
         }
         if(id==MAT_WATER) glow+=vec3(.05,.24,.31);
+    }
+    // Whatever follows the ground leans with it. Walls and level things have a constant lift.
+    float turn=toRight.x*toTop.z-toRight.z*toTop.x;
+    if(id!=MAT_BUILDING && n.y>.2 && abs(turn)>1e-12){
+        vec2 slope=vec2(climb.x*toTop.z-climb.y*toRight.z,climb.y*toRight.x-climb.x*toTop.x)/turn;
+        n=normalize(vec3(n.x-slope.x*n.y,n.y,n.z-slope.y*n.y));
     }
     float shade=shadowed(light,n);
     vec3 total=lit(linear(base),n,pos,shade,occlusion,gloss,f0)+linear(glow)*(mode==0?1.1:1.9)+linear(rgb*.8);

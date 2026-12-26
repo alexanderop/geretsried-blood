@@ -2,7 +2,7 @@ namespace isar
 
 // One perspective camera that circles a point on the model.
 // 0..16 projection, 16..32 sun projection, 32 heading, 33 pitch, 34 distance,
-// 35, 36 and 45 target x, z and height, 37 idle turn, 38 flying, 39..45 flight goal,
+// 35, 36 and 45 target x, z and height as in relief.blood, 37 idle turn, 38 flying, 39..45 flight goal,
 // 46, 47, 49, 50 west, north, east and south edge of the loaded tiles, 48 shadow span, 51..53 eye x, y, z, 54 extra pitch over roofs, 55 near, 56 far.
 fn focal() -> f32 { 3.7320508 }
 fn area(mut s:[f32],west:f32,north:f32,east:f32,south:f32) {
@@ -38,19 +38,35 @@ fn ray(s:[f32],aspect:f32,x:f32,y:f32) -> Ray {
     let v = y/focal()
     Ray { from: p(s[51],s[52],s[53]), along: p(-b*c+a*u-b*d*v,-d+c*v,-a*c-b*u-a*d*v) }
 }
-// Point of the table under a screen position given in -1..1.
-fn ground(s:[f32],aspect:f32,x:f32,y:f32) -> P {
-    let r = ray(s,aspect,x,y)
-    let fall = (-r.along.y).max(0.06)
-    let t = r.from.y/fall
-    p(r.from.x+r.along.x*t,0.0,r.from.z+r.along.z*t)
+// Point of the ground under a screen position given in -1..1.
+fn ground(s:[f32],relief:[f32],aspect:f32,x:f32,y:f32) -> P { strike(relief,ray(s,aspect,x,y)) }
+// Height of the roof at a point, or of the ground where no house stands.
+fn roof(grid:[u8],relief:[f32],s:[f32],x:f32,z:f32) -> f32 {
+    let h = height(relief,x,z)
+    if x < s[46]+1.0 || x > s[49]-1.0 || z < s[47]+1.0 || z > s[50]-1.0 { return h }
+    h+grid[((z-s[47])*2.0).to_u64()*((s[49]-s[46])*2.0).to_u64()+((x-s[46])*2.0).to_u64()].to_f32()*0.25
 }
-fn roof(grid:[u8],s:[f32],x:f32,z:f32) -> f32 {
-    if x < s[46]+1.0 || x > s[49]-1.0 || z < s[47]+1.0 || z > s[50]-1.0 { return 0.0 }
-    let h = grid[((z-s[47])*2.0).to_u64()*((s[49]-s[46])*2.0).to_u64()+((x-s[46])*2.0).to_u64()]
-    h.to_f32()*0.25
+// Is a slope in the way of the camera, looking down at this pitch? Counts the target as free.
+fn hidden(s:[f32],relief:[f32],pitch:f32) -> bool {
+    for k in 1..4 {
+        let d = s[34]*k.to_f32()*0.25
+        if s[45]+d*pitch.sin() < height(relief,s[35]+d*pitch.cos()*s[32].sin(),s[36]+d*pitch.cos()*s[32].cos()) { return true }
+    }
+    false
 }
-fn settle(mut s:[f32],grid:[u8],aspect:f32,dt:f32,mode:i32) {
+// Moves the target along the view to where it meets the ground. The picture stays the same.
+fn aim(mut s:[f32],relief:[f32],aspect:f32) {
+    let g = ground(s,relief,aspect,0.0,0.0)
+    let d = p(s[51]-g.x,s[52]-g.y,s[53]-g.z)
+    let far = square_of(d).sqrt()
+    if (far-s[34]).abs() < 0.01 { return }
+    if g.x < s[46]+5.0 || g.x > s[49]-5.0 || g.z < s[47]+5.0 || g.z > s[50]-5.0 || far < nearest() || far > overview(s,aspect)*1.25 { return }
+    s[34] = far
+    s[35] = g.x
+    s[36] = g.z
+    s[45] = g.y
+}
+fn settle(mut s:[f32],grid:[u8],relief:[f32],aspect:f32,dt:f32,mode:i32) {
     s[33] = s[33].max(0.13).min(1.52)
     s[34] = s[34].max(nearest()).min(overview(s,aspect)*1.25)
     s[35] = s[35].max(s[46]+5.0).min(s[49]-5.0)
@@ -61,7 +77,7 @@ fn settle(mut s:[f32],grid:[u8],aspect:f32,dt:f32,mode:i32) {
         let q = s[33]+need
         let x = s[35]+s[34]*q.cos()*s[32].sin()
         let z = s[36]+s[34]*q.cos()*s[32].cos()
-        if k < 70 && q < 1.5 && s[45]+s[34]*q.sin() < roof(grid,s,x,z)+2.0 {
+        if k < 70 && q < 1.5 && (s[45]+s[34]*q.sin() < roof(grid,relief,s,x,z)+2.0 || hidden(s,relief,q)) {
             need += 0.02
             continue(k+1)
         }
@@ -89,7 +105,8 @@ fn settle(mut s:[f32],grid:[u8],aspect:f32,dt:f32,mode:i32) {
         let i = if j == 2 { 3 } else { j }
         s[12+i] = -(s[i]*s[51]+s[4+i]*s[52]+s[8+i]*s[53])
     }
-    let near = (s[34]*0.06).max(0.5)
+    // On a slope the ground can be much closer than the target.
+    let near = (s[34]*0.06).min((s[52]-height(relief,s[51],s[53]))*0.5).max(0.5)
     let far = s[34]+900.0
     s[55] = near
     s[56] = far
@@ -105,9 +122,12 @@ fn settle(mut s:[f32],grid:[u8],aspect:f32,dt:f32,mode:i32) {
     let x = s[35]*(1.0-whole)+(s[46]+s[49])*0.5*whole
     let z = s[36]*(1.0-whole)+(s[47]+s[50])*0.5*whole
     // The low sun looks along the ground, so a wide map also needs to be deep.
-    frame(mut s[16..32],0.51,sun,span,1.0,x,z,(span*0.5*sun.cos()/sun.sin()+40.0).max(600.0))
+    let y = s[45]*(1.0-whole)+(lowest(relief)+highest(relief))*0.5*whole
+    let rise = highest(relief)-lowest(relief)
+    frame(mut s[16..32],0.51,sun,span,1.0,x,y,z,(span*0.5*sun.cos()/sun.sin()+40.0+rise).max(600.0))
 }
-fn fly(mut s:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h:f32) {
+// h is the height of the target above the ground.
+fn fly(mut s:[f32],relief:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h:f32) {
     // Take the short way round.
     let turn = heading-s[32]
     s[39] = s[32]+turn-((turn+3.1415927)/6.2831853).floor()*6.2831853
@@ -115,7 +135,7 @@ fn fly(mut s:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h:f32) {
     s[41] = distance
     s[42] = x
     s[43] = z
-    s[44] = h
+    s[44] = height(relief,x,z)+h
     s[38] = 1.0
     s[37] = 0.0
 }
@@ -123,7 +143,7 @@ fn fly(mut s:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h:f32) {
 // 0 start, 1 turn by dx, dy, 4 advance by dt, 5 Rathaus, 6 market, 7 whole model,
 // 11 B11 junction. dx > 0 on a place skips the flight.
 @export("view")
-pub fn view(mut s:[f32],grid:[u8],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mode:i32) {
+pub fn view(mut s:[f32],grid:[u8],relief:[f32],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mode:i32) {
     let narrow = 1.0/aspect.min(1.0).max(0.5)
     if action == 0 {
         s[32] = 0.62
@@ -131,7 +151,7 @@ pub fn view(mut s:[f32],grid:[u8],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mod
         s[34] = overview(s,aspect)
         s[35] = (s[46]+s[49])*0.5
         s[36] = (s[47]+s[50])*0.5
-        s[45] = 0.0
+        s[45] = height(relief,s[35],s[36])
         s[37] = 1.0
         s[38] = 0.0
     }
@@ -141,10 +161,10 @@ pub fn view(mut s:[f32],grid:[u8],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mod
         s[37] = 0.0
         s[38] = 0.0
     }
-    if action == 5 { fly(mut s,1.12,0.34,62.0*narrow,18.6,10.3,3.5) }
-    if action == 6 { fly(mut s,-0.69,0.40,68.0*narrow,80.0,-47.0,0.0) }
-    if action == 7 { fly(mut s,0.62,0.70,overview(s,aspect),(s[46]+s[49])*0.5,(s[47]+s[50])*0.5,0.0) }
-    if action == 11 { fly(mut s,-0.75,0.40,96.0*narrow,8.0,66.0,0.0) }
+    if action == 5 { fly(mut s,relief,1.12,0.34,62.0*narrow,18.6,10.3,3.5) }
+    if action == 6 { fly(mut s,relief,-0.69,0.40,68.0*narrow,80.0,-47.0,0.0) }
+    if action == 7 { fly(mut s,relief,0.62,0.70,overview(s,aspect),(s[46]+s[49])*0.5,(s[47]+s[50])*0.5,0.0) }
+    if action == 11 { fly(mut s,relief,-0.75,0.40,96.0*narrow,8.0,66.0,0.0) }
     if s[38] > 0.0 && action >= 4 {
         let blend:f32 = if dx > 0.0 { 1.0 } else { (dt*2.6).min(1.0) }
         // Distance eases on a log scale, so near and far feel equally fast.
@@ -157,15 +177,18 @@ pub fn view(mut s:[f32],grid:[u8],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mod
         if (s[41]/s[34]-1.0).abs() < 0.002 && (s[42]-s[35]).abs() < 0.05 { s[38] = 0.0 }
     }
     if action == 4 { s[32] += dt*0.035*s[37] }
-    settle(mut s,grid,aspect,dt,mode)
+    settle(mut s,grid,relief,aspect,dt,mode)
 }
 // kind 0 drags the point under (x, y) to (u, v), 1 scales the distance by u around
 // the point under (x, y), 2 flies towards that point.
 @export("touch")
-pub fn touch(mut s:[f32],grid:[u8],aspect:f32,kind:i32,x:f32,y:f32,u:f32,v:f32,mode:i32) {
-    let g = ground(s,aspect,x,y)
+pub fn touch(mut s:[f32],grid:[u8],relief:[f32],aspect:f32,kind:i32,x:f32,y:f32,u:f32,v:f32,mode:i32) {
+    let g = ground(s,relief,aspect,x,y)
     if kind == 0 {
-        let h = ground(s,aspect,u,v)
+        // The camera keeps its height, so the point stays under the pointer on a slope as well.
+        let r = ray(s,aspect,u,v)
+        let t = (r.from.y-g.y)/(-r.along.y).max(0.06)
+        let h = p(r.from.x+r.along.x*t,g.y,r.from.z+r.along.z*t)
         let limit = s[34]*0.6
         s[35] += (g.x-h.x).max(-limit).min(limit)
         s[36] += (g.z-h.z).max(-limit).min(limit)
@@ -177,23 +200,26 @@ pub fn touch(mut s:[f32],grid:[u8],aspect:f32,kind:i32,x:f32,y:f32,u:f32,v:f32,m
         let k = s[34]/old
         s[35] = g.x+(s[35]-g.x)*k
         s[36] = g.z+(s[36]-g.z)*k
-        s[45] = s[45]*k
+        s[45] = g.y+(s[45]-g.y)*k
         s[38] = 0.0
     }
-    if kind == 2 { fly(mut s,s[32],s[33].min(0.55),(s[34]*0.32).max(nearest()*1.6),g.x.max(s[46]+10.0).min(s[49]-10.0),g.z.max(s[47]+10.0).min(s[50]-10.0),0.0) }
+    if kind == 2 { fly(mut s,relief,s[32],s[33].min(0.55),(s[34]*0.32).max(nearest()*1.6),g.x.max(s[46]+10.0).min(s[49]-10.0),g.z.max(s[47]+10.0).min(s[50]-10.0),0.0) }
     s[37] = 0.0
-    settle(mut s,grid,aspect,0.0,mode)
+    settle(mut s,grid,relief,aspect,0.0,mode)
+    if kind < 2 { aim(mut s,relief,aspect) }
 }
 
-// Roof heights of one tile on a 0.5 m grid over the whole model, in steps of 25 cm.
+// Roof heights of one tile on a 0.5 m grid over the whole model, in steps of 25 cm above the ground.
 // The host clears the grid before the first tile.
 @export("roofs")
-pub fn roofs(src:[f32],mut grid:[u8],s:[f32]) {
+pub fn roofs(src:[f32],mut grid:[u8],s:[f32],relief:[f32]) {
+    let floor:f32 = 0.0
     let wide = (s[49]-s[46])*2.0
     let deep = (s[50]-s[47])*2.0
     let columns = wide.to_u64()
     for k in 0..src.len()/10 {
         let i = k*10
+        if src[i] == REC_FLOOR { floor = src[i+1] }
         if !surveyed(src[i]) { continue }
         let ax = (src[i+1]-s[46])*2.0
         let az = (src[i+3]-s[47])*2.0
@@ -203,7 +229,9 @@ pub fn roofs(src:[f32],mut grid:[u8],s:[f32]) {
         let cz = (src[i+9]-s[47])*2.0
         let area = (bx-ax)*(cz-az)-(bz-az)*(cx-ax)
         if area.abs() < 0.01 { continue }
-        let high = (src[i+2].max(src[i+5]).max(src[i+8])*4.0+0.9).max(0.0).min(255.0).to_u8()
+        // The ground below the middle of a triangle counts for all of it.
+        let soil = height(relief,(src[i+1]+src[i+4]+src[i+7])/3.0,(src[i+3]+src[i+6]+src[i+9])/3.0)
+        let high = ((src[i+2].max(src[i+5]).max(src[i+8])+floor-soil)*4.0+0.9).max(0.0).min(255.0).to_u8()
         let left = ax.min(bx).min(cx).max(0.0).to_u64()
         let right = (ax.max(bx).max(cx)+1.0).min(wide).to_u64()
         let top = az.min(bz).min(cz).max(0.0).to_u64()
@@ -221,20 +249,22 @@ pub fn roofs(src:[f32],mut grid:[u8],s:[f32]) {
     }
 }
 
+fn plain() -> [f32; 10] { [-1000.0,-1000.0,2000.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0] }
 test "zooming keeps the ground under the pointer and dragging follows it" {
     let grid = [0u8; 774400]
     let s = [0.0f32; 60]
+    let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
-    view(mut s,grid,1.6,0.0,0,0.0,0.0,0)
-    let before = ground(s,1.6,0.3,-0.2)
-    touch(mut s,grid,1.6,1,0.3,-0.2,0.25,0.0,0)
-    let after = ground(s,1.6,0.3,-0.2)
+    view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
+    let before = ground(s,relief,1.6,0.3,-0.2)
+    touch(mut s,grid,relief,1.6,1,0.3,-0.2,0.25,0.0,0)
+    let after = ground(s,relief,1.6,0.3,-0.2)
     assert (before.x-after.x).abs() < 0.3 && (before.z-after.z).abs() < 0.3
-    let held = ground(s,1.6,0.1,0.1)
-    touch(mut s,grid,1.6,0,0.1,0.1,-0.2,0.05,0)
-    let now = ground(s,1.6,-0.2,0.05)
+    let held = ground(s,relief,1.6,0.1,0.1)
+    touch(mut s,grid,relief,1.6,0,0.1,0.1,-0.2,0.05,0)
+    let now = ground(s,relief,1.6,-0.2,0.05)
     assert (held.x-now.x).abs() < 0.1 && (held.z-now.z).abs() < 0.1
-    for k in 0..40 { touch(mut s,grid,1.6,1,0.0,0.0,0.5,0.0,0) }
+    for k in 0..40 { touch(mut s,grid,relief,1.6,1,0.0,0.0,0.5,0.0,0) }
     assert s[34] == nearest()
 }
 test "the camera rises over a roof in its way" {
@@ -242,30 +272,62 @@ test "the camera rises over a roof in its way" {
     // A 20 m block west of the target.
     let house:[f32; 20] = [1.2,-60.0,20.0,-30.0,-8.0,20.0,-30.0,-8.0,20.0,30.0, 1.2,-60.0,20.0,-30.0,-8.0,20.0,30.0,-60.0,20.0,30.0]
     let s = [0.0f32; 60]
+    let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
-    roofs(house,mut grid,s)
-    view(mut s,grid,1.6,0.0,0,0.0,0.0,0)
+    roofs(house,mut grid,s,relief)
+    view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
     s[32] = -1.57079633
     s[33] = 0.2
     s[34] = 30.0
     s[37] = 0.0
-    view(mut s,grid,1.6,0.0,4,0.0,0.0,0)
+    view(mut s,grid,relief,1.6,0.0,4,0.0,0.0,0)
     assert s[52] > 21.9
 }
 test "a second tile widens the overview, the limits and the roof grid" {
     let grid = [0u8; 1548800]
     let house:[f32; 20] = [1.2,500.0,20.0,-30.0,552.0,20.0,-30.0,552.0,20.0,30.0, 1.2,500.0,20.0,-30.0,552.0,20.0,30.0,500.0,20.0,30.0]
     let s = [0.0f32; 60]
+    let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     let one = overview(s,1.6)
     area(mut s,-HALF_TILE,-HALF_TILE,TILE+HALF_TILE,HALF_TILE)
     assert overview(s,1.6) > one*1.3
-    roofs(house,mut grid,s)
-    assert roof(grid,s,520.0,0.0) >= 20.0
-    assert roof(grid,s,80.0,0.0) == 0.0
-    view(mut s,grid,1.6,0.0,0,0.0,0.0,0)
+    roofs(house,mut grid,s,relief)
+    assert roof(grid,relief,s,520.0,0.0) >= 20.0
+    assert roof(grid,relief,s,80.0,0.0) == 0.0
+    view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
     assert s[35] == 220.0
     s[35] = 900.0
-    settle(mut s,grid,1.6,0.0,0)
+    settle(mut s,grid,relief,1.6,0.0,0)
     assert s[35] == 655.0
+}
+test "a slope stays under the pointer while zooming and dragging" {
+    let grid = [0u8; 774400]
+    let s = [0.0f32; 60]
+    // Rises to the east by a quarter, 110 m from edge to edge.
+    let relief:[f32; 10] = [-400.0,-400.0,800.0,2.0,-100.0,100.0,-100.0,100.0,-100.0,100.0]
+    area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
+    view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
+    for heading in [0.62f32,2.2,-1.6] {
+        s[32] = heading
+        s[34] = 200.0
+        s[45] = height(relief,s[35],s[36])
+        settle(mut s,grid,relief,1.6,0.0,0)
+        for k in 0..3 {
+            let before = ground(s,relief,1.6,0.3,-0.2)
+            touch(mut s,grid,relief,1.6,1,0.3,-0.2,0.7,0.0,0)
+            let after = ground(s,relief,1.6,0.3,-0.2)
+            assert (before.x-after.x).abs() < 0.1 && (before.z-after.z).abs() < 0.1 && (before.y-after.y).abs() < 0.1
+            let held = ground(s,relief,1.6,0.1,0.1)
+            touch(mut s,grid,relief,1.6,0,0.1,0.1,-0.2,0.05,0)
+            let now = ground(s,relief,1.6,-0.2,0.05)
+            assert (held.x-now.x).abs() < 0.1 && (held.z-now.z).abs() < 0.1
+            // The target is back on the ground, and the camera above it.
+            assert (s[45]-height(relief,s[35],s[36])).abs() < 0.1
+            assert s[52] > height(relief,s[51],s[53])+1.9
+        }
+        touch(mut s,grid,relief,1.6,2,0.2,-0.3,0.0,0.0,0)
+        view(mut s,grid,relief,1.6,1.0,4,1.0,0.0,0)
+        assert (s[45]-height(relief,s[35],s[36])).abs() < 0.1
+    }
 }

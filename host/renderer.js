@@ -6,10 +6,10 @@ import {FOCAL,FADES,NEVER,metres,distanceTo} from './levels.js'
 const EXPOSURES=[.54,.72,1.75]
 
 // Is any part of a tile, trees included, in front of this projection?
-function visible(m,{x,z}){
+function visible(m,{x,z,low,high}){
   const beyond=[0,0,0,0], reach=TILE/2+6
   for(let k=0;k<8;k++){
-    const p=[x+(k&1?reach:-reach),k&2?36:-18,z+(k&4?reach:-reach),1], [a,b,,w]=[0,1,2,3].map(r=>p.reduce((sum,v,c)=>sum+v*m[c*4+r],0))
+    const p=[x+(k&1?reach:-reach),k&2?high+36:low-18,z+(k&4?reach:-reach),1], [a,b,,w]=[0,1,2,3].map(r=>p.reduce((sum,v,c)=>sum+v*m[c*4+r],0))
     ;[a>w,a<-w,b>w,b<-w].forEach((out,side)=>beyond[side]+=out)
   }
   return beyond.every(n=>n<8)

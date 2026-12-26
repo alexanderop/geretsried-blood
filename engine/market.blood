@@ -38,7 +38,7 @@ fn stall(mut dst:[f32],mut n:u64,j:u64) {
 
 // Fruit and vegetables on the counters. kind selects the variety in model.frag.
 @export("produce")
-pub fn produce(mut dst:[f32]) -> u32 {
+pub fn produce(mut dst:[f32],relief:[f32]) -> u32 {
     let n:u64 = 0
     for j in 0..12 {
         let side:f32 = if j%2 == 0 { 1.0 } else { -1.0 }
@@ -64,6 +64,7 @@ pub fn produce(mut dst:[f32]) -> u32 {
             }
         }
     }
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 

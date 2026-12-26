@@ -1,12 +1,12 @@
 // Packs the page into one file that opens from disk, without a server.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES} from './host/assets.js'
+import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES,HEIGHTS} from './host/assets.js'
 const read=(name,encoding)=>readFileSync(new URL('./'+name,import.meta.url),encoding)
 
 // One file holds the centre only. The website loads the other tiles.
 const [centre]=JSON.parse(read(TILES))
 if(centre.data!==CENTRE) throw Error(`The first tile in ${TILES} must be ${CENTRE}`)
-const names=[ENGINE,CENTRE,FIGURES,centre.photo,centre.ground,...PICTURES.map(([,file])=>file),...SHADERS]
+const names=[ENGINE,CENTRE,FIGURES,HEIGHTS,centre.photo,centre.ground,...PICTURES.map(([,file])=>file),...SHADERS]
 const assets=Object.fromEntries(names.map(name=>[name,read(name).toString('base64')]))
 assets[TILES]=Buffer.from(JSON.stringify([centre])).toString('base64')
 const embedded=`const assets=${JSON.stringify(assets)}

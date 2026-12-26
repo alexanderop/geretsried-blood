@@ -215,7 +215,7 @@ void person(vec3 n,float shade){
 void main(){
     dissolve(away,moment(tag.x));
     if(part==4){
-        if(shadowPass) discard;
+        if(shadowPass || outside(pos.xz)) discard;
         // Soft contact shadow under a vehicle.
         float r=length(max(abs(uv)-vec2(.62,.42),0.)/vec2(.38,.58));
         float a=.72*(1.-smoothstep(0.,1.,r));

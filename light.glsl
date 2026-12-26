@@ -3,7 +3,8 @@ precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
 precision highp sampler2DArray;
-// Shared by every fragment shader and by grass.vert: one sun, one sky, one tone curve.
+// Shared by every fragment shader and by the vertex shaders of everything instanced: one sun,
+// one sky, one tone curve, one ground.
 uniform sampler2D sky;
 uniform sampler2DArray materials;
 uniform sampler2D field;
@@ -15,11 +16,30 @@ uniform bool shadowPass;
 uniform float reach; // width of the shadow map in metres
 uniform float clock;
 uniform vec4 span; // distances over which something fades in and out again, in metres
+uniform highp sampler2D terrain; // ground heights, one every grid.z metres
+uniform vec4 grid; // west and north of the first height, step in metres, lowest ground
 uniform vec4 area; // west, north, width and depth of the loaded tiles
+// Positions are measured from the ground: y is the height above it, lift how high the ground
+// itself lies there. So a wall or a lamp looks the same on a hill as in the valley.
+#ifdef VERTEX
+out float lift;
+// The same as height() in engine/relief.blood.
+float ground(vec2 at){
+    vec2 most=vec2(textureSize(terrain,0))-1.001, q=clamp((at-grid.xy)/grid.z,vec2(0.),most), f=fract(q);
+    ivec2 k=ivec2(q);
+    float a=texelFetch(terrain,k,0).r, d=texelFetch(terrain,k+1,0).r;
+    if(f.x>f.y){float b=texelFetch(terrain,k+ivec2(1,0),0).r;return a+f.x*(b-a)+f.y*(d-b);}
+    float c=texelFetch(terrain,k+ivec2(0,1),0).r;
+    return a+f.y*(c-a)+f.x*(d-c);
+}
+#else
+in float lift;
+#endif
+vec3 raised(vec3 at){return vec3(at.x,at.y+lift,at.z);}
 bool outside(vec2 at){return any(lessThan(at,area.xy-.01)) || any(greaterThan(at,area.xy+area.zw+.01));}
 vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 sunward(){return -normalize(vec3(sun[0].z,sun[1].z,sun[2].z));}
-vec3 viewer(vec3 at){return normalize(eye-at);}
+vec3 viewer(vec3 at){return normalize(eye-raised(at));}
 vec3 skylight(vec3 d,float blur){
     vec3 s=sunward();
     float up=max(d.y,0.), turn=atan(d.x,d.z)-atan(s.x,s.z);

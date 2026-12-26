@@ -5,7 +5,7 @@ export const canvas=document.querySelector('canvas')
 export const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
 export const coarse=matchMedia('(pointer: coarse)').matches
 // Texture unit of every sampler.
-const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14}
+const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14,terrain:15}
 
 export const show=(unit,texture)=>{gl.activeTexture(gl.TEXTURE0+UNITS[unit]);gl.bindTexture(gl.TEXTURE_2D,texture)}
 
@@ -44,6 +44,16 @@ export async function picture(name,file,type){
   URL.revokeObjectURL(image.src)
   return upload(name,image)
 }
+// Ground heights for the shaders, see light.glsl.
+export function survey(file){
+  const [west,north,step,wide,lowest,,...heights]=new Float32Array(file)
+  show('terrain',gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,wide,heights.length/wide,0,gl.RED,gl.FLOAT,new Float32Array(heights))
+  for(const side of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,side,gl.NEAREST)
+  // Highest ground of a square, for deciding what is in view.
+  const top=(x,z,reach)=>Math.max(...heights.filter((_,i)=>Math.max(Math.abs(west+i%wide*step-x),Math.abs(north+Math.floor(i/wide)*step-z))<reach+step))
+  return {grid:[west,north,step,lowest],top,lowest}
+}
 export function upload(name,image){
   const stacked=name==='materials', target=stacked?gl.TEXTURE_2D_ARRAY:gl.TEXTURE_2D
   const sharp=gl.getExtension('EXT_texture_filter_anisotropic'), texture=gl.createTexture()
@@ -76,11 +86,11 @@ export function layout(buffer,parts){
     gl.vertexAttribDivisor(at,divisor)
   }
 }
-// Packed vertices: position and material.
+// Packed vertices: position above the ground, material and height of the ground.
 export function plain(buffer){
   const vao=gl.createVertexArray()
   gl.bindVertexArray(vao)
-  layout(buffer,[[0,4,gl.FLOAT,0,0]])
+  layout(buffer,[[0,4,gl.FLOAT,20,0],[1,1,gl.FLOAT,20,16]])
   return vao
 }
 // Copies of one mesh, one row of eight floats each.

@@ -10,4 +10,5 @@ export const PICTURES=[
   ['materials','materials.jpg','image/jpeg'],
   ['leaves','leaves.webp','image/webp']
 ]
-export const ENGINE='city.wasm', TILES='tiles.json', CENTRE='district.bin', FIGURES='people.bin'
+// HEIGHTS covers the whole map, also in the single file.
+export const ENGINE='city.wasm', TILES='tiles.json', CENTRE='district.bin', FIGURES='people.bin', HEIGHTS='heights.bin'

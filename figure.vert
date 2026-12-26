@@ -1,13 +1,9 @@
-#version 300 es
-precision highp float;
-precision highp int;
 precision highp isampler2D;
 // Walking people: 24 baked poses per figure, blended (see tools/people.py).
 layout(location=0) in vec4 rest;
 layout(location=3) in vec4 rowA;
 layout(location=4) in vec4 rowB;
-uniform mat4 camera, sun;
-uniform vec3 eye;
+uniform mat4 camera;
 uniform isampler2D poses;
 uniform int first; // row of this figure's first pose
 out vec3 pos, bend, local, light;
@@ -39,8 +35,10 @@ void main(){
     tag=rowB.zw;
     away=length(eye-rowA.xyz);
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(ahead.y,-ahead.x);
-    pos=vec3(rowA.x+ahead.x*v.z+side.x*v.x,rowA.y+v.y,rowA.z+ahead.y*v.z+side.y*v.x);
+    lift=ground(rowA.xz);
+    pos=vec3(rowA.x+ahead.x*v.z+side.x*v.x,rowA.y-lift+v.y,rowA.z+ahead.y*v.z+side.y*v.x);
+    if(away<50.) lift=ground(pos.xz);
     bend=vec3(ahead.x*n.z+side.x*n.x,n.y,ahead.y*n.z+side.y*n.x);
-    gl_Position=camera*vec4(pos,1.);
-    light=(sun*vec4(pos,1.)).xyz*.5+.5;
+    gl_Position=camera*vec4(raised(pos),1.);
+    light=(sun*vec4(raised(pos),1.)).xyz*.5+.5;
 }

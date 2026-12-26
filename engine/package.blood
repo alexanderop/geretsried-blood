@@ -1,1 +1,1 @@
-Package { name: "isar", version: "0.1.0", ffi: Ffi { symbols: ["mesh", "sorted", "cars", "signals", "view", "touch", "roofs", "lighting", "form", "plants", "parked", "people", "produce", "blooms", "hedges", "bikes"] } }
+Package { name: "isar", version: "0.1.0", ffi: Ffi { symbols: ["mesh", "sorted", "cars", "signals", "view", "touch", "roofs", "lighting", "form", "plants", "parked", "people", "produce", "blooms", "hedges", "bikes", "altitude"] } }

@@ -1,7 +1,7 @@
 namespace isar
 
 // Parallel projection, used for the sun. deep is how far it reaches before and behind the target.
-fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, z: f32, deep: f32) {
+fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, y: f32, z: f32, deep: f32) {
     let a = angle.cos()
     let b = angle.sin()
     let c = tilt.cos()
@@ -21,7 +21,7 @@ fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, 
     out[10] = -a*c / deep
     out[11] = 0.0
     for i in 0..3 {
-        out[12+i] = -(out[i]*x + out[8+i]*z)
+        out[12+i] = -(out[i]*x + out[4+i]*y + out[8+i]*z)
     }
     out[15] = 1.0
 }
@@ -30,12 +30,18 @@ fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, 
 struct P { x:f32, y:f32, z:f32 }
 fn p(x:f32,y:f32,z:f32) -> P { P {x,y,z} }
 
+// Lift of everything that follows the ground, until settled() knows how high that is.
+const FOLLOW: f32 = -10000.0
+// Thickness of the model below its lowest ground.
+const BASE: f32 = 18.0
+// Five numbers: position with the height above the ground, material, and how high that ground lies.
 fn vertex(mut dst:[f32], mut n:u64, v:P, material:f32) {
     dst[n] = v.x
     dst[n+1] = v.y
     dst[n+2] = v.z
     dst[n+3] = material
-    n += 4
+    dst[n+4] = FOLLOW
+    n += 5
 }
 fn quad(mut dst:[f32], mut n:u64, a:P,b:P,c:P,d:P,m:f32) {
     vertex(mut dst,mut n,a,m)
@@ -104,7 +110,9 @@ fn overhang(mut dst:[f32],mut n:u64,e:[f32]) {
 // column and row count tiles east and south of the Rathaus square. All tiles share its
 // coordinates; city.frag cuts each one at its own border.
 @export("mesh")
-pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
+pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
+    // Height of the house that the records are about.
+    let floor:f32 = 0.0
     let n:u64 = 0
     let ox = column.to_f32()*TILE
     let oz = row.to_f32()*TILE
@@ -114,13 +122,15 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
         let x = a.cos()*HALF_TILE
         let z = a.sin()*HALF_TILE
         quad(mut dst,mut n,p(ox+x-z,0.0,oz+z+x),p(ox+x+z,0.0,oz+z-x),
-            p(ox+x+z,-18.0,oz+z-x),p(ox+x-z,-18.0,oz+z+x),MAT_EDGE)
+            p(ox+x+z,-BASE,oz+z-x),p(ox+x-z,-BASE,oz+z+x),MAT_EDGE)
     }
     for k in 0..src.len()/10 {
         let i = k*10
         let m = src[i]
         let x = src[i+1]
         let z = src[i+2]
+        let from = n
+        if m == REC_FLOOR { floor = x; continue }
         if surveyed(m) {
             for j in 0..3 {
                 let t = i+1+j*3
@@ -158,7 +168,7 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
         } else if m == REC_PATH {
             footway(mut dst,mut n,src[i..i+10])
         } else if m == REC_SECTION {
-            quad(mut dst,mut n,p(x,src[i+2],src[i+3]),p(src[i+4],src[i+5],src[i+6]),p(src[i+4],0.0,src[i+6]),p(x,0.0,src[i+3]),MAT_SECTION)
+            quad(mut dst,mut n,p(x,src[i+2],src[i+3]),p(src[i+4],src[i+5],src[i+6]),p(src[i+4],-2.0,src[i+6]),p(x,-2.0,src[i+3]),MAT_SECTION)
         } else if m == REC_CHIMNEY {
             chimney(mut dst,mut n,x,src[i+2],src[i+3],src[i+4],src[i+5])
         } else if m == REC_EAVE {
@@ -168,19 +178,29 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
         } else {
             // Trees are placed by plants().
         }
+        if surveyed(m) || on_house(m) { level(mut dst,from,n,floor) }
+        // Doors stand on the ground in front of them.
+        if m == REC_GARAGE_DOOR || m == REC_FRONT_DOOR { level(mut dst,from,n,height(relief,x+src[i+3]*0.6,z+src[i+4]*0.6)) }
     }
     // The guard rails of the B11 run on into the tile west of the centre.
     if column == -1 && row == 0 { rails(mut dst,mut n) }
-    if column != 0 || row != 0 { return (n/4).to_u32() }
+    if column != 0 || row != 0 { return (n/5).to_u32() }
     furniture(mut dst,mut n)
+    let from = n
     trim(mut dst,mut n)
     forecourt(mut dst,mut n)
+    level(mut dst,from,n,0.0)
     square(mut dst,mut n)
     junction(mut dst,mut n)
     car_park(mut dst,mut n)
     roadside(mut dst,mut n)
-    centre(mut dst,mut n)
-    (n/4).to_u32()
+    centre(mut dst,mut n,relief)
+    (n/5).to_u32()
+}
+
+// Records that hang on a house or lie on its roof.
+fn on_house(m:f32) -> bool {
+    m == REC_SHOP || m == REC_SECTION || m == REC_CHIMNEY || m == REC_EAVE || m == REC_BALCONY || m == REC_SOLAR || m == REC_DORMER || m == REC_ROOFLIGHT
 }
 
 // How far away a triangle still matters: 0 to the horizon, 1 until a roof edge is smaller
@@ -188,8 +208,8 @@ pub fn mesh(src:[f32],mut dst:[f32],column:i32,row:i32) -> u32 {
 fn grade(t:[f32]) -> u64 {
     let m = t[3]
     if surveyed(m) || m <= MAT_DRIVE || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
-    let a = p(t[4]-t[0],t[5]-t[1],t[6]-t[2])
-    let b = p(t[8]-t[0],t[9]-t[1],t[10]-t[2])
+    let a = p(t[5]-t[0],t[6]-t[1],t[7]-t[2])
+    let b = p(t[10]-t[0],t[11]-t[1],t[12]-t[2])
     let c = p(b.x-a.x,b.y-a.y,b.z-a.z)
     let n = cross(a,b)
     let long = square_of(a).max(square_of(b)).max(square_of(c)).max(0.000001)
@@ -197,19 +217,18 @@ fn grade(t:[f32]) -> u64 {
     if square_of(n)/long < 0.04 { 2 } else { 1 }
 }
 fn square_of(a:P) -> f32 { a.x*a.x+a.y*a.y+a.z*a.z }
-// Copies a mesh with its triangles in the order of grade(), so that a distant tile draws
-// only the beginning. ends receives the number of vertices up to the end of each grade.
+// Copies a mesh onto the ground, with its triangles in the order of grade(), so that a distant tile
+// draws only the beginning. ends receives the number of vertices up to the end of each grade.
 @export("sorted")
-pub fn sorted(src:[f32],mut dst:[f32],mut ends:[f32]) {
+pub fn sorted(src:[f32],mut dst:[f32],mut ends:[f32],relief:[f32]) {
     let n:u64 = 0
     for level in 0..3 {
-        for k in 0..src.len()/12 {
-            let t = src[k*12..k*12+12]
+        for k in 0..src.len()/15 {
+            let t = src[k*15..k*15+15]
             if grade(t) != level { continue }
-            for i in 0..12 { dst[n+i] = t[i] }
-            n += 12
+            settled(mut dst,mut n,t,relief)
         }
-        ends[level] = (n/4).to_f32()
+        ends[level] = (n/5).to_f32()
     }
 }
 
@@ -229,17 +248,19 @@ fn body(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,l:f32,w:f32,y:f32,h:f32,
 }
 // Everything that drives, as rows for models.blood. Routes are in traffic.blood.
 @export("cars")
-pub fn cars(mut dst:[f32],seconds:f32) -> u32 {
+pub fn cars(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     let n:u64 = 0
     town_traffic(mut dst,mut n,seconds)
+    raise(mut dst,0,n,relief)
     (n/8).to_u32()
 }
 // Lit signal lenses, as plain triangles.
 @export("signals")
-pub fn signals(mut dst:[f32],seconds:f32) -> u32 {
+pub fn signals(mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     let n:u64 = 0
     lamps(mut dst,mut n,seconds)
-    (n/4).to_u32()
+    for k in 0..n/5 { dst[k*5+4] = height(relief,dst[k*5],dst[k*5+2]) }
+    (n/5).to_u32()
 }
 
 // Bake contact shade (R) and lamp falloff (G) once, outside the render loop.
@@ -317,23 +338,24 @@ fn lamp_start(start:f32) -> f32 {
 
 test "the camera projects its target to the centre" {
     let dst = [0.0f32; 16]
-    frame(mut dst,0.7,0.5,600.0,1.5,35.0,-17.0,600.0)
+    frame(mut dst,0.7,0.5,600.0,1.5,35.0,9.0,-17.0,600.0)
     for i in 0..3 {
-        assert (dst[i]*35.0-dst[8+i]*17.0+dst[12+i]).abs() < 0.00001
+        assert (dst[i]*35.0+dst[4+i]*9.0-dst[8+i]*17.0+dst[12+i]).abs() < 0.00001
     }
 }
 test "a sorted mesh starts with the buildings and ends with the thin parts" {
-    let mesh = [0.0f32; 72]
+    let mesh = [0.0f32; 90]
     let n:u64 = 0
     // A railing, a slab and a wall.
     quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.05,0.0),p(0.0,0.05,0.0),MAT_STEEL)
     quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.9,0.0),p(0.0,0.9,0.0),MAT_STONE)
     quad(mut mesh,mut n,p(0.0,0.0,0.0),p(3.0,0.0,0.0),p(3.0,0.1,0.0),p(0.0,0.1,0.0),REC_WALL+90.5)
-    let dst = [0.0f32; 72]
+    level(mut mesh,60,90,0.0)
+    let dst = [0.0f32; 90]
     let ends = [0.0f32; 3]
-    sorted(mesh,mut dst,mut ends)
+    sorted(mesh,mut dst,mut ends,sample())
     assert ends[0] == 6.0 && ends[1] == 12.0 && ends[2] == 18.0
-    assert dst[3] == REC_WALL+90.5 && dst[27] == MAT_STONE && dst[51] == MAT_STEEL
+    assert dst[3] == REC_WALL+90.5 && dst[33] == MAT_STONE && dst[63] == MAT_STEEL
 }
 test "streetlights stay evenly spaced across road vertices" {
     assert lamp_start(0.0) == 13.0

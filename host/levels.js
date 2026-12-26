@@ -11,9 +11,9 @@ export const NEVER=[1e8,1e9]
 export const metres=([from,to])=>{const k=FOCAL*Math.sqrt(canvas.height*canvas.clientHeight)/2;return [from*k,to*k]}
 
 // Distance from the camera to the nearest point of a square of the ground.
-export function distanceTo(camera,{x,z},reach){
+export function distanceTo(camera,{x,z,high},reach){
   const beside=(eye,middle)=>Math.max(0,Math.abs(eye-middle)-reach)
-  return Math.hypot(beside(camera.eyeX,x),Math.max(0,camera.eyeY-20),beside(camera.eyeZ,z))
+  return Math.hypot(beside(camera.eyeX,x),Math.max(0,camera.eyeY-high-20),beside(camera.eyeZ,z))
 }
 // Several versions of one mesh, finest first. ends says where each hands over to the next.
 // Around that distance a copy is in both lists, and the shaders dissolve one into the other.
