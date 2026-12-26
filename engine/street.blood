@@ -1,49 +1,5 @@
 namespace isar
 
-// Perspective at pedestrian height. Camera rows are right, up and forward.
-// The near and far planes are 0.15 and 500 metres.
-fn street_view(mut s:[f32],aspect:f32,action:i32,dx:f32,dy:f32) {
-    if action == 9 {
-        s[46] = -0.695
-        s[47] = -0.032
-        s[48] = 0.90
-    }
-    if action == 8 {
-        s[46] = if aspect < 0.8 { 1.1 } else { 1.04 }
-        s[47] = 0.21
-        s[48] = 1.0
-    }
-    if action == 1 || action == 2 {
-        s[46] += dx*1.35
-        s[47] = (s[47]+dy).max(-0.65).min(1.05)
-    }
-    if action == 3 { s[48] = (s[48]/(1.0+dy)).max(0.78).min(4.0) }
-    // Finish looking across the last stall instead of out of the market.
-    let turn = if s[49] == 2.0 { ((s[50]-26.0)/5.0).max(0.0).min(1.0) } else { 0.0 }
-    let heading = s[46]-1.12*turn*turn*(3.0-2.0*turn)
-    let a = heading.cos()
-    let b = heading.sin()
-    let c = s[47].cos()
-    let d = s[47].sin()
-    let f = s[48]*1.25*aspect.min(1.0).max(0.55)
-    s[0] = a*f/aspect
-    s[4] = 0.0
-    s[8] = -b*f/aspect
-    s[1] = b*d*f
-    s[5] = c*f
-    s[9] = a*d*f
-    s[3] = -b*c
-    s[7] = d
-    s[11] = -a*c
-    let eye = if s[49] == 2.0 { plaza(18.5-s[50],0.0) } else { p(35.05,0.0,16.7) }
-    for j in 0..3 {
-        let i = if j == 2 { 3 } else { j }
-        s[12+i] = -(s[i]*eye.x+s[4+i]*1.72+s[8+i]*eye.z)
-    }
-    for j in 0..4 { s[4*j+2] = s[4*j+3]*1.0006 }
-    s[14] -= 0.30009
-}
-
 // Tower face origin. Positive u runs towards Graslitzer Straße, v into the square.
 fn front(u:f32,v:f32,y:f32) -> P {
     p(18.6+0.515*u+0.857*v,y,10.3-0.857*u+0.515*v)
@@ -82,38 +38,6 @@ fn trim(mut dst:[f32],mut n:u64) {
     beam(mut dst,mut n,0.0,-2.1,0.48,0.045,17.56,17.64,28.0)
 }
 
-// Short tubes in a plane parallel to the façade. Used for bicycle frames,
-// tyres and the arms of the stone water carriers.
-fn rod(mut dst:[f32],mut n:u64,u:f32,v:f32,y:f32,x:f32,h:f32,r:f32,m:f32) {
-    let len = ((x-u)*(x-u)+(h-y)*(h-y)).sqrt()
-    let du = r*(h-y)/len
-    let dy = r*(u-x)/len
-    quad(mut dst,mut n,front(u+du,v,y+dy),front(x+du,v,h+dy),
-        front(x-du,v,h-dy),front(u-du,v,y-dy),m)
-    quad(mut dst,mut n,front(u,v+r,y),front(x,v+r,h),front(x,v-r,h),front(u,v-r,y),m)
-}
-fn cycle(mut dst:[f32],mut n:u64,u:f32,v:f32,m:f32) {
-    for k in 0..2 {
-        let c = u-0.545+k.to_f32()*1.09
-        for j in 0..24 {
-            let a = j.to_f32()*0.2617994
-            let b = a+0.2617994
-            let x = c+0.343*a.cos()
-            let y = 0.365+0.343*a.sin()
-            rod(mut dst,mut n,x,v,y,c+0.343*b.cos(),0.365+0.343*b.sin(),0.026,32.0)
-            if j%2 == 0 { rod(mut dst,mut n,c,v,0.365,x,y,0.005,30.0) }
-        }
-        rod(mut dst,mut n,c,v,0.365,u,0.32,0.021,m)
-    }
-    rod(mut dst,mut n,u-0.545,v,0.365,u-0.16,0.85,0.021,m)
-    rod(mut dst,mut n,u-0.2,v,0.98,u,0.32,0.025,m)
-    rod(mut dst,mut n,u-0.17,v,0.84,u+0.34,0.78,0.023,m)
-    rod(mut dst,mut n,u,v,0.32,u+0.34,0.78,0.026,m)
-    rod(mut dst,mut n,u+0.54,v,0.365,u+0.29,1.08,0.022,28.0)
-    beam(mut dst,mut n,u-0.2,v,0.115,0.07,0.955,1.015,32.0)
-    beam(mut dst,mut n,u+0.29,v,0.025,0.29,1.055,1.096,32.0)
-}
-
 fn furniture(mut dst:[f32],mut n:u64) {
     for j in 0..3 {
         let u:f32 = if j == 0 { -6.0 } else { 6.8+6.6*(j-1).to_f32() }
@@ -127,10 +51,6 @@ fn furniture(mut dst:[f32],mut n:u64) {
             beam(mut dst,mut n,x,-0.91,0.034,0.038,0.22,0.97,28.0)
         }
     }
-    cycle(mut dst,mut n,-8.93,-0.29,28.0)
-    cycle(mut dst,mut n,18.64,-0.19,29.0)
-    cycle(mut dst,mut n,19.1,0.35,32.0)
-    cycle(mut dst,mut n,17.2,0.2,30.0)
     for k in 0..7 {
         let c = front(7.7+k.to_f32()*2.13,11.9,0.0)
         ring(mut dst,mut n,c.x,c.z,0.08,0.95,0.062,0.058,30.0)
@@ -146,13 +66,7 @@ fn furniture(mut dst:[f32],mut n:u64) {
     for j in 0..3 {
         let c = front(if j == 0 { -11.2 } else { 10.1+6.3*(j-1).to_f32() },4.1,0.0)
         ring(mut dst,mut n,c.x,c.z,0.07,0.86,0.42,0.56,30.0)
-        ring(mut dst,mut n,c.x,c.z,0.86,1.18,0.58,0.26,6.45)
-        for k in 0..24 {
-            let a = k.to_f32()*2.39996
-            let r = 0.29+0.30*(a*1.71).sin()
-            let h = 1.21-r*0.42
-            ring(mut dst,mut n,c.x+a.cos()*r,c.z+a.sin()*r,h-0.09,h+0.09,0.126,0.06,23.0)
-        }
+        ring(mut dst,mut n,c.x,c.z,0.80,0.81,0.55,0.0,5.0)
     }
 }
 
@@ -162,12 +76,7 @@ fn forecourt_zone(x:f32,z:f32) -> bool {
     u > -13.5 && u < 24.5 && v > -2.0 && v < 18.0
 }
 
-test "street camera projects the clock ahead and the eye at zero depth" {
-    let s = [0.0f32; 50]
-    street_view(mut s,1.6,8,0.0,0.0)
-    let w = s[3]*18.6+s[7]*10.8+s[11]*10.3+s[15]
-    assert w > 15.0 && w < 24.0
-    assert (s[3]*35.05+s[7]*1.72+s[11]*16.7+s[15]).abs() < 0.001
+test "the forecourt keeps generic lamps and paint away" {
     assert forecourt_zone(26.0,14.4)
     assert !forecourt_zone(-70.0,86.0)
 }

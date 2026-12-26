@@ -1,0 +1,248 @@
+namespace isar
+
+// One row per car: seed picks colour and body, kind is 0 driving, 1 braking, 2 parked.
+fn auto(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,y:f32,travelled:f32,seed:u64,state:f32) {
+    row(mut dst,mut n,x,y,z,u,v,travelled,seed.to_f32(),state)
+}
+
+@derive(Copy)
+struct Place { x:f32, z:f32, length:f32 }
+fn along(pts:[f32],distance:f32) -> Place {
+    let d = distance
+    let last = pts.len()/2-2
+    for k in 0..last+1 {
+        let dx = pts[k*2+2]-pts[k*2]
+        let dz = pts[k*2+3]-pts[k*2+1]
+        let len = (dx*dx+dz*dz).sqrt()
+        if d <= len || k == last {
+            return Place { x: pts[k*2]+dx*d/len, z: pts[k*2+1]+dz*d/len, length: distance-d+len }
+        }
+        d -= len
+    }
+    Place { x: 0.0, z: 0.0, length: 0.0 }
+}
+// Length of the path up to vertex k.
+fn reach(pts:[f32],k:u64) -> f32 {
+    let sum:f32 = 0.0
+    for j in 0..k {
+        let dx = pts[j*2+2]-pts[j*2]
+        let dz = pts[j*2+3]-pts[j*2+1]
+        sum += (dx*dx+dz*dz).sqrt()
+    }
+    sum
+}
+
+@derive(Copy)
+struct Motion { at:f32, braking:bool }
+// Closed-form drive: cruise, brake to a stop at the queue slot, wait, pull away.
+// arrive is when an unhindered car would cross the stop line, go is when this one starts.
+fn drive(t:f32,stop:f32,slot:f32,arrive:f32,go:f32,cruise:f32,leave:f32) -> Motion {
+    let free = stop+cruise*(t-arrive)
+    if slot < 0.0 { return Motion { at: free, braking: false } }
+    let halt = stop-2.7-slot*6.4
+    let ramp = cruise*cruise/6.4
+    if free < halt-ramp { return Motion { at: free, braking: false } }
+    if t < go {
+        let s = t-(arrive+(halt-ramp-stop)/cruise)
+        let until = cruise/3.2
+        let at = if s >= until { halt } else { halt-ramp+cruise*s-1.6*s*s }
+        return Motion { at, braking: true }
+    }
+    let s = t-go
+    let up = leave/2.2
+    Motion { at: halt+(if s < up { 1.1*s*s } else { 1.1*up*up+leave*(s-up) }), braking: false }
+}
+
+// First moment at or after t when the group turns green.
+fn next_green(group:u64,t:f32) -> f32 {
+    let k = ((t-green_start(group))/cycle_time()).ceil()
+    green_start(group)+k*cycle_time()
+}
+// A whole journey through up to two stops, each given as path vertex and signal
+// group. Group 4 is a stop sign. Without stops, arrive is the entry time.
+fn trip(t:f32,pts:[f32],stops:[f32],arrive:f32,slot:f32,cruise:f32,leave:f32) -> Motion {
+    let count = stops.len()/2
+    if count == 0 { return Motion { at: cruise*(t-arrive), braking: false } }
+    let due = arrive
+    let speed = cruise
+    let pull = leave
+    let place = slot
+    let car = Motion { at: 0.0, braking: false }
+    for k in 0..count {
+        let stop = reach(pts,stops[k*2].to_u64())
+        let group = stops[k*2+1].to_u64()
+        // Later stops are passed when the car happens to meet a green light.
+        if k > 0 && group < 4 && aspect_at(group,due) == 2 && aspect_at(group,due+2.0) == 2 { place = -1.0 }
+        let go = if group == 4 { due+speed/6.4+1.6 } else { next_green(group,due)+0.7+place*1.4 }
+        car = drive(t,stop,place,due,go,speed,pull)
+        let up = pull/2.2
+        if k+1 == count || place < 0.0 || t < go+up { return car }
+        let next = reach(pts,stops[k*2+2].to_u64())
+        due = go+up+(next-(stop-2.7-place*6.4+1.1*up*up))/pull
+        speed = pull
+        pull = 9.5
+        place = 0.0
+    }
+    car
+}
+
+// One car per plan entry and cycle. Each keeps its colour from the first metre to the
+// last, and routes begin and end only at the map edge or below ground in the garage.
+// ramp < 0 starts underground, ramp > 0 ends there. side shifts to the right-hand lane.
+fn stream(mut dst:[f32],mut n:u64,pts:[f32],stops:[f32],plan:[f32],cruise:f32,leave:f32,side:f32,ramp:f32,seconds:f32,hue:u64) {
+    let end = reach(pts,pts.len()/2-1)
+    let period = cycle_time()
+    let base = (seconds/period).floor()
+    for c in 0..7 {
+        let cycle = base+c.to_f32()-5.0
+        for k in 0..plan.len()/2 {
+            let car = trip(seconds,pts,stops,cycle*period+plan[k*2],plan[k*2+1],cruise,leave)
+            if car.at < 0.0 || car.at > end { continue }
+            let a = along(pts,car.at-1.3)
+            let b = along(pts,car.at+1.3)
+            let dx = b.x-a.x
+            let dz = b.z-a.z
+            let len = (dx*dx+dz*dz).sqrt()
+            let x = (a.x+b.x)*0.5-dz/len*side
+            let z = (a.z+b.z)*0.5+dx/len*side
+            // The shader clips the model at 220 m, so cars slide out instead of vanishing.
+            if x.abs() > 223.0 || z.abs() > 223.0 { continue }
+            let depth = if ramp > 0.0 { (car.at-(end-ramp)).max(0.0) } else { (-ramp-car.at).max(0.0) }
+            if depth > 16.0 { continue }
+            let seed = wrap(cycle,30.0).to_u64()*3+k*5+hue
+            auto(mut dst,mut n,x,z,dx/len,dz/len,0.10-depth*0.125,car.at,seed,if car.braking { 1.0 } else { 0.0 })
+        }
+    }
+}
+
+fn town_traffic(mut dst:[f32],mut n:u64,seconds:f32) {
+    let t = seconds
+    let main = signal_stop(11,0)
+    // B11 towards Königsdorf and towards Wolfratshausen.
+    let east:[f32; 46] = [-234.0,-155.4,-213.5,-100.7,-199.9,-75.6,-179.4,-48.2,-133.2,-11.2,-123.3,-4.3,-91.5,14.1,
+        -75.0,24.6,-60.0,34.2,-40.0,46.0,-22.0,56.6,-3.3,67.3,18.0,79.8,50.0,98.4,70.0,110.0,100.0,128.2,
+        120.0,140.0,140.0,150.6,162.2,162.6,190.0,179.0,219.8,196.7,230.0,201.4,240.0,206.0]
+    stream(mut dst,mut n,east,main,[31.0f32,0.0,36.0,1.0,41.5,2.0,47.0,3.0,53.0,4.0,13.8,-1.0,17.0,-1.0,20.0,-1.0,23.5,-1.0],12.0,12.0,0.0,0.0,t,0)
+    let west:[f32; 42] = [240.0,202.6,221.3,193.7,163.9,159.5,130.0,139.3,110.0,127.2,89.0,114.2,59.0,95.6,30.0,78.4,18.8,71.8,
+        -5.0,57.4,-20.0,49.2,-30.0,43.3,-51.0,31.2,-69.0,20.4,-89.6,11.0,-121.5,-7.3,-131.2,-13.9,-177.0,-50.6,
+        -196.9,-77.5,-210.4,-102.0,-230.8,-156.6]
+    stream(mut dst,mut n,west,signal_stop(8,0),[32.0f32,0.0,38.0,1.0,44.0,2.0,50.0,3.0,56.0,4.0,14.5,-1.0,18.0,-1.0,21.5,-1.0,24.4,-1.0],12.0,12.0,0.0,0.0,t,2)
+    // B11 from the north, left into the garage or round the square to Graslitzer Straße.
+    let left:[f32; 48] = [-234.0,-155.4,-213.5,-100.7,-199.9,-75.6,-179.4,-48.2,-133.2,-11.2,-123.3,-4.3,-91.5,14.1,
+        -75.0,23.6,-60.0,30.8,-40.0,41.9,-22.0,52.3,-1.7,64.3,3.4,67.0,7.4,67.9,11.2,66.8,14.6,64.2,17.6,60.6,
+        20.0,57.0,23.2,51.0,28.2,42.0,33.4,32.2,37.0,25.1,40.6,18.1,45.0,9.4]
+    stream(mut dst,mut n,left,signal_stop(11,1),[8.0f32,0.0,28.5,2.0],12.0,7.0,0.0,26.0,t,4)
+    let round:[f32; 74] = [-234.0,-155.4,-213.5,-100.7,-199.9,-75.6,-179.4,-48.2,-133.2,-11.2,-123.3,-4.3,-91.5,14.1,
+        -75.0,23.6,-60.0,30.8,-40.0,41.9,-22.0,52.3,-1.7,64.3,3.4,67.0,7.4,67.9,11.2,66.8,14.6,64.2,17.6,60.6,
+        20.0,57.0,24.0,52.0,31.0,44.4,35.0,38.2,45.2,22.0,53.6,6.8,54.8,-1.0,52.6,-6.6,46.4,-11.4,38.4,-16.6,
+        14.4,-30.2,-2.5,-39.6,-56.1,-71.4,-82.8,-90.5,-101.7,-107.8,-118.0,-126.1,-145.4,-169.2,-165.0,-210.6,-173.0,-227.8,-178.0,-238.0]
+    stream(mut dst,mut n,round,signal_stop(11,1),[26.4f32,1.0],12.0,7.0,0.0,0.0,t,3)
+    // Slip lane from the south, giving way before it joins the garage lane.
+    let slip:[f32; 44] = [240.0,202.6,221.3,193.7,163.9,159.5,130.0,139.3,110.0,127.2,89.0,114.2,70.0,102.0,57.5,91.4,
+        40.0,79.8,31.0,73.8,26.4,69.6,24.0,65.0,23.6,59.5,24.6,53.0,28.2,43.0,33.4,32.2,35.2,28.7,37.0,25.1,38.8,21.6,40.6,18.1,42.4,14.6,45.0,9.4]
+    stream(mut dst,mut n,slip,[13.0f32,4.0],[30.4f32,0.0],12.0,7.0,0.0,26.0,t,6)
+    // Out of the garage, from Graslitzer Straße and from Martin-Luther-Weg to the B11.
+    let out:[f32; 44] = [42.0,8.4,37.8,16.7,34.2,23.7,30.6,30.8,22.0,41.5,15.7,49.4,11.0,56.0,8.9,60.0,8.0,64.0,8.2,68.0,
+        9.9,72.4,13.4,76.6,18.6,80.2,50.0,98.4,70.0,110.0,100.0,128.2,120.0,140.0,140.0,150.6,162.2,162.6,
+        190.0,179.0,219.8,196.7,240.0,206.0]
+    stream(mut dst,mut n,out,signal_stop(6,2),[14.0f32,0.0,31.0,2.0],6.0,10.0,0.0,-25.0,t,1)
+    let gras:[f32; 72] = [-181.0,-237.0,-175.4,-226.6,-147.8,-168.0,-120.4,-124.7,-103.5,-105.8,-84.4,-88.3,-57.5,-69.0,-3.9,-37.2,13.1,-27.8,
+        37.6,-15.4,43.0,-11.0,44.4,-4.6,38.4,6.6,32.1,16.2,18.9,34.0,15.8,42.0,13.8,51.0,11.0,56.0,8.9,60.0,8.0,64.0,8.2,68.0,
+        9.9,72.4,13.4,76.6,18.6,80.2,50.0,98.4,70.0,110.0,100.0,128.2,120.0,140.0,140.0,150.6,162.2,162.6,
+        190.0,179.0,219.8,196.7,240.0,206.0,250.0,211.0,260.0,216.0,270.0,221.0]
+    stream(mut dst,mut n,gras,signal_stop(17,2),[22.0f32,1.0],7.0,10.0,0.0,0.0,t,5)
+    let luther:[f32; 70] = [236.6,117.0,215.8,112.4,193.4,100.2,154.8,70.4,132.6,52.0,104.0,26.4,86.8,13.2,57.5,-5.8,50.5,-7.4,44.6,-3.4,
+        38.4,6.6,32.1,16.2,18.9,34.0,15.8,42.0,13.8,51.0,11.0,56.0,8.9,60.0,8.0,64.0,8.2,68.0,
+        9.9,72.4,13.4,76.6,18.6,80.2,50.0,98.4,70.0,110.0,100.0,128.2,120.0,140.0,140.0,150.6,162.2,162.6,
+        190.0,179.0,219.8,196.7,240.0,206.0,250.0,211.0,260.0,216.0,270.0,221.0,280.0,226.0]
+    stream(mut dst,mut n,luther,signal_stop(15,2),[39.0f32,3.0],7.0,10.0,0.0,0.0,t,2)
+    // Left into the Böhmwiese car park, once round looking for a space and out again.
+    let park:[f32; 90] = [240.0,202.6,221.3,193.7,163.9,159.5,130.0,139.3,110.0,127.2,89.0,114.2,59.0,95.8,45.0,89.2,30.0,82.4,16.9,74.8,
+        10.5,73.2,6.0,75.2,1.6,79.4,-2.0,84.2,-6.4,89.4,-10.6,91.0,-14.5,89.8,-39.0,74.6,-64.0,59.8,-69.0,60.5,-72.4,66.0,-72.2,72.0,-68.0,77.4,
+        -50.0,89.0,-30.0,101.6,-22.0,104.4,-13.0,103.0,-4.8,98.0,0.6,89.6,3.6,82.6,5.2,78.0,6.2,73.4,5.2,68.4,1.6,62.8,-5.0,57.4,
+        -20.0,49.2,-30.0,43.3,-51.0,31.2,-69.0,20.4,-89.6,11.0,-121.5,-7.3,-131.2,-13.9,-177.0,-50.6,-210.4,-102.0,-230.8,-156.6]
+    stream(mut dst,mut n,park,[9.0f32,1.0,29.0,2.0],[35.0f32,0.0],12.0,6.5,0.0,0.0,t,4)
+    // Egerlandstraße in both directions, with the mapped stop sign on the way south.
+    let eger:[f32; 28] = [-8.0,-242.5,1.4,-233.2,40.6,-195.9,43.6,-192.0,47.0,-186.9,82.0,-158.0,138.5,-114.7,160.4,-98.4,180.4,-82.2,210.4,-58.4,
+        214.6,-56.6,219.0,-56.8,221.5,-53.5,228.0,-45.8]
+    stream(mut dst,mut n,eger,[],[4.0f32,0.0,31.0,0.0],6.0,6.0,0.0,0.0,t,1)
+    let back:[f32; 40] = [230.0,-48.0,223.4,-56.0,220.8,-60.0,219.6,-64.5,216.5,-67.8,188.8,-89.8,161.5,-100.4,140.2,-117.0,83.8,-160.0,82.0,-165.0,
+        80.2,-174.5,76.0,-180.5,54.4,-195.8,51.6,-196.7,45.8,-197.6,41.5,-198.8,2.9,-235.2,-4.0,-243.0,-8.0,-248.0,-12.0,-253.0]
+    stream(mut dst,mut n,back,[13.0f32,4.0],[12.0f32,0.0,47.0,0.0],6.0,6.0,0.0,0.0,t,3)
+    // Starleiten and Amselweg.
+    let lark:[f32; 26] = [243.8,-244.2,233.6,-227.8,224.8,-216.6,212.4,-207.0,194.4,-198.4,177.4,-185.6,160.6,-165.0,153.6,-171.8,
+        146.4,-182.8,137.2,-203.0,135.8,-207.0,134.6,-217.6,133.8,-243.0]
+    stream(mut dst,mut n,lark,[],[18.0f32,0.0],7.0,7.0,1.35,0.0,t,0)
+    let star:[f32; 26] = [133.8,-243.0,134.6,-217.6,135.8,-207.0,137.2,-203.0,146.4,-182.8,153.6,-171.8,160.6,-165.0,177.4,-185.6,
+        194.4,-198.4,212.4,-207.0,224.8,-216.6,233.6,-227.8,243.8,-244.2]
+    stream(mut dst,mut n,star,[],[48.0f32,0.0],7.0,7.0,1.35,0.0,t,5)
+}
+fn signal_stop(vertex_index:u64,group:u64) -> [f32; 2] { [vertex_index.to_f32(),group.to_f32()] }
+
+// Böhmwiese, 125 mapped spaces. Rows follow the aerial, occupancy is invented.
+fn car_park(mut dst:[f32],mut n:u64) {
+    let none = [0.0f32; 1]
+    let zero:u64 = 0
+    car_rows(mut dst,mut n,mut none,mut zero,true)
+}
+@export("parked")
+pub fn parked(src:[f32],mut dst:[f32]) -> u32 {
+    let none = [0.0f32; 1]
+    let zero:u64 = 0
+    let n:u64 = 0
+    car_rows(mut none,mut zero,mut dst,mut n,false)
+    // Cars at the kerb and in private yards where the aerial shows them.
+    for k in 0..src.len()/10 {
+        let i = k*10
+        if src[i] == 13.0 { auto(mut dst,mut n,src[i+1],src[i+2],src[i+3],src[i+4],0.10,0.0,src[i+5].to_u64(),2.0) }
+    }
+    (n/8).to_u32()
+}
+// Ground paint and hedges, or the cars standing on it.
+fn car_rows(mut dst:[f32],mut n:u64,mut cars:[f32],mut m:u64,ground:bool) {
+    let left:[f32; 10] = [-80.0,72.0,-66.0,49.6,-37.0,67.6,-8.6,86.0,-7.6,90.4]
+    let right:[f32; 10] = [-81.0,103.0,-70.0,110.0,-53.0,118.0,-24.0,115.6,-1.0,91.5]
+    if ground { pave(mut dst,mut n,left,right,59.0) }
+    let rows:[f32; 30] = [
+        -63.5,53.2,-10.6,85.6,1.0,
+        -64.0,66.2,-15.6,96.0,-1.0,
+        -67.4,70.8,-26.6,97.4,1.0,
+        -67.0,84.4,-37.0,103.4,-1.0,
+        -73.4,89.0,-41.6,109.4,1.0,
+        -76.4,101.4,-54.0,114.4,-1.0,
+    ]
+    for r in 0..6 {
+        let i = r*5
+        let dx = rows[i+2]-rows[i]
+        let dz = rows[i+3]-rows[i+1]
+        let len = (dx*dx+dz*dz).sqrt()
+        let u = dx/len
+        let v = dz/len
+        let bays = (len/2.6).floor()
+        for k in 0..bays.to_u64()+1 {
+            let t = k.to_f32()*2.6
+            if ground { strip(mut dst,mut n,rows[i]+u*t,0.13,rows[i+1]+v*t,v,-u,2.4,0.05,86.0) }
+            let pick = (k*7+r*11+k*k*3)%10
+            if ground || k.to_f32() >= bays || pick < 2 { continue }
+            let f = if pick%3 == 0 { -1.0f32 } else { 1.0f32 }
+            let nudge = (pick.to_f32()-5.0)*0.04
+            auto(mut cars,mut m,rows[i]+u*(t+1.3)+v*nudge,rows[i+1]+v*(t+1.3)-u*nudge,v*f,-u*f,0.10,0.0,k*5+r*3+pick,2.0)
+        }
+    }
+}
+
+test "a queued car stops behind its line, holds for green and then clears it" {
+    let waiting = drive(40.0,100.0,0.0,26.0,50.7,12.0,12.0)
+    assert waiting.braking
+    assert (waiting.at-97.3).abs() < 0.001
+    let gone = drive(60.0,100.0,0.0,26.0,50.7,12.0,12.0)
+    assert gone.at > 140.0
+    assert !gone.braking
+    // Position is continuous through braking and pulling away.
+    let before = drive(20.0,100.0,1.0,26.0,52.1,12.0,12.0).at
+    for i in 1..500 {
+        let at = drive(20.0+i.to_f32()*0.1,100.0,1.0,26.0,52.1,12.0,12.0).at
+        assert at >= before-0.001 && at-before < 1.25
+        before = at
+    }
+}

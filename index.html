@@ -4,21 +4,21 @@
 <title>Geretsried · Isartal Lab</title>
 <link rel="stylesheet" href="style.css">
 </head><body>
-<canvas tabindex="0" aria-label="Geretsried 3D model. Drag to orbit, scroll to zoom, shift-drag to pan. Arrow keys rotate, plus and minus zoom."></canvas>
+<canvas tabindex="0" aria-label="Geretsried as a table-top model. Scroll or plus and minus to zoom, drag or W A S D to move, right-drag, Shift-drag or arrow keys to turn and tilt, double-click to fly closer."></canvas>
 <header><div class="brand"><svg width="25" height="24" viewBox="0 0 25 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 7 12.5 1 24 7 12.5 13Z M1 12 12.5 18 24 12 M1 17 12.5 23 24 17"/></svg>ISARTAL LAB</div>
-<h1>Geretsried</h1><p>Rathaus district · 440 × 440 m</p></header>
-<div class="views" role="group" aria-label="Camera"><button data-view="7" aria-pressed="true">District</button><button data-view="5">Rathaus</button><button data-view="6">Grüner Markt</button><button data-view="8">Street level</button><button data-view="9">Market walk</button></div>
-<label id="route" hidden>Market walk <input id="walk" type="range" min="0" max="31" step="0.05" value="0" aria-label="Position along market aisle"></label>
+<h1>Geretsried</h1><p>Model of the town centre · 440 × 440 m</p></header>
+<div class="views" role="group" aria-label="Fly to"><button data-view="7">Overview</button><button data-view="5">Rathaus</button><button data-view="6">Grüner Markt</button><button data-view="11">B11</button></div>
 <aside><strong id="fps">–</strong> FPS<div id="stats">Building model…</div><small>Blood / Wasm · WebGL 2</small></aside>
 <div id="error" role="alert"></div>
 <nav aria-label="Scene controls">
-<button data-mode="0"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Day</button>
-<button data-mode="1" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 8l2 2m14 0 2-2"/></svg>Dusk</button>
+<button data-mode="0" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>Day</button>
+<button data-mode="1"><svg viewBox="0 0 24 24"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 8l2 2m14 0 2-2"/></svg>Dusk</button>
 <button data-mode="2"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>Night</button>
 <i></i>
+<button id="cycle" aria-pressed="false" aria-label="Cycle day and night" title="Cycle day and night"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button>
 <button id="play" aria-label="Pause animation" title="Pause animation"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <button id="reset" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
 </nav>
-<div class="hint">Drag to orbit · Scroll to zoom · Shift + drag to pan</div>
+<div class="hint"></div>
 <footer>Market simulation · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://geodaten.bayern.de/opengeodata/">Bayerische Vermessungsverwaltung</a> <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
 <script type="module" src="host.js"></script></body></html>

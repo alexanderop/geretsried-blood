@@ -1,0 +1,345 @@
+namespace isar
+
+// Foot and cycle paths, pavements, guard rails, hedges, bicycles and everyone on them.
+// Materials: 97 pale path asphalt, 98 concrete slabs, 99 gravel, 100 less one hundred
+// is shops, so fences and extra signs use 180 upwards (see city.frag).
+
+// Flat strip whose corners travel in the material fraction: x along, y across.
+fn lane(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32,y:f32,m:f32) {
+    let a = p(x-u*half+v*w,y,z-v*half-u*w)
+    let b = p(x+u*half+v*w,y,z+v*half-u*w)
+    let c = p(x+u*half-v*w,y,z+v*half+u*w)
+    let d = p(x-u*half-v*w,y,z-v*half+u*w)
+    vertex(mut dst,mut n,a,m+0.125)
+    vertex(mut dst,mut n,b,m+0.375)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,d,m+0.875)
+    vertex(mut dst,mut n,a,m+0.125)
+}
+fn patch(mut dst:[f32],mut n:u64,x:f32,z:f32,r:f32,y:f32,m:f32) {
+    for k in 0..12 {
+        let a = k.to_f32()*0.5235988
+        let b = a+0.5235988
+        vertex(mut dst,mut n,p(x,y,z),m+0.96)
+        vertex(mut dst,mut n,p(x+r*b.cos(),y,z+r*b.sin()),m+0.96)
+        vertex(mut dst,mut n,p(x+r*a.cos(),y,z+r*a.sin()),m+0.96)
+    }
+}
+// One mapped segment: x, z, x, z, half width, surface. The slightly wider edging lies
+// a centimetre lower, so joints and crossings merge without seams.
+fn footway(mut dst:[f32],mut n:u64,e:[f32]) {
+    let dx = e[3]-e[1]
+    let dz = e[4]-e[2]
+    let len = (dx*dx+dz*dz).sqrt()
+    let u = dx/len
+    let v = dz/len
+    let x = e[1]+dx*0.5
+    let z = e[2]+dz*0.5
+    let w = e[5]
+    let m = 97.0+e[6]
+    let y = 0.072+0.002*e[6]
+    if e[6] < 1.5 {
+        lane(mut dst,mut n,x,z,u,v,len*0.5,w+0.09,0.060,15.0)
+        for k in 0..2 { patch(mut dst,mut n,if k == 0 { e[1] } else { e[3] },if k == 0 { e[2] } else { e[4] },w+0.09,0.060,15.0) }
+    }
+    lane(mut dst,mut n,x,z,u,v,len*0.5,w,y,m)
+    for k in 0..2 { patch(mut dst,mut n,if k == 0 { e[1] } else { e[3] },if k == 0 { e[2] } else { e[4] },w,y,m) }
+}
+// Slab pavement with a granite kerb on both sides of a residential street.
+fn pavement(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32) {
+    if forecourt_zone(x,z) || traced(x,z,2.0) || paved_centre(x,z) { return }
+    let t = (x-81.0)*-0.64+(z+48.0)*0.768
+    let s = (x-81.0)*0.768+(z+48.0)*0.64
+    if t > -26.0 && t < 75.0 && s.abs() < 13.0 { return }
+    lane(mut dst,mut n,x,z,u,v,half+0.3,w+1.75,0.050,98.0)
+    lane(mut dst,mut n,x,z,u,v,half+0.15,w+0.16,0.082,15.0)
+}
+
+// The rebuilt part of Egerlandstraße has one level surface from wall to wall.
+fn paved_centre(x:f32,z:f32) -> bool {
+    let t = (x-138.5)*0.79+(z+114.7)*0.613
+    let d = (x-138.5)*0.613-(z+114.7)*0.79
+    t > -84.0 && t < 62.0 && d > -10.0 && d < 18.0
+}
+
+// ---- Along the B11 ----
+fn bundesstrasse() -> [f32; 14] {
+    [-238.0,-165.0,-212.0,-101.4,-198.4,-76.6,-178.2,-49.4,-132.2,-12.6,-122.4,-5.8,-90.6,12.6]
+}
+// Galvanised W-beam on posts. Positive offset lies to the right of the line.
+fn guard_rail(mut dst:[f32],mut n:u64,pts:[f32],offset:f32) {
+    let total = reach(pts,pts.len()/2-1)
+    let count = (total/2.0).floor().to_u64()
+    let last = p(0.0,0.0,0.0)
+    for k in 0..count+1 {
+        let d = k.to_f32()*2.0
+        let a = along(pts,(d-0.8).max(0.0))
+        let b = along(pts,(d+0.8).min(total))
+        let q = along(pts,d)
+        let l = ((b.x-a.x)*(b.x-a.x)+(b.z-a.z)*(b.z-a.z)).sqrt()
+        let u = (b.x-a.x)/l
+        let v = (b.z-a.z)/l
+        let here = p(q.x-v*offset,0.0,q.z+u*offset)
+        let face = if offset > 0.0 { -1.0f32 } else { 1.0f32 }
+        body(mut dst,mut n,here.x-v*0.11*-face,here.z+u*0.11*-face,u,v,0.035,0.05,0.0,0.70,96.0)
+        if k > 0 {
+            // Folded profile: flat, out, in, out, flat.
+            let ys = [0.44f32,0.49,0.565,0.62,0.695,0.75]
+            let os = [0.0f32,0.055,0.055,0.0,0.055,0.0]
+            let rough = [0.44f32,0.50,0.58,0.64,0.72,0.78]
+            for i in 0..5 {
+                let g = os[i]*face
+                let h = os[i+1]*face
+                quad(mut dst,mut n,p(last.x-v*g,ys[i],last.z+u*g),p(here.x-v*g,ys[i],here.z+u*g),
+                    p(here.x-v*h,rough[i+1]-0.02,here.z+u*h),p(last.x-v*h,rough[i+1]-0.02,last.z+u*h),96.0)
+            }
+        }
+        last = here
+    }
+}
+fn roadside(mut dst:[f32],mut n:u64) {
+    guard_rail(mut dst,mut n,bundesstrasse(),-4.5)
+    guard_rail(mut dst,mut n,bundesstrasse(),4.5)
+    guard_rail(mut dst,mut n,[-87.0f32,8.6,-76.0,14.0,-60.0,21.5,-40.0,32.0,-25.0,39.5,-17.5,42.9],-0.75)
+    guard_rail(mut dst,mut n,[-88.0f32,20.0,-76.0,26.8,-60.0,35.7,-40.0,47.8,-25.0,57.0,-15.0,62.7,-6.0,67.9],0.75)
+    guard_rail(mut dst,mut n,[30.0f32,69.9,40.0,76.2,50.0,83.2,56.0,87.3],-0.75)
+    guard_rail(mut dst,mut n,[90.0f32,124.6,103.0,132.0,113.0,137.4,130.0,147.8,161.0,165.0,190.0,182.6,219.0,199.8],0.75)
+    // Steel mesh fence of the Ratsstuben garden, behind the hedge.
+    let fence = [-84.0f32,1.6,-60.0,13.4,-39.6,23.1,-22.0,31.6,-13.0,35.6]
+    for k in 0..4 {
+        let x = fence[k*2]
+        let z = fence[k*2+1]
+        let dx = fence[k*2+2]-x
+        let dz = fence[k*2+3]-z
+        let len = (dx*dx+dz*dz).sqrt()
+        quad(mut dst,mut n,p(x,0.05,z),p(x+dx,0.05,z+dz),p(x+dx,1.15,z+dz),p(x,1.15,z),190.0)
+        let t:f32 = 0.0
+        while t < len {
+            ring(mut dst,mut n,x+dx*t/len,z+dz*t/len,0.0,1.2,0.03,0.03,30.0)
+            t += 2.5
+        }
+    }
+    // Bicycle pictograms and shared path signs at the ends of the route.
+    let marks = [-60.0f32,17.4,0.90,0.435, -100.0,-3.7,0.83,0.556, 90.0,86.6,0.90,0.435, 150.0,112.7,0.92,0.393]
+    for k in 0..4 {
+        let i = k*4
+        let u = marks[i+2]
+        let v = marks[i+3]
+        for j in 0..2 {
+            let s = j.to_f32()*2.0-1.0
+            // Each faces the riders coming towards it, on their right.
+            flat_sign(mut dst,mut n,marks[i]-v*s*0.62+u*s*3.0,marks[i+1]+u*s*0.62+v*s*3.0,u*s,v*s,0.62,182.0)
+        }
+    }
+    let boards = [-13.6f32,42.0,0.90,0.43, -8.0,38.4,-0.7,0.7, 61.8,62.8,-0.5,-0.87, 101.2,89.6,-0.9,-0.42, 98.0,92.9,0.9,0.42]
+    for k in 0..5 {
+        let i = k*4
+        post(mut dst,mut n,boards[i],boards[i+1],2.55,0.032)
+        panel(mut dst,mut n,boards[i]+boards[i+2]*0.06,2.25,boards[i+1]+boards[i+3]*0.06,boards[i+2],boards[i+3],0.56,0.56,180.0)
+    }
+}
+fn flat_sign(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,r:f32,m:f32) {
+    let y:f32 = 0.085
+    let a = p(x-u*r+v*r,y,z-v*r-u*r)
+    let b = p(x-u*r-v*r,y,z-v*r+u*r)
+    let c = p(x+u*r-v*r,y,z+v*r+u*r)
+    let d = p(x+u*r+v*r,y,z+v*r-u*r)
+    vertex(mut dst,mut n,a,m+0.125)
+    vertex(mut dst,mut n,b,m+0.375)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,d,m+0.875)
+    vertex(mut dst,mut n,a,m+0.125)
+}
+fn chimney(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32) {
+    body(mut dst,mut n,x,z,u,v,0.36,0.27,y-1.4,y+0.75,192.0)
+    body(mut dst,mut n,x,z,u,v,0.42,0.33,y+0.75,y+0.83,15.0)
+    for k in 0..2 {
+        let s = k.to_f32()*0.34-0.17
+        ring(mut dst,mut n,x+u*s,z+v*s,y+0.83,y+1.02,0.10,0.09,95.0)
+    }
+}
+
+// ---- Hedges: clipped boxes of real leaves ----
+fn hedge_block(mut dst:[f32],mut n:u64) {
+    for k in 0..46 {
+        let f = k.to_f32()+500.0
+        let side = k%4
+        let a = 1.24*(chance(f)-0.5)
+        let h = 0.12+0.86*chance(f+1.0)
+        let b = 0.62*(chance(f+2.0)-0.5)
+        let q = if side == 0 { p(a,h,0.36) } else if side == 1 { p(a,h,-0.36) } else { p(a,0.98,b) }
+        let out = if side == 0 { p(0.0,0.35,0.94) } else if side == 1 { p(0.0,0.35,-0.94) } else { p(0.0,1.0,0.0) }
+        let look = unit(p(out.x+0.7*(chance(f+3.0)-0.5),out.y+0.5*(chance(f+4.0)-0.5),out.z+0.5*(chance(f+5.0)-0.5)))
+        let e = unit(cross(p(0.13,0.21,1.0),look))
+        card(mut dst,mut n,q,e,cross(look,e),0.27+0.07*chance(f+6.0),out,(k%4).to_f32(),0.0)
+    }
+}
+@export("hedges")
+pub fn hedges(src:[f32],mut dst:[f32]) -> u32 {
+    let n:u64 = 0
+    // Garden hedges beside the residential streets, from tools/gardens.py.
+    for k in 0..src.len()/10 {
+        let i = k*10
+        if src[i] == 17.0 && src[i+5] < 0.5 { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
+    }
+    hedge_line(mut dst,mut n,[-86.0f32,2.4,-60.0,15.2,-39.3,24.9,-24.0,32.2,-14.0,36.9])
+    hedge_line(mut dst,mut n,[66.4f32,72.9,74.8,76.6,99.4,88.6,140.0,105.9,176.0,121.2,218.0,140.5])
+    hedge_line(mut dst,mut n,[-65.0f32,68.9,-17.6,98.0])
+    hedge_line(mut dst,mut n,[-69.8f32,87.1,-41.0,105.4])
+    (n/8).to_u32()
+}
+fn hedge_line(mut dst:[f32],mut n:u64,pts:[f32]) {
+    let total = reach(pts,pts.len()/2-1)
+    let t:f32 = 0.6
+    while t < total {
+        let a = along(pts,(t-0.5).max(0.0))
+        let b = along(pts,t+0.5)
+        let q = along(pts,t)
+        let l = ((b.x-a.x)*(b.x-a.x)+(b.z-a.z)*(b.z-a.z)).sqrt()
+        row(mut dst,mut n,q.x,0.0,q.z,(b.x-a.x)/l,(b.z-a.z)/l,0.94+0.12*chance(t),0.1+0.12*chance(t+4.0),0.0)
+        t += 1.12
+    }
+}
+
+// ---- Bicycles, facing +x with the origin between the wheels ----
+fn bicycle(mut dst:[f32],mut n:u64) {
+    let bb = p(-0.06,0.28,0.0)
+    let seat = p(-0.21,0.80,0.0)
+    let head_top = p(0.33,0.86,0.0)
+    let head_low = p(0.375,0.68,0.0)
+    bough(mut dst,mut n,bb,seat,0.017,0.016,8,30.0)
+    bough(mut dst,mut n,bb,head_low,0.021,0.021,8,30.0)
+    bough(mut dst,mut n,seat,head_top,0.017,0.017,8,30.0)
+    bough(mut dst,mut n,head_low,head_top,0.021,0.021,8,30.0)
+    bough(mut dst,mut n,seat,p(-0.235,0.95,0.0),0.013,0.013,6,32.0)
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        bough(mut dst,mut n,bb,p(-0.53,0.34,0.06*s),0.010,0.009,6,30.0)
+        bough(mut dst,mut n,seat,p(-0.53,0.34,0.06*s),0.009,0.008,6,30.0)
+        bough(mut dst,mut n,head_low,p(0.53,0.34,0.055*s),0.013,0.009,6,30.0)
+        bough(mut dst,mut n,p(0.30,1.04,0.0),p(0.24,1.05,0.29*s),0.012,0.012,6,32.0)
+        bough(mut dst,mut n,p(0.26,1.05,0.20*s),p(0.23,1.05,0.31*s),0.018,0.018,6,31.0)
+        // Cranks and pedals turn in model.vert (part 34).
+        bough(mut dst,mut n,p(-0.06,0.28,0.055*s),p(-0.06,0.28+0.17*s,0.075*s),0.010,0.009,5,34.0)
+        bough(mut dst,mut n,p(-0.06,0.28+0.17*s,0.075*s),p(-0.06,0.28+0.17*s,0.17*s),0.017,0.017,5,34.0)
+        // Luggage carrier.
+        bough(mut dst,mut n,p(-0.24,0.76,0.055*s),p(-0.72,0.76,0.055*s),0.006,0.006,4,32.0)
+        bough(mut dst,mut n,p(-0.55,0.76,0.055*s),p(-0.53,0.34,0.065*s),0.005,0.005,4,32.0)
+    }
+    bough(mut dst,mut n,head_top,p(0.30,1.04,0.0),0.012,0.012,6,32.0)
+    bough(mut dst,mut n,p(-0.37,0.965,0.0),p(-0.10,0.955,0.0),0.062,0.024,8,31.0)
+    bough(mut dst,mut n,p(-0.06,0.28,-0.045),p(-0.06,0.28,-0.050),0.09,0.09,14,32.0)
+    bough(mut dst,mut n,p(-0.72,0.60,0.0),p(-0.74,0.60,0.0),0.035,0.035,8,35.0)
+    bough(mut dst,mut n,p(0.40,0.80,0.0),p(0.44,0.80,0.0),0.030,0.036,8,36.0)
+    let e = [0u64,1,1,1,0,0]
+    let g = [0u64,0,1,1,1,0]
+    for wheel in 0..2 {
+        let cx:f32 = if wheel == 0 { -0.53 } else { 0.53 }
+        for i in 0..36 {
+            for j in 0..6 {
+                for c in 0..6 {
+                    let a = (i+e[c]).to_f32()*0.17453293
+                    let b = (j+g[c]).to_f32()*1.0471976
+                    let r = 0.322+0.018*b.cos()
+                    point(mut dst,mut n,p(cx+r*a.cos(),0.34+r*a.sin(),0.018*b.sin()),p(b.cos()*a.cos(),b.cos()*a.sin(),b.sin()),0.0,0.0,31.0)
+                }
+            }
+            // Spokes and rim are cut out of this disc in model.frag.
+            let a = i.to_f32()*0.17453293
+            let b = a+0.17453293
+            point(mut dst,mut n,p(cx,0.34,0.0),p(0.0,0.0,1.0),0.0,0.0,33.0)
+            point(mut dst,mut n,p(cx+0.31*a.cos(),0.34+0.31*a.sin(),0.0),p(0.0,0.0,1.0),a.cos(),a.sin(),33.0)
+            point(mut dst,mut n,p(cx+0.31*b.cos(),0.34+0.31*b.sin(),0.0),p(0.0,0.0,1.0),b.cos(),b.sin(),33.0)
+        }
+        // Mudguard.
+        for i in 0..14 {
+            for c in 0..6 {
+                let turn = if wheel == 0 { 0.7+(i+e[c]).to_f32()*0.17 } else { 0.9+(i+e[c]).to_f32()*0.13 }
+                let across = g[c].to_f32()*0.05-0.025
+                point(mut dst,mut n,p(cx+0.362*turn.cos(),0.34+0.362*turn.sin(),across),p(turn.cos(),turn.sin(),0.0),0.0,0.0,31.0)
+            }
+        }
+    }
+}
+
+// The mapped cycle route from the western edge, past the Rathaus and round the garage
+// ramp, and on along the B11 to the eastern edge.
+fn cycle_route() -> [f32; 62] {
+    [-240.0,-240.0,-197.7,-128.0,-186.7,-104.1,-173.4,-77.9,-159.6,-58.2,-133.9,-31.7,-113.0,-12.6,-89.3,3.3,-39.3,27.3,-29.8,31.8,
+     -8.2,42.0,-3.2,40.4,12.1,28.4,24.5,22.0,36.0,4.6,41.4,-3.8,45.6,-3.1,54.4,2.2,57.5,4.2,52.6,12.2,46.8,21.8,40.6,34.6,39.8,43.6,
+     43.0,53.2,59.5,64.1,65.4,75.0,74.2,78.9,99.4,91.1,177.8,124.6,215.0,141.8,236.0,151.5]
+}
+// People on the paths. Rows go to the figures or, for riders, also to the bicycles.
+fn passers(mut dst:[f32],mut n:u64,seconds:f32,bikes:bool) {
+    let route = cycle_route()
+    let end = reach(route,30)
+    let period = cycle_time()
+    let base = (seconds/period).floor()
+    // direction, entry second, speed. Speeds keep each kind from overtaking its own.
+    let plan = [1.0f32,8.0,4.4, 1.0,37.0,4.4, -1.0,20.0,4.6, -1.0,51.0,4.6, 1.0,3.0,1.30, -1.0,29.0,1.25]
+    for c in 0..12 {
+        let cycle = base+c.to_f32()-10.0
+        for k in 0..6 {
+            let rides = k < 4
+            if bikes && !rides { continue }
+            let dir = plan[k*3]
+            let d = (seconds-cycle*period-plan[k*3+1])*plan[k*3+2]
+            if d < 0.0 || d > end { continue }
+            let at = if dir > 0.0 { d } else { end-d }
+            let a = along(route,(at-0.6*dir).max(0.0).min(end))
+            let b = along(route,(at+0.6*dir).max(0.0).min(end))
+            let l = ((b.x-a.x)*(b.x-a.x)+(b.z-a.z)*(b.z-a.z)).sqrt()
+            let u = (b.x-a.x)/l
+            let v = (b.z-a.z)/l
+            let side:f32 = if rides { 0.42 } else { 0.95 }
+            let x = (a.x+b.x)*0.5-v*side
+            let z = (a.z+b.z)*0.5+u*side
+            if x.abs() > 222.0 || z.abs() > 222.0 { continue }
+            let seed = wrap(cycle,40.0)*7.0+k.to_f32()
+            if rides { row(mut dst,mut n,x,0.085,z,u,v,d/5.0,300.0+seed,(wrap(seed,3.0)).floor()) }
+            else { row(mut dst,mut n,x,0.085,z,u,v,d/1.3,60.0+wrap(seed,38.0),(wrap(seed,3.0)).floor()) }
+        }
+    }
+}
+@export("bikes")
+pub fn bikes(mut dst:[f32],seconds:f32) -> u32 {
+    let n:u64 = 0
+    passers(mut dst,mut n,seconds,true)
+    // Parked at the mapped stands and the Rathaus.
+    let stands = [13.3f32,16.9,5.0, 87.6,-23.9,6.0, 105.6,-27.8,5.0, 134.6,-102.6,4.0, 145.5,-129.9,6.0, 196.5,-89.7,4.0, 76.3,90.2,9.0, 96.1,95.6,8.0]
+    for s in 0..8 {
+        for k in 0..stands[s*3+2].to_u64() {
+            let f = (s*20+k).to_f32()
+            if chance(f) < 0.25 { continue }
+            let t = k.to_f32()*0.62
+            row(mut dst,mut n,stands[s*3]+t*0.8,0.09,stands[s*3+1]+t*0.55,-0.55+0.1*chance(f+1.0),0.83,0.0,400.0+f,0.0)
+        }
+    }
+    let near = [-8.93f32,-0.29,18.64,-0.19,19.1,0.35,17.2,0.2]
+    for k in 0..4 {
+        let c = front(near[k*2],near[k*2+1],0.0)
+        row(mut dst,mut n,c.x,0.09,c.z,0.515,-0.857,0.0,(430+k).to_f32(),0.0)
+    }
+    (n/8).to_u32()
+}
+
+test "riders stay on the mapped path and move without jumps" {
+    let rows = [0.0f32; 1024]
+    let n:u64 = 0
+    passers(mut rows,mut n,300.0,true)
+    assert n/8 >= 4
+    let later = [0.0f32; 1024]
+    let m:u64 = 0
+    passers(mut later,mut m,300.05,true)
+    for k in 0..n/8 {
+        let near = false
+        for j in 0..m/8 {
+            let dx = rows[k*8]-later[j*8]
+            let dz = rows[k*8+2]-later[j*8+2]
+            if dx*dx+dz*dz < 0.2 { near = true }
+        }
+        assert near || rows[k*8].abs() > 218.0 || rows[k*8+2].abs() > 218.0
+    }
+}

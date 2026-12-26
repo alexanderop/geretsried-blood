@@ -1,0 +1,502 @@
+namespace isar
+
+// B11 junction at Karl-Lederer-Platz. Edges, lane lines and stop lines are traced
+// from the DOP40 aerial. Sign posts sit beside the matching OpenStreetMap feature.
+
+// Fixed-time signal plan: B11 straight on, then B11 left turns, then the square.
+fn cycle_time() -> f32 { 60.0 }
+fn green_start(group:u64) -> f32 { if group == 0 { 0.0 } else if group == 1 { 30.0 } else { 45.0 } }
+fn green_end(group:u64) -> f32 { if group == 0 { 25.0 } else if group == 1 { 40.0 } else { 54.0 } }
+fn wrap(t:f32,period:f32) -> f32 { t-(t/period).floor()*period }
+
+// 0 red, 1 red with amber, 2 green, 3 amber. Group 3 is a flashing amber beacon.
+fn aspect_at(group:u64,seconds:f32) -> u64 {
+    if group == 3 { return if wrap(seconds,1.0) < 0.5 { 3 } else { 4 } }
+    let t = wrap(seconds-green_start(group),cycle_time())
+    let green = green_end(group)-green_start(group)
+    if t < green { 2 } else if t < green+3.0 { 3 } else if t >= cycle_time()-1.0 { 1 } else { 0 }
+}
+
+// Upright quad whose texture corners travel in the material fraction (see city.vert).
+fn panel(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,w:f32,h:f32,m:f32) {
+    let rx = fz*w*0.5
+    let rz = -fx*w*0.5
+    let a = p(x-rx,y-h*0.5,z-rz)
+    let b = p(x+rx,y-h*0.5,z+rz)
+    let c = p(x+rx,y+h*0.5,z+rz)
+    let d = p(x-rx,y+h*0.5,z-rz)
+    vertex(mut dst,mut n,a,m+0.125)
+    vertex(mut dst,mut n,b,m+0.375)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,c,m+0.625)
+    vertex(mut dst,mut n,d,m+0.875)
+    vertex(mut dst,mut n,a,m+0.125)
+}
+fn disc(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,r:f32,m:f32) {
+    for k in 0..12 {
+        let a = k.to_f32()*0.52359878
+        let b = a+0.52359878
+        vertex(mut dst,mut n,p(x,y,z),m)
+        vertex(mut dst,mut n,p(x+fz*r*a.cos(),y+r*a.sin(),z-fx*r*a.cos()),m)
+        vertex(mut dst,mut n,p(x+fz*r*b.cos(),y+r*b.sin(),z-fx*r*b.cos()),m)
+    }
+}
+
+// Three-lens head with visors. The lit lens is drawn per frame by lamps().
+fn signal(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,arrow:bool,board:bool) {
+    body(mut dst,mut n,x,z,fz,-fx,0.17,0.11,y-0.5,y+0.5,32.0)
+    if board {
+        let bx = x-fx*0.09
+        let bz = z-fz*0.09
+        body(mut dst,mut n,bx,bz,fz,-fx,0.36,0.012,y-0.7,y+0.7,86.0)
+        body(mut dst,mut n,bx+fx*0.012,bz+fz*0.012,fz,-fx,0.32,0.012,y-0.66,y+0.66,32.0)
+    }
+    for k in 0..3 {
+        let h = y+0.32-k.to_f32()*0.32
+        disc(mut dst,mut n,x+fx*0.114,h,z+fz*0.114,fx,fz,0.125,80.0)
+        for j in 0..7 {
+            let a = j.to_f32()*0.5235988-0.3
+            let b = a+0.5235988
+            let d = 0.112
+            let e = if j == 0 || j == 6 { 0.19f32 } else { 0.31f32 }
+            quad(mut dst,mut n,
+                p(x+fx*d+fz*0.142*a.cos(),h+0.142*a.sin(),z+fz*d-fx*0.142*a.cos()),
+                p(x+fx*d+fz*0.142*b.cos(),h+0.142*b.sin(),z+fz*d-fx*0.142*b.cos()),
+                p(x+fx*e+fz*0.142*b.cos(),h+0.142*b.sin(),z+fz*e-fx*0.142*b.cos()),
+                p(x+fx*e+fz*0.142*a.cos(),h+0.142*a.sin(),z+fz*e-fx*0.142*a.cos()),32.0)
+        }
+        if arrow {
+            // Black left arrow in front of the lens. The viewer's left is (-fz, fx).
+            let cx = x+fx*0.124
+            let cz = z+fz*0.124
+            quad(mut dst,mut n,p(cx+fz*0.09,h-0.018,cz-fx*0.09),p(cx+fz*0.09,h+0.018,cz-fx*0.09),
+                p(cx-fz*0.03,h+0.018,cz+fx*0.03),p(cx-fz*0.03,h-0.018,cz+fx*0.03),32.0)
+            quad(mut dst,mut n,p(cx-fz*0.02,h-0.065,cz+fx*0.02),p(cx-fz*0.02,h+0.065,cz+fx*0.02),
+                p(cx-fz*0.1,h,cz+fx*0.1),p(cx-fz*0.1,h,cz+fx*0.1),32.0)
+        }
+    }
+}
+
+// Heads as x, z, height, facing x, facing z, group, left arrow, backing board.
+fn heads() -> [f32; 80] {
+    [
+        -2.9,71.2,2.95,-0.867,-0.498,0.0,0.0,0.0,
+        -0.81,67.56,5.55,-0.867,-0.498,0.0,0.0,1.0,
+        0.74,64.87,5.55,-0.867,-0.498,1.0,1.0,1.0,
+        19.6,67.5,2.95,0.867,0.498,0.0,0.0,0.0,
+        17.51,71.14,5.55,0.867,0.498,0.0,0.0,1.0,
+        15.86,74.0,5.55,0.867,0.498,1.0,1.0,1.0,
+        5.6,52.6,2.95,0.53,-0.848,2.0,0.0,0.0,
+        8.8,54.6,5.5,0.53,-0.848,2.0,0.0,1.0,
+        11.3,56.2,5.5,0.53,-0.848,2.0,1.0,1.0,
+        5.7,83.3,2.95,-0.5,0.866,2.0,0.0,0.0,
+    ]
+}
+fn lens(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,m:f32) {
+    disc(mut dst,mut n,x+fx*0.119,y,z+fz*0.119,fx,fz,0.122,m)
+}
+fn lamps(mut dst:[f32],mut n:u64,seconds:f32) {
+    let h = heads()
+    for k in 0..10 {
+        let i = k*8
+        let state = aspect_at(h[i+5].to_u64(),seconds)
+        if state <= 1 { lens(mut dst,mut n,h[i],h[i+2]+0.32,h[i+1],h[i+3],h[i+4],81.0) }
+        if state == 1 || state == 3 { lens(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],82.0) }
+        if state == 2 { lens(mut dst,mut n,h[i],h[i+2]-0.32,h[i+1],h[i+3],h[i+4],83.0) }
+    }
+    if aspect_at(3,seconds) == 3 {
+        let b = beacons()
+        for k in 0..3 {
+            lens(mut dst,mut n,b[k*4],3.25,b[k*4+1],b[k*4+2],b[k*4+3],82.0)
+        }
+    }
+}
+// Flashing beacons at the entrances to the 20 km/h section of Egerlandstraße.
+fn beacons() -> [f32; 12] {
+    [190.6,-92.0,0.78,0.62, 87.3,-161.6,0.795,0.607, 66.1,-169.3,-0.79,-0.61]
+}
+fn post(mut dst:[f32],mut n:u64,x:f32,z:f32,h:f32,r:f32) {
+    ring(mut dst,mut n,x,z,0.0,h,r,r,30.0)
+    ring(mut dst,mut n,x,z,h,h+0.02,r,0.0,30.0)
+}
+// Galvanised mast that bends over into its arm.
+fn mast(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,length:f32) {
+    ring(mut dst,mut n,x,z,0.0,0.4,0.15,0.14,30.0)
+    ring(mut dst,mut n,x,z,0.4,4.9,0.105,0.09,30.0)
+    let bend:f32 = 1.15
+    for k in 0..7 {
+        let a = k.to_f32()*0.2243995
+        let b = a+0.2243995
+        tube(mut dst,mut n,p(x+u*bend*(1.0-a.cos()),4.9+bend*a.sin(),z+v*bend*(1.0-a.cos())),
+            p(x+u*bend*(1.0-b.cos()),4.9+bend*b.sin(),z+v*bend*(1.0-b.cos())),0.09-k.to_f32()*0.003)
+    }
+    tube(mut dst,mut n,p(x+u*bend,6.05,z+v*bend),p(x+u*length,6.22,z+v*length),0.065)
+}
+fn tube(mut dst:[f32],mut n:u64,a:P,b:P,r:f32) {
+    let d = unit(add(b,a,-1.0))
+    let side = unit(p(-d.z,0.0,d.x))
+    let up = cross(side,d)
+    for k in 0..8 {
+        let t = k.to_f32()*0.7853982
+        let q = t+0.7853982
+        let o = add(p(side.x*r*t.cos(),0.0,side.z*r*t.cos()),up,r*t.sin())
+        let w = add(p(side.x*r*q.cos(),0.0,side.z*r*q.cos()),up,r*q.sin())
+        quad(mut dst,mut n,add(a,o,1.0),add(b,o,1.0),add(b,w,1.0),add(a,w,1.0),30.0)
+    }
+}
+
+fn sign_width(cell:u64) -> f32 {
+    if cell == 7 { 0.84 } else if cell == 9 { 0.9 } else if cell >= 18 { 1.35 } else if cell >= 16 { 3.0 }
+    else if cell == 1 { 0.9 } else { 0.66 }
+}
+fn sign_height(cell:u64) -> f32 {
+    if cell == 7 { 0.3 } else if cell == 9 { 0.6 } else if cell >= 18 { 0.27 } else if cell >= 16 { 2.1 }
+    else if cell == 1 { 0.9 } else if cell == 15 { 0.9 } else { 0.66 }
+}
+// Signs as x, z, facing x, facing z, atlas cell, centre height.
+fn signs() -> [f32; 228] {
+    [
+        // B11, from the west
+        -70.0,31.9,-0.867,-0.498,3.0,2.45,
+        -2.9,71.2,-0.867,-0.498,2.0,4.1,
+        -56.0,41.2,-0.867,-0.498,16.0,2.9,
+        160.5,166.4,-0.867,-0.498,6.0,2.45,
+        71.3,119.2,-0.867,-0.498,11.0,2.55,
+        // B11, from the east
+        165.8,156.4,0.867,0.498,3.0,2.45,
+        19.6,67.5,0.867,0.498,2.0,4.1,
+        104.9,112.6,0.867,0.498,17.0,2.9,
+        -69.0,15.4,0.867,0.498,6.0,2.45,
+        73.7,91.8,0.867,0.498,11.0,2.55,
+        // Traffic islands, the square and the car park
+        12.5,59.3,-0.5,0.866,13.0,1.0,
+        18.5,52.5,0.5,-0.866,13.0,1.0,
+        5.6,52.6,0.53,-0.848,14.0,4.0,
+        -1.2,76.4,0.5,-0.866,12.0,2.45,
+        29.2,29.7,-0.454,0.891,12.0,2.45,
+        26.6,54.5,-0.95,0.3,18.0,2.7,
+        // Egerlandstraße
+        50.7,-198.6,0.96,0.27,0.0,2.45,
+        205.3,-58.0,-0.784,-0.62,1.0,2.45,
+        190.6,-92.0,0.78,0.62,5.0,2.45,
+        87.3,-161.6,0.795,0.607,5.0,2.45,
+        66.1,-169.3,-0.79,-0.61,5.0,2.45,
+        37.4,-195.4,-0.727,-0.686,10.0,2.45,
+        43.2,-201.4,0.727,0.686,10.0,2.45,
+        164.3,-89.4,-0.78,-0.62,11.0,2.55,
+        175.0,-97.2,0.78,0.62,11.0,2.55,
+        // Graslitzer Straße, Amselweg and Martin-Luther-Weg
+        12.8,-34.1,0.87,0.49,4.0,2.45,
+        12.8,-34.1,-0.49,0.87,19.0,2.98,
+        -143.0,-156.1,-0.536,-0.844,4.0,2.45,
+        203.4,-206.2,0.9,-0.43,4.0,2.45,
+        215.5,107.7,0.91,0.42,4.0,2.45,
+        202.0,100.6,-0.48,0.877,7.0,2.45,
+        61.6,4.4,-0.84,-0.54,8.0,2.45,
+        66.0,-6.4,-0.84,-0.54,8.0,2.45,
+        // Shared and pedestrian streets
+        217.0,23.6,0.72,0.69,9.0,2.45,
+        126.0,-52.7,-0.78,-0.62,9.0,2.45,
+        67.2,-14.0,-0.615,0.788,15.0,2.45,
+        46.3,-98.9,-0.77,-0.63,15.0,2.45,
+        133.4,-113.9,0.6,-0.8,15.0,2.45,
+    ]
+}
+
+// Longitudinal paint. gap = 0 draws a solid line, otherwise dashes of length on.
+fn line(mut dst:[f32],mut n:u64,pts:[f32],on:f32,gap:f32,w:f32) {
+    let phase:f32 = 0.0
+    for k in 0..pts.len()/2-1 {
+        let x = pts[k*2]
+        let z = pts[k*2+1]
+        let dx = pts[k*2+2]-x
+        let dz = pts[k*2+3]-z
+        let len = (dx*dx+dz*dz).sqrt()
+        let u = dx/len
+        let v = dz/len
+        if gap == 0.0 {
+            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,u,v,len*0.5+0.03,w,86.0)
+            continue
+        }
+        let t = -phase
+        while t < len {
+            let a = t.max(0.0)
+            let b = (t+on).min(len)
+            if b > a { strip(mut dst,mut n,x+u*(a+b)*0.5,0.13,z+v*(a+b)*0.5,u,v,(b-a)*0.5,w,86.0) }
+            t += on+gap
+        }
+        phase = len-(t-on-gap)
+    }
+}
+// Lane arrow. bend is 0 straight on, -1 left and +1 right.
+fn arrow(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,bend:f32) {
+    let y:f32 = 0.13
+    if bend == 0.0 {
+        strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.8,0.08,86.0)
+        quad(mut dst,mut n,p(x+u*1.1-v*0.32,y,z+v*1.1+u*0.32),p(x+u*1.1+v*0.32,y,z+v*1.1-u*0.32),
+            p(x+u*2.4,y,z+v*2.4),p(x+u*2.4,y,z+v*2.4),86.0)
+        return
+    }
+    let a = -v*bend
+    let b = u*bend
+    strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.4,0.08,86.0)
+    quad(mut dst,mut n,p(x+u*0.6-a*0.08,y,z+v*0.6-b*0.08),p(x+u*1.0-a*0.08,y,z+v*1.0-b*0.08),
+        p(x+u*1.65+a*0.5,y,z+v*1.65+b*0.5),p(x+u*1.3+a*0.5,y,z+v*1.3+b*0.5),86.0)
+    quad(mut dst,mut n,p(x+u*0.95+a*0.45,y,z+v*0.95+b*0.45),p(x+u*2.0+a*0.45,y,z+v*2.0+b*0.45),
+        p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),86.0)
+}
+// Pavement between two edges with the same number of points.
+fn pave(mut dst:[f32],mut n:u64,left:[f32],right:[f32],m:f32) {
+    for k in 0..left.len()/2-1 {
+        let i = k*2
+        quad(mut dst,mut n,p(left[i],0.1,left[i+1]),p(left[i+2],0.1,left[i+3]),
+            p(right[i+2],0.1,right[i+3]),p(right[i],0.1,right[i+1]),m)
+    }
+}
+fn kerb(mut dst:[f32],mut n:u64,pts:[f32]) {
+    for k in 0..pts.len()/2-1 {
+        let dx = pts[k*2+2]-pts[k*2]
+        let dz = pts[k*2+3]-pts[k*2+1]
+        let len = (dx*dx+dz*dz).sqrt()
+        body(mut dst,mut n,pts[k*2]+dx*0.5,pts[k*2+1]+dz*0.5,dx/len,dz/len,len*0.5+0.05,0.09,0.0,0.2,15.0)
+    }
+}
+// Raised planted island, given as a closed fan around its centre.
+fn island(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,l:f32,w:f32) {
+    for k in 0..16 {
+        let a = k.to_f32()*0.39269908
+        let b = a+0.39269908
+        let c = p(x+u*l*a.cos()-v*w*a.sin(),0.0,z+v*l*a.cos()+u*w*a.sin())
+        let d = p(x+u*l*b.cos()-v*w*b.sin(),0.0,z+v*l*b.cos()+u*w*b.sin())
+        quad(mut dst,mut n,c,d,p(d.x,0.22,d.z),p(c.x,0.22,c.z),15.0)
+        vertex(mut dst,mut n,p(x,0.22,z),15.0)
+        vertex(mut dst,mut n,p(c.x,0.22,c.z),15.0)
+        vertex(mut dst,mut n,p(d.x,0.22,d.z),15.0)
+        let e = p(x+(c.x-x)*0.72,0.24,z+(c.z-z)*0.72)
+        let f = p(x+(d.x-x)*0.72,0.24,z+(d.z-z)*0.72)
+        vertex(mut dst,mut n,p(x,0.3,z),191.0)
+        vertex(mut dst,mut n,e,191.0)
+        vertex(mut dst,mut n,f,191.0)
+    }
+}
+fn zebra(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32) {
+    let t = -half+0.25
+    while t < half {
+        strip(mut dst,mut n,x-v*t,0.13,z+u*t,u,v,1.6,0.25,86.0)
+        t += 1.0
+    }
+}
+// Kerbed planting with a low mound. The four corners run round the edge.
+fn triangle(mut dst:[f32],mut n:u64,a:P,b:P,c:P,d:P) {
+    let ring_of = [a.x,a.z,b.x,b.z,c.x,c.z,d.x,d.z]
+    let cx = (a.x+b.x+c.x+d.x)*0.25
+    let cz = (a.z+b.z+c.z+d.z)*0.25
+    for k in 0..4 {
+        let x = ring_of[k*2]
+        let z = ring_of[k*2+1]
+        let u = ring_of[(k*2+2)%8]
+        let v = ring_of[(k*2+3)%8]
+        let q = p(cx+(x-cx)*0.93,0.24,cz+(z-cz)*0.93)
+        let o = p(cx+(u-cx)*0.93,0.24,cz+(v-cz)*0.93)
+        quad(mut dst,mut n,p(x,0.0,z),p(u,0.0,v),p(u,0.24,v),p(x,0.24,z),15.0)
+        quad(mut dst,mut n,p(x,0.24,z),p(u,0.24,v),o,q,15.0)
+        vertex(mut dst,mut n,p(cx,0.42,cz),191.0)
+        vertex(mut dst,mut n,p(q.x,0.23,q.z),191.0)
+        vertex(mut dst,mut n,p(o.x,0.23,o.z),191.0)
+    }
+}
+// Two dashed guide lines across a marked but unsignalled crossing.
+fn ford(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32) {
+    for k in 0..2 {
+        let s = k.to_f32()*3.0-1.5
+        let t = -half+0.25
+        while t < half {
+            strip(mut dst,mut n,x+u*s-v*t,0.13,z+v*s+u*t,-v,u,0.25,0.06,86.0)
+            t += 0.8
+        }
+    }
+}
+
+// Slim post with a flat LED disc, as on the rebuilt square.
+fn lamp(mut dst:[f32],mut n:u64,x:f32,z:f32,h:f32) {
+    ring(mut dst,mut n,x,z,0.0,h,0.075,0.045,30.0)
+    ring(mut dst,mut n,x,z,h-0.02,h+0.03,0.27,0.29,13.0)
+    ring(mut dst,mut n,x,z,h+0.03,h+0.11,0.31,0.29,28.0)
+    ring(mut dst,mut n,x,z,h+0.11,h+0.13,0.29,0.0,28.0)
+}
+// Traced ground supplies its own paint and streetlights instead of the generic ones.
+fn traced(x:f32,z:f32,kind:f32) -> bool {
+    if x < -76.0 || x > 130.0 { return false }
+    kind == 0.0 || (x < 38.0 && x > -10.0 && z > 28.0 && z < 95.0)
+}
+fn streetlights() -> [f32; 24] {
+    [-64.0,34.9,-33.0,53.4,-18.5,62.6,3.8,88.0,22.0,87.0,51.0,106.6,84.0,124.0,115.0,140.0,
+     -50.6,19.4,-20.6,33.6,28.6,67.4,62.0,89.4]
+}
+
+fn junction(mut dst:[f32],mut n:u64) {
+    let nw:[f32; 14] = [-76.0,14.0,-60.0,21.5,-40.0,32.0,-25.0,39.5,-15.0,44.0,-5.0,44.6,4.0,41.5]
+    let sw:[f32; 14] = [-76.0,26.8,-60.0,35.7,-40.0,47.8,-25.0,57.0,-15.0,62.7,-5.0,68.5,1.6,73.2]
+    pave(mut dst,mut n,nw,sw,59.0)
+    // Mouth of the square and the junction itself, then the car park entrance.
+    let mouth_w:[f32; 8] = [28.4,29.6,18.0,37.0,4.0,41.5,1.6,73.2]
+    let mouth_e:[f32; 8] = [35.8,34.0,27.6,46.0,25.4,55.0,17.0,81.2]
+    pave(mut dst,mut n,mouth_w,mouth_e,59.0)
+    let park_w:[f32; 8] = [1.6,73.2,1.0,79.0,-2.2,84.0,-8.0,90.5]
+    let park_e:[f32; 8] = [17.0,81.2,9.0,80.4,4.8,82.6,-1.0,91.5]
+    pave(mut dst,mut n,park_w,park_e,59.0)
+    let ne:[f32; 24] = [25.4,55.0,25.4,63.5,27.6,68.4,40.0,76.2,50.0,83.2,57.0,88.0,73.0,96.0,88.0,104.3,95.0,109.5,110.0,119.8,120.0,127.0,130.0,134.5]
+    let se:[f32; 24] = [17.0,81.2,20.0,84.0,25.0,87.0,35.0,92.4,45.0,98.6,56.0,109.5,66.0,114.8,74.0,119.2,90.0,124.6,103.0,132.0,113.0,137.4,130.0,147.8]
+    pave(mut dst,mut n,ne,se,59.0)
+    kerb(mut dst,mut n,nw)
+    kerb(mut dst,mut n,sw)
+    kerb(mut dst,mut n,park_w)
+    kerb(mut dst,mut n,park_e)
+    kerb(mut dst,mut n,ne)
+    kerb(mut dst,mut n,se)
+    island(mut dst,mut n,15.6,56.0,0.625,-0.781,4.9,1.45)
+    island(mut dst,mut n,18.7,66.7,0.6,0.8,1.7,1.15)
+
+    // Lane lines, from the kerb on the square's side to the car park's side.
+    line(mut dst,mut n,[-76.0f32,17.0,-52.0,29.0],2.5,2.5,0.06)
+    line(mut dst,mut n,[-47.0f32,31.6,-30.0,40.8,-20.0,47.0,-1.5,57.8],3.0,0.0,0.06)
+    line(mut dst,mut n,[-1.5f32,57.8,20.0,70.4],1.5,1.5,0.06)
+    line(mut dst,mut n,[-76.0f32,19.6,-51.0,34.0,-36.0,42.0,-20.0,51.5,-0.8,62.8],3.0,0.0,0.06)
+    line(mut dst,mut n,[-72.0f32,25.4,-53.0,36.6,-22.0,54.3],2.5,2.5,0.06)
+    line(mut dst,mut n,[-22.0f32,54.3,-2.4,65.9],3.0,0.0,0.06)
+    line(mut dst,mut n,[20.5f32,70.7,40.0,82.6,59.0,93.4,80.0,105.4,94.0,115.5,113.0,127.4,128.0,136.8],3.0,3.0,0.06)
+    line(mut dst,mut n,[17.7f32,73.4,30.0,80.6],3.0,0.0,0.06)
+    line(mut dst,mut n,[30.0f32,80.6,46.0,90.0],2.5,2.5,0.06)
+    line(mut dst,mut n,[15.9f32,76.4,28.0,83.5,53.0,97.4],3.0,0.0,0.06)
+    line(mut dst,mut n,[50.0f32,101.0,60.0,107.0,80.0,119.0],1.5,1.5,0.06)
+    // Hatched area between the directions beside the bus stops.
+    let top:[f32; 8] = [53.0,97.4,82.0,112.6,107.0,127.7,128.0,141.0]
+    let low:[f32; 8] = [53.0,97.4,83.0,115.4,107.0,130.2,128.0,143.0]
+    line(mut dst,mut n,top,3.0,0.0,0.06)
+    line(mut dst,mut n,low,3.0,0.0,0.06)
+    for k in 0..3 {
+        for j in 0..10 {
+            let a = j.to_f32()*0.1
+            let b = a+0.1
+            let i = k*2
+            let x = top[i]+(top[i+2]-top[i])*a
+            let z = top[i+1]+(top[i+3]-top[i+1])*a
+            let dx = low[i]+(low[i+2]-low[i])*b-x
+            let dz = low[i+1]+(low[i+3]-low[i+1])*b-z
+            let len = (dx*dx+dz*dz).sqrt()
+            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,dx/len,dz/len,len*0.5,0.16,86.0)
+        }
+    }
+    // Triangular island between slip lane and junction, as rebuilt after 2022.
+    triangle(mut dst,mut n,p(-7.4,0.0,52.7),p(6.6,0.0,46.8),p(6.0,0.0,53.4),p(1.0,0.0,56.0))
+    // Stop lines: B11 west, B11 east, square, car park.
+    line(mut dst,mut n,[-0.8f32,62.8,-4.0,68.7],3.0,0.0,0.25)
+    line(mut dst,mut n,[19.6f32,70.4,15.9,76.4],3.0,0.0,0.25)
+    line(mut dst,mut n,[7.2f32,53.7,12.3,56.8],3.0,0.0,0.25)
+    line(mut dst,mut n,[1.0f32,81.4,4.4,83.2],3.0,0.0,0.25)
+    // Centre line and lane line of the approach from the square.
+    line(mut dst,mut n,[9.8f32,55.2,14.5,48.5],3.0,0.0,0.06)
+    line(mut dst,mut n,[14.5f32,48.5,20.0,41.5],1.5,1.5,0.06)
+    line(mut dst,mut n,[19.0f32,51.2,30.4,32.2],3.0,0.0,0.06)
+    for k in 0..3 {
+        let t = k.to_f32()*17.0
+        arrow(mut dst,mut n,-8.4-t*0.862,60.3-t*0.507,0.862,0.507,-1.0)
+        arrow(mut dst,mut n,-10.0-t*0.862,63.3-t*0.507,0.862,0.507,0.0)
+    }
+    for k in 0..2 {
+        let t = k.to_f32()*14.0
+        arrow(mut dst,mut n,24.8+t*0.862,75.3+t*0.507,-0.862,-0.507,0.0)
+        arrow(mut dst,mut n,23.0+t*0.862,78.4+t*0.507,-0.862,-0.507,-1.0)
+    }
+    arrow(mut dst,mut n,14.9,50.6,-0.57,0.822,-1.0)
+    arrow(mut dst,mut n,12.0,48.3,-0.57,0.822,0.0)
+
+    let lights = streetlights()
+    for k in 0..lights.len()/2 {
+        lamp(mut dst,mut n,lights[k*2],lights[k*2+1],7.4)
+    }
+    mast(mut dst,mut n,-2.9,71.2,0.498,-0.867,7.5)
+    mast(mut dst,mut n,19.6,67.5,-0.498,0.867,7.7)
+    // Street View (August 2022) shows an arm over the exit from the square as well.
+    mast(mut dst,mut n,5.6,52.6,0.848,0.53,7.0)
+    post(mut dst,mut n,5.7,83.3,3.5,0.055)
+    let h = heads()
+    for k in 0..10 {
+        let i = k*8
+        // Post-mounted heads hang just in front of the tube.
+        signal(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],h[i+6] > 0.5,h[i+7] > 0.5)
+    }
+    let s = signs()
+    for k in 0..s.len()/6 {
+        let i = k*6
+        let cell = s[i+4].to_u64()
+        let fx = s[i+2]
+        let fz = s[i+3]
+        let w = sign_width(cell)
+        let half = sign_height(cell)*0.5
+        if cell >= 16 && cell < 18 {
+            for j in 0..2 {
+                let side = j.to_f32()*2.0-1.0
+                post(mut dst,mut n,s[i]+fz*side,s[i+1]-fx*side,s[i+5]+half,0.06)
+            }
+        } else if cell != 14 && cell != 2 {
+            post(mut dst,mut n,s[i],s[i+1],s[i+5]+half,0.035)
+        }
+        let gap:f32 = if cell == 14 || cell == 2 { 0.13 } else { 0.07 }
+        panel(mut dst,mut n,s[i]+fx*gap,s[i+5],s[i+1]+fz*gap,fx,fz,w,half*2.0,60.0+s[i+4])
+    }
+    let b = beacons()
+    for k in 0..3 {
+        let i = k*4
+        post(mut dst,mut n,b[i],b[i+1],3.3,0.04)
+        body(mut dst,mut n,b[i],b[i+1],b[i+3],-b[i+2],0.17,0.11,3.08,3.42,32.0)
+        disc(mut dst,mut n,b[i]+b[i+2]*0.114,3.25,b[i+1]+b[i+3]*0.114,b[i+2],b[i+3],0.125,80.0)
+    }
+    zebra(mut dst,mut n,40.3,-198.4,0.727,0.686,3.3)
+    line(mut dst,mut n,[52.6f32,-198.4,51.6,-194.6],3.0,0.0,0.25)
+    ford(mut dst,mut n,84.6,-157.8,0.795,0.607,3.2)
+    ford(mut dst,mut n,139.7,-115.7,0.795,0.607,3.2)
+    garage(mut dst,mut n)
+}
+
+// Ramp to the underground car park: low parapets and a glazed canopy.
+fn garage(mut dst:[f32],mut n:u64) {
+    let u:f32 = 0.454
+    let v:f32 = -0.891
+    for k in 0..2 {
+        let side = k.to_f32()*2.0-1.0
+        let x = 38.6-v*side*3.5
+        let z = 18.8+u*side*3.5
+        body(mut dst,mut n,x,z,u,v,13.6,0.13,0.0,0.95,15.0)
+        for j in 0..4 {
+            let t = -1.0+j.to_f32()*4.5
+            body(mut dst,mut n,x+u*t,z+v*t,u,v,0.05,0.05,0.95,2.7,28.0)
+        }
+    }
+    let cx = 38.6+u*5.8
+    let cz = 18.8+v*5.8
+    body(mut dst,mut n,cx,cz,u,v,7.1,3.7,2.7,2.82,93.0)
+    strip(mut dst,mut n,cx,0.14,cz,u,v,7.0,3.3,32.0)
+    // Open part of the ramp: asphalt with a line between the way in and the way out.
+    strip(mut dst,mut n,38.6-u*7.4,0.118,18.8-v*7.4,u,v,6.4,3.35,59.0)
+    strip(mut dst,mut n,38.6-u*7.4,0.132,18.8-v*7.4,u,v,6.4,0.07,86.0)
+    for j in 0..8 {
+        let t = -7.0+j.to_f32()*2.0
+        body(mut dst,mut n,cx+u*t,cz+v*t,-v,u,3.75,0.04,2.8,2.88,28.0)
+    }
+}
+
+test "the three signal groups never show green together" {
+    for i in 0..600 {
+        let t = i.to_f32()*0.1
+        let open:u64 = 0
+        for g in 0..3 {
+            let s = aspect_at(g,t)
+            if s == 2 || s == 3 { open += 1 }
+        }
+        assert open <= 1
+    }
+    assert aspect_at(0,59.5) == 1
+    assert aspect_at(0,25.5) == 3
+    assert aspect_at(0,29.0) == 0
+}

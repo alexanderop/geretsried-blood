@@ -1,0 +1,88 @@
+#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2DShadow;
+precision highp sampler2DArray;
+// Shared by every fragment shader: one sun, one sky, one tone curve.
+uniform sampler2D sky;
+uniform sampler2DArray materials;
+uniform sampler2D field;
+uniform sampler2DShadow depth;
+uniform mat4 sun;
+uniform vec3 eye;
+uniform int mode;
+uniform bool shadowPass;
+uniform float reach; // width of the shadow map in metres
+uniform float clock;
+vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
+vec3 sunward(){return -normalize(vec3(sun[0].z,sun[1].z,sun[2].z));}
+vec3 viewer(vec3 at){return normalize(eye-at);}
+vec3 skylight(vec3 d,float blur){
+    vec3 s=sunward();
+    float up=max(d.y,0.), turn=atan(d.x,d.z)-atan(s.x,s.z);
+    float height=asin(clamp(up,0.,1.))/1.5707963;
+    vec3 photo=linear(textureLod(sky,vec2(fract(.59+turn/6.2831853),1.-height*.985-.012),blur).rgb);
+    vec3 c;
+    if(mode==0) c=photo*1.55;
+    else if(mode==1){
+        float light=dot(photo,vec3(.33));
+        float toward=.5+.5*dot(normalize(d.xz+1e-4),normalize(s.xz));
+        c=mix(mix(vec3(.62,.26,.13),vec3(1.5,.62,.20),toward*toward),mix(vec3(.10,.14,.29),vec3(.20,.21,.34),toward),pow(height,.42));
+        c*=.62+1.1*light;
+    }else c=mix(vec3(.030,.036,.062),vec3(.006,.010,.026),pow(height,.5))+photo*vec3(.010,.013,.022);
+    // Below the horizon reflections see the ground.
+    vec3 ground=mode==0?vec3(.20,.21,.18):mode==1?vec3(.13,.10,.09):vec3(.008,.010,.014);
+    return mix(ground,c,smoothstep(-.06,.02,d.y));
+}
+vec3 sunlight(){return mode==0?vec3(3.05,2.78,2.36):mode==1?vec3(3.3,1.62,.66):vec3(.055,.075,.13);}
+vec3 ambient(vec3 n){
+    vec3 top=mode==0?vec3(.66,.80,1.04):mode==1?vec3(.34,.35,.50):vec3(.044,.060,.112);
+    vec3 low=mode==0?vec3(.42,.40,.34):mode==1?vec3(.27,.19,.14):vec3(.020,.022,.032);
+    return mix(low,top,.5+.5*n.y);
+}
+float shadowed(vec3 light,vec3 n){
+    if(min(light.x,light.y)<0. || max(light.x,light.y)>1.) return 1.;
+    float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));
+    float slope=1.-clamp(dot(n,sunward()),0.,1.);
+    float bias=reach*(1.7e-6+4.2e-6*slope)+.00006, wide=max(.00042,.085/reach), sum=0.;
+    for(int i=0;i<8;i++){
+        float t=(float(i)+.5)*.125;
+        vec2 o=r*vec2(cos(float(i)*2.39996),sin(float(i)*2.39996))*sqrt(t)*wide;
+        sum+=texture(depth,vec3(light.xy+o,light.z-bias));
+    }
+    return sum*.125;
+}
+// Street lamps baked on the ground plan: r is contact shade, g is lamp light.
+vec3 lamps(vec3 at,vec3 n){
+    if(mode==0) return vec3(0.);
+    float g=texture(field,at.xz/440.+.5).g;
+    vec3 c=linear(vec3(1.,.80,.54))*g*(mode==2?2.1:.34)*(1.-smoothstep(1.,7.,at.y))*(.45+.55*max(n.y,.2));
+    // Festoon lights over the market aisle, in the axes of plaza().
+    vec2 st=at.xz-vec2(81.,-48.);
+    float t=dot(st,vec2(-.64,.768)), w=abs(dot(st,vec2(.768,.64)));
+    if(t>-17. && t<19. && w<6.4 && at.y<3.3){
+        float ends=smoothstep(-17.,-13.,t)*(1.-smoothstep(15.,19.,t));
+        c+=linear(vec3(1.,.82,.58))*ends*(1.-smoothstep(3.6,6.4,w))*(mode==2?.72:.36)*(.62+.38*n.y);
+    }
+    return c;
+}
+// Diffuse plus one glossy layer. gloss 0 is matt, 1 a mirror-like lacquer.
+vec3 lit(vec3 albedo,vec3 n,vec3 at,float shade,float occlusion,float gloss,float f0){
+    vec3 v=viewer(at), s=sunward(), h=normalize(v+s);
+    float nl=max(dot(n,s),0.), nv=max(dot(n,v),.02);
+    vec3 c=albedo*(ambient(n)*occlusion+sunlight()*nl*shade+lamps(at,n));
+    float fresnel=f0+(1.-f0)*pow(1.-nv,5.)*gloss;
+    float power=exp2(2.+9.*gloss);
+    c*=1.-fresnel*gloss;
+    c+=skylight(reflect(-v,n),mix(7.,.5,gloss))*fresnel*gloss*occlusion;
+    c+=sunlight()*pow(max(dot(n,h),0.),power)*(power+8.)*.035*fresnel*nl*shade*gloss;
+    return c;
+}
+// Linear light. post.frag applies exposure and the tone curve.
+vec4 finish(vec3 c,vec3 at){return vec4(min(c,vec3(60.)),1.);}
+// Surface relief from the stacked photo materials. x is brightness, yz the slope.
+vec3 relief(vec2 uv,int layer){
+    vec3 m=texture(materials,vec3(uv,float(layer))).rgb;
+    return vec3(m.r*2.,m.gb*2.-1.);
+}

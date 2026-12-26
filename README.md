@@ -6,22 +6,31 @@ Open **Geretsried.html** in a WebGL 2 browser. It contains the release Wasm, sha
 district data and browser host. It works offline. For local development run `pnpm dev` and open
 [the source version](http://127.0.0.1:14583/).
 
-Drag or use arrows to orbit. Shift-drag to pan. Scroll, pinch or use +/- to zoom.
-A two-finger gesture also pans. Reset restores the orbit. Pause freezes traffic and
-the camera. Reduced motion starts paused. Day, dusk and night are artistic presets.
+The town centre is shown as a table-top model, in the spirit of large model railway
+exhibitions. Scroll, pinch or use +/- to zoom towards the pointer, from the whole model
+down to a single person. Drag or use W A S D to move. Drag with the right button, with
+Shift, or use the arrow keys to turn and tilt. Double-click to fly closer. On a touch
+screen, pinch to zoom, twist to turn and slide two fingers to tilt. The buttons fly to
+the Rathaus, the market and the B11 junction. The half-moon button runs a day and
+night cycle of 26 seconds per lighting. Pause freezes traffic and people. Reduced
+motion starts paused and replaces flights and fades with cuts.
 
 ## What runs where
 
 - Blood 0.0.19 compiled to freestanding Wasm generates static and moving triangle
   buffers, the ambient shade and streetlight texture, and both camera matrices.
-- WebGL 2 renders the geometry with GLSL ES shaders, a cached 2048² directional
-  shadow map and two scene draws per ordinary frame. Market walk redraws the shadow map for moving people. The JavaScript adapter owns
-  DOM input, frame timing, data loading, GPU calls and the FPS counter.
+- WebGL 2 draws the scene with GLSL ES shaders. `light.glsl` holds one sun, sky, shadow
+  and tone curve shared by all of them. Trees, cars, people and produce are instanced:
+  Blood builds each mesh once and writes one row per copy. The scene is drawn in
+  linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
+  exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
+  loading, GPU calls and the FPS counter.
 - The model is a 440 m square centred near the Rathaus with flattened ground.
   Building shapes, road paths and tree positions are cropped from the parent map.
-  The crop excludes buildings crossing the edge. Facades, colors, lights, vegetation
-  styling and moving cars are illustrative. Cars follow independent road segments,
-  without junction logic, collision avoidance or claims of real traffic.
+  Buildings that cross the edge are cut open there, like a section model. Facades, colors,
+  lights, vegetation styling and moving cars are illustrative. Cars follow closed
+  routes and enter or leave only at the map edge or on the garage ramp.
+  `traffic.test.mjs` checks that for ten simulated minutes, along with overlaps.
 - FPS counts submitted animation frames over roughly one second. It is refresh-rate
   limited and does not measure GPU time. Compare identical scenes and pixel sizes.
 
@@ -32,7 +41,7 @@ The repository includes its own Geretsried town snapshot and place index in
 to run the bundled map. The initial data came from isartal-3d at 3b28d17.
 
 Use Python 3, pnpm, Blood 0.0.19 and an LLVM-compatible wasm-ld (tested with
-LLD 22.1.8). Set BLOOD_WASM_LD to the absolute linker path if needed.
+LLD 22.1.8 and 23.1.8). Set BLOOD_WASM_LD to the absolute linker path if needed.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -41,7 +50,7 @@ pnpm check
 ```
 
 The check runs Blood tests, crops the district, compiles the engine, bundles the
-offline file and visits all five camera presets at desktop and phone widths.
+offline file and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
@@ -53,8 +62,19 @@ The existing district origin is 54 m east and 253 m north of the town origin.
 The crop uses east and south as its horizontal axes.
 
 - `crop.py` extracts the survey. It matches the Rathaus through its place ID.
-- `engine/engine.blood` owns the camera, traffic, lighting and mesh generation.
+- `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
+- `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
+- `engine/models.blood` owns the tree, car and fruit meshes and the row format.
+- `engine/traffic.blood` owns all routes, the queues and the Böhmwiese car park.
+- `engine/paths.blood` owns foot and cycle paths, pavements, guard rails, hedges,
+  bicycles and the people on the paths.
+- `engine/details.blood` owns doors, balconies, street furniture, solar rows, dormers, the
+  water basin and the paving bands of the new centre.
+- `engine/camera.blood` owns the camera, flights and clearance over roofs.
+- `laeden.svg` holds the shop names. `crop.py` generates it from the place index.
+- `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
+- `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
 - `host.js` connects the browser to the engine. Check its buffer limits and
   the shader bounds before increasing coverage.
@@ -67,8 +87,7 @@ reprojected to local coordinates, simplified and styled for this simulation.
 
 ## Exploring Karl-Lederer-Platz
 
-Choose Rathaus or Grüner Markt for a guided camera move. Paused and reduced-motion
-views cut directly to the destination. The market runs as a staged scene in every
+The market runs as a staged scene in every
 lighting preset, including a fictional night version with festoon lights. The
 [city's market notice](https://www.geretsried.de/de/news/gruener-markt-in-geretsried---ab-november-2020-zurueck-auf-dem-karl-lederer-platz--4603)
 describes the actual Tuesday morning market. The twelve stalls and 58 animated
@@ -79,24 +98,31 @@ are approximate. The [Rathaus reference photograph](https://www.merkur.de/lokale
 informed the custom tower drawing and shutters. The clock advances one simulated minute every two seconds from the selected lighting preset.
 
 The aerial ground and roof texture is a 440 m crop of
-[Bavarian DOP40](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop40),
-© Bayerische Vermessungsverwaltung, CC BY 4.0, converted to JPEG and color graded
-in the shader. Shadows and vehicles in the photograph can be visible underneath
-the simulated scene. To regenerate the texture on macOS, download
-[tile 32684_5305](https://download1.bayernwolke.de/a/dop40/data/32684_5305.tif)
-as town.tif and run the following command before bundling.
+[Bavarian DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb),
+© Bayerische Vermessungsverwaltung, CC BY 4.0, 20 cm per pixel, converted to JPEG and
+relit in the shader. Shadows and vehicles in the photograph can be visible underneath
+the simulated scene.
 
-```sh
-sips -s format jpeg -s formatOptions 91 --cropToHeightWidth 1100 1100 \
-  --cropOffset 1242 235 town.tif --out aerial.jpg
-```
+## Photo materials
 
-## Street-level reference
+These files are prepared once and committed. Rebuilding them needs Blender, NumPy and
+Pillow. The normal build does not.
 
-Open [Street level](https://alexanderop.github.io/geretsried-blood/#street)
-for a perspective view of the Rathaus from the square. Drag or use arrow keys to
-look around, scroll or pinch to zoom. This is a fixed viewpoint in the simulated
-scene. Return to District for the aerial orbit.
+| File | Made by | Source |
+|---|---|---|
+| `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
+| `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |
+| `sky.jpg` | `tools/materials.py` | Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), in `sky/` |
+| `leaves.webp` | `tools/leaves.py`, then `tools/materials.py` | Poly Haven tree_small_02 and fir_tree_01 (CC0), in `mod/` |
+| `verkehr.svg` | `tools/verkehr.py` | Own drawings of German traffic signs |
+| `people.bin` | `tools/people.py` | [MakeHuman](https://github.com/makehumancommunity/makehuman) body, rig and shape targets (CC0) |
+
+The walk uses standard joint angles, and riders reach for pedals and handlebars. No
+person was recorded. Faces,
+clothes, car bodies, number plates, tree species, interiors and the horizon with the
+Alps are invented. The cars are generic and do not copy a manufacturer's model.
+
+## References for the square
 
 The tower and roof follow the survey. The façade bays, arches, vents, gutters,
 planters, bicycle racks, lamps and water channel are hand-modelled approximations.
@@ -107,14 +133,101 @@ The [view towards the square](https://www.google.com/maps/@?api=1&map_action=pan
 informed the glass-fronted blocks. The adjoining streets and façades remain
 simplified. No Street View pixels are bundled or fetched by the application.
 
-## Market walk
-
-[Walk through the Grüner Markt](https://alexanderop.github.io/geretsried-blood/#market).
-The camera travels 31 metres along the aisle and turns towards a stall. Drag
-to look around or scroll to zoom. Moving the slider pauses the scene. Press Play
-to continue, or select Market walk again to return to the first stall.
+## Market
 
 The market is a simulation. The German signs, vendors, produce and awnings
-illustrate the market and do not identify actual traders. The camera path and
-shoppers use separate lanes. The route runs once per selection. The shoppers
-continue walking after the camera reaches the last stall.
+illustrate the market and do not identify actual traders.
+
+## B11 junction
+
+[Fly to the B11 junction](https://alexanderop.github.io/geretsried-blood/#junction).
+Cars brake, queue and pull away with the lights. Left turns from the B11 have their
+own green arrow. Cars entering and leaving the square use the underground car park ramp.
+
+What comes from data, read from OpenStreetMap on 25 December 2026:
+
+- the [signals at the junction](https://www.openstreetmap.org/node/586017) and the three
+  flashing beacons on Egerlandstraße
+- turn lanes, one-way streets, speed limits and the banned right turn onto the B11
+- the stop and give-way signs, marked crossings, bus stops, pedestrian and shared streets
+
+Stop lines, lane lines, arrows and islands are traced from the DOP40 aerial above.
+
+The masts follow Street View images of
+[August 2022](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87388,11.46478&heading=75&pitch=-4):
+arched steel masts on both B11 approaches and over the exit from the square. The
+triangular island is built as in the state building office plan printed in the town's
+[traffic statement of 20 May 2019](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/bauleitplanung/bebauungsplaene/bp-115.8/verkehrliche_stellungnahme_ausfahrt_klp_1-0.pdf),
+which newer satellite images show completed. Lane lines still come from DOP20.
+
+What is invented: the 60 second signal plan, vehicle types, the exact position of most
+sign posts and the text on the direction boards and street name plates.
+Signs were placed where a mapped rule implies one and do not record a site survey.
+They are simplified drawings of the German StVO designs. Do not use them for navigation.
+
+## References for realism
+
+- Traffic volume: the town's [mobility plan](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/verkehr/mobiliaetskonzept/Mobilitaetskonzept%20Stadt%20Geretsried.pdf)
+  reports about 37,000 vehicles a day on the B11, counted in September 2019. That is
+  roughly 26 per minute on average. The simulation sends 27 a minute through the
+  junction. The report does not say where on the B11 the count took place.
+- Buildings: photographs in the [2025 development study](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/stadtentwicklung/Integriertes-staedtebauliches-Entwicklungskonzept/Integriertes-staedtebauliches-Entwicklungskonzept-mit-Vorbereitenden-Untersuchung-2025.pdf)
+  (pp. 40, 54, 60, 64 and 80) informed the white parapet balconies of PulsG, the plaster
+  colours, the concrete ramp walls and the disc-shaped street lamps. Other houses get a colour
+  at random unless listed below.
+- Rathaus: [photograph on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Geretsried-Gartenberg_Town-Hall_2007.jpg).
+- Shops: names and positions from OpenStreetMap. Signs hang on the nearest wall of the
+  right building, so an entrance can be on another side. Lettering is plain, without logos.
+- Böhmwiese car park: rows from the aerial. Occupancy is invented.
+
+The photographs and plans are references only. None are bundled.
+
+## Foot and cycle paths
+
+`src/data/towns/geretsried-paths.json` holds 63 foot and cycle paths, tracks and steps from
+OpenStreetMap, read on 25 December 2026. `crop.py` turns them into strips of asphalt,
+slabs or gravel. Underpasses are left out. Path widths are estimates.
+
+The path beside the B11 follows a
+[Street View image of September 2023](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87404,11.46440&heading=300&pitch=-5):
+pale asphalt between grass strips, a clipped hedge and fence, guard rails on both sides
+of the road and lamps behind the path. Slab pavements with granite kerbs follow
+[Graslitzer Straße](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87505,11.46405&heading=235&pitch=-4).
+These images are references only. No Google imagery is stored in this repository.
+
+Pavements on other streets, chimney positions, the painted bicycles, hedge lengths and
+all riders and walkers are invented. `traffic.test.mjs` checks that nobody on a path
+meets a car.
+
+## Details from Street View and satellite images
+
+These were compared with Google Street View (September 2023) and Google's satellite images
+on 26 December 2026. They were looked at only. No Google image, texture or coordinate file
+is stored or loaded.
+
+| Place | Followed from the images |
+|---|---|
+| [Egerlandstraße 64](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87541,11.46686&heading=35) | Aldi block with shifted loggias and green glass rails, canopy, water basin with stepping discs, bicycle hoops, tubs |
+| [Same place, looking south-west](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87541,11.46686&heading=215) | Sparkasse in long bricks on black glass, C&A block with ribbon windows and green glass floor, pale aggregate paving with granite bands |
+| [Egerlandstraße 74](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87582,11.46611&heading=300) | Gabled row with blue balconies, slate-grey traffic island |
+| [Martin-Luther-Weg 2](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87414,11.46632&heading=330) | PulsG with its blank base, gallery and dark loggias |
+| [Martin-Luther-Weg 7](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87369,11.46706&heading=60) | Beige panelled blocks with balconies, clipped hedges, hydrant |
+| [Graslitzer Straße 12](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87524,11.46387&heading=30) | Panelled houses with a white bay, door and balcony, cars at the kerb |
+| [Karl-Lederer-Platz](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.8741,11.46518&heading=20) | Rathaus windows on all sides, white plaster, pines by the B11 |
+
+Roadway and walking area around Karl-Lederer-Platz follow the granite gutters visible in DOP20:
+grey concrete between the gutters is for cars, the pale paving outside is for people. The
+street from the crossing to Egerlandstraße is a pedestrian zone with cycling allowed
+([OpenStreetMap](https://www.openstreetmap.org/way/566440192)). Concrete changes to asphalt
+on Martin-Luther-Weg at the end of the yellow house. The gutters beside Egerlandstraße
+and along the pedestrian zone are simplified to straight lines.
+
+Measured or mapped: bins, bicycle stands, hydrants, bollards, letterbox, ticket machines,
+granite blocks, the bronze gorilla and other street furniture from OpenStreetMap
+(`geretsried-details.json`); parked cars, solar rows and the Rathaus dormers traced from DOP20.
+Kerbside cars are moved up to a metre so that traffic can pass.
+
+Invented or estimated: the block at Karl-Lederer-Platz 7 (outline from OpenStreetMap and the
+satellite image, height and windows guessed), house doors, garage doors, canopies, which side
+has balconies on some houses, garden hedges and fences (`tools/gardens.py` puts them where the
+aerial is green), playground equipment, cafe tables and curtains.

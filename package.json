@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "python3 -m http.server 14583 --bind 127.0.0.1",
     "build": "python3 crop.py && sh build.sh",
-    "test": "node smoke.mjs",
+    "test": "node traffic.test.mjs && node smoke.mjs",
     "check": "(cd engine && blood test) && pnpm build && pnpm test"
   },
   "devDependencies": {

@@ -1,7 +1,7 @@
 namespace isar
 
-@export("frame")
-pub fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, z: f32) {
+// Parallel projection, used for the sun.
+fn frame(mut out: [f32], angle: f32, tilt: f32, span: f32, aspect: f32, x: f32, z: f32) {
     let a = angle.cos()
     let b = angle.sin()
     let c = tilt.cos()
@@ -62,6 +62,44 @@ fn ring(mut dst:[f32],mut n:u64,x:f32,z:f32,y:f32,top:f32,r:f32,s:f32,m:f32) {
             p(x+s*b.cos(),top,z+s*b.sin()),p(x+s*a.cos(),top,z+s*a.sin()),m)
     }
 }
+// Survey triangles: 1.x for roofs, 1000 + wall direction + the same fraction for walls.
+fn surveyed(m:f32) -> bool { (m >= 1.0 && m < 2.0) || m >= 1000.0 }
+// Roof edge past the wall: tiles on top, boarded underneath, a gutter along the
+// eaves. drop is the fall per metre outwards, 0 at gables and -1 for flat roofs.
+fn overhang(mut dst:[f32],mut n:u64,e:[f32]) {
+    let a = p(e[1],e[2],e[3])
+    let b = p(e[4],e[5],e[6])
+    let u = e[7]
+    let v = e[8]
+    let drop = e[9]
+    if drop < 0.0 {
+        // Metal coping on a parapet.
+        for k in 0..2 {
+            let y:f32 = if k == 0 { 0.0 } else { 0.32 }
+            quad(mut dst,mut n,p(a.x+u*0.07,a.y+y,a.z+v*0.07),p(b.x+u*0.07,b.y+y,b.z+v*0.07),
+                p(b.x-u*0.3*y*3.0+u*0.07,b.y+0.32,b.z-v*0.3*y*3.0+v*0.07),p(a.x-u*0.3*y*3.0+u*0.07,a.y+0.32,a.z-v*0.3*y*3.0+v*0.07),96.0)
+        }
+        return
+    }
+    let out:f32 = if drop > 0.02 { 0.62 } else { 0.34 }
+    let fall = out*drop
+    let c = p(b.x+u*out,b.y-fall,b.z+v*out)
+    let d = p(a.x+u*out,a.y-fall,a.z+v*out)
+    let t:f32 = 0.15
+    quad(mut dst,mut n,p(a.x,a.y+0.04,a.z),p(b.x,b.y+0.04,b.z),p(c.x,c.y+0.04,c.z),p(d.x,d.y+0.04,d.z),94.0)
+    quad(mut dst,mut n,p(d.x,d.y+0.04,d.z),p(c.x,c.y+0.04,c.z),p(c.x,c.y-t,c.z),p(d.x,d.y-t,d.z),95.0)
+    quad(mut dst,mut n,p(d.x,d.y-t,d.z),p(c.x,c.y-t,c.z),p(b.x,b.y-t-0.02,b.z),p(a.x,a.y-t-0.02,a.z),95.0)
+    if drop > 0.02 {
+        for k in 0..4 {
+            let q = k.to_f32()*0.7853982
+            let r = q+0.7853982
+            let g = 0.075-0.075*q.cos()
+            let h = 0.075-0.075*r.cos()
+            quad(mut dst,mut n,p(d.x+u*g,d.y-0.03-0.075*q.sin(),d.z+v*g),p(c.x+u*g,c.y-0.03-0.075*q.sin(),c.z+v*g),
+                p(c.x+u*h,c.y-0.03-0.075*r.sin(),c.z+v*h),p(d.x+u*h,d.y-0.03-0.075*r.sin(),d.z+v*h),96.0)
+        }
+    }
+}
 @export("mesh")
 pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
     let n:u64 = 0
@@ -78,7 +116,7 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
         let m = src[i]
         let x = src[i+1]
         let z = src[i+2]
-        if m < 2.0 {
+        if surveyed(m) {
             for j in 0..3 {
                 let t = i+1+j*3
                 vertex(mut dst,mut n,p(src[t],src[t+1],src[t+2]),m)
@@ -94,41 +132,41 @@ pub fn mesh(src:[f32],mut dst:[f32]) -> u32 {
             let cz = z+dz*0.5
             strip(mut dst,mut n,cx,0.04,cz,u,v,len*0.5+w*0.45,w+0.8,3.0)
             if src[i+6] <= 2.0 {
+                if src[i+6] == 2.0 && w > 1.9 { pavement(mut dst,mut n,cx,cz,u,v,len*0.5,w) }
                 strip(mut dst,mut n,cx,0.09,cz,u,v,len*0.5+w*0.4,w,2.0)
                 let offset = lamp_start(src[i+7])
                 while offset < len {
-                    let lx = x+u*offset-v*w
-                    let lz = z+v*offset+u*w
-                    if forecourt_zone(lx,lz) { offset += 31.0; continue }
-                    ring(mut dst,mut n,lx,lz,0.0,4.7,0.095,0.08,11.0)
-                    ring(mut dst,mut n,lx,lz,4.7,5.25,0.36,0.0,13.0)
+                    let lx = x+u*offset-v*(w+1.3)
+                    let lz = z+v*offset+u*(w+1.3)
+                    if forecourt_zone(lx,lz) || traced(lx,lz,src[i+6]) { offset += 31.0; continue }
+                    lamp(mut dst,mut n,lx,lz,4.9)
                     offset += 31.0
                 }
-                if w > 2.7 {
-                    let t:f32 = 1.0
-                    while t < len {
-                        strip(mut dst,mut n,x+u*t,0.13,z+v*t,u,v,0.88,0.09,4.0)
-                        t += 5.0
-                    }
-                }
             }
+        } else if m == 4.0 {
+            shopfront(mut dst,mut n,x,z,src[i+3],src[i+4],src[i+5],src[i+6])
+        } else if m == 6.0 {
+            footway(mut dst,mut n,src[i..i+10])
+        } else if m == 8.0 {
+            quad(mut dst,mut n,p(x,src[i+2],src[i+3]),p(src[i+4],src[i+5],src[i+6]),p(src[i+4],0.0,src[i+6]),p(x,0.0,src[i+3]),193.0)
+        } else if m == 7.0 {
+            chimney(mut dst,mut n,x,src[i+2],src[i+3],src[i+4],src[i+5])
+        } else if m == 5.0 {
+            overhang(mut dst,mut n,src[i..i+10])
+        } else if m >= 9.0 {
+            detail(mut dst,mut n,src[i..i+10])
         } else {
-            let h = src[i+3]
-            let seed = (k%37).to_f32()/38.0
-            let w = h*(0.16+seed*0.11)
-            ring(mut dst,mut n,x,z,0.0,h*0.4,0.24,0.16,5.0)
-            if src[i+4] > 0.0 {
-                ring(mut dst,mut n,x,z,h*0.19,h*0.78,w,0.0,6.0+seed)
-                ring(mut dst,mut n,x,z,h*0.48,h,w*0.76,0.0,6.0+seed)
-            } else {
-                crown(mut dst,mut n,x,z,h,w,seed)
-            }
+            // Records of kind 3 are trees, placed by plants().
         }
     }
     furniture(mut dst,mut n)
     trim(mut dst,mut n)
     forecourt(mut dst,mut n)
     square(mut dst,mut n)
+    junction(mut dst,mut n)
+    car_park(mut dst,mut n)
+    roadside(mut dst,mut n)
+    centre(mut dst,mut n)
     (n/4).to_u32()
 }
 
@@ -146,122 +184,19 @@ fn body(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,l:f32,w:f32,y:f32,h:f32,
         quad(mut dst,mut n,p(a,y,b),p(e,y,f),p(e,h,f),p(a,h,b),m)
     }
 }
-// Bidirectional simulated traffic. Distances are continuous along each surveyed road.
+// Everything that drives, as rows for models.blood. Routes are in traffic.blood.
 @export("cars")
-pub fn cars(src:[f32],mut dst:[f32],seconds:f32) -> u32 {
+pub fn cars(mut dst:[f32],seconds:f32) -> u32 {
     let n:u64 = 0
-    for k in 0..src.len()/10 {
-        let i = k*10
-        if src[i] != 2.0 || src[i+6] > 2.0 || src[i+5] < 2.3 || src[i+8] < 45.0 { continue }
-        let dx = src[i+3]-src[i+1]
-        let dz = src[i+4]-src[i+2]
-        let len = (dx*dx+dz*dz).sqrt()
-        for j in 0..2 {
-            let s = j.to_f32()*2.0-1.0
-            let u = dx/len*s
-            let v = dz/len*s
-            let t = seconds*(7.0+j.to_f32()) + src[i+9]*13.0
-            let start = if j == 1 { src[i+7] } else { src[i+8]-src[i+7]-len }
-            let dist = t-start
-            let r = dist-(dist/66.0).floor()*66.0
-            let a = if j == 1 { r } else { len-r }
-            let x = src[i+1]+dx/len*a-v*1.35
-            let z = src[i+2]+dz/len*a+u*1.35
-            if r >= len || x.abs() > 217.0 || z.abs() > 217.0 { continue }
-            if forecourt_zone(x,z) { continue }
-            let plaza_offset = (x-81.0)*0.768+(z+48.0)*0.64
-            if plaza_offset.abs() < 12.0 && z > -71.0 && z < 11.0 { continue }
-            body(mut dst,mut n,x,z,u,v,2.1,0.92,0.18,1.04,9.0+j.to_f32())
-            body(mut dst,mut n,x-u*0.2,z-v*0.2,u,v,1.26,0.78,1.04,1.58,11.0)
-            strip(mut dst,mut n,x-u*0.2,1.59,z-v*0.2,u,v,0.85,0.765,9.0+j.to_f32())
-            for wheel in 0..4 {
-                let side = (wheel%2).to_f32()*2.0-1.0
-                let end = (wheel/2).to_f32()*2.0-1.0
-                let ax = x+u*end*1.37-v*side*0.89
-                let az = z+v*end*1.37+u*side*0.89
-                body(mut dst,mut n,ax,az,u,v,0.31,0.115,0.08,0.6,11.0)
-            }
-            strip(mut dst,mut n,x+u*1.9,1.06,z+v*1.9,u,v,0.16,0.77,12.0)
-        }
-    }
-    visitors(mut dst,mut n,seconds)
-    (n/4).to_u32()
+    town_traffic(mut dst,mut n,seconds)
+    (n/8).to_u32()
 }
-
-// Camera state follows the two projection matrices in the host-owned frame buffer.
-@export("view")
-pub fn view(mut state:[f32],aspect:f32,dt:f32,action:i32,dx:f32,dy:f32,mode:i32) {
-    if action == 8 || action == 9 {
-        state[49] = if action == 9 { 2.0 } else { 1.0 }
-        state[50] = 0.0
-    }
-    if action == 0 || action == 5 || action == 6 { state[49] = 0.0 }
-    if state[49] > 0.0 {
-        let walk = state[49] == 2.0
-        if walk && action == 4 { state[50] = (state[50]+dt*1.08).min(31.0) }
-        if walk && action == 10 { state[50] = dx.max(0.0).min(31.0) }
-        street_view(mut state,aspect,action,dx,dy)
-        let altitude:f32 = if mode == 0 { 1.02 } else { 0.42 }
-        let centre = if walk { plaza(0.0,0.0) } else { p(24.0,0.0,8.0) }
-        frame(mut state[16..32],0.51,altitude,110.0,1.0,centre.x,centre.z)
-        return
-    }
-    if action == 0 {
-        state[32] = 0.62
-        state[33] = 0.73
-        state[34] = 1.0
-        state[35] = 0.0
-        state[36] = 0.0
-        state[37] = 1.0
-        state[38] = 0.0
-    }
-    let base:f32 = if aspect < 1.0 { 682.0/aspect } else { 600.0 }
-    if action >= 5 {
-        let hall = action == 5
-        let market = action == 6
-        state[39] = if hall { 1.22 } else if market { -0.43 } else { 0.62 }
-        state[40] = if hall { 0.37 } else if market { 0.68 } else { 0.73 }
-        state[41] = if hall { 31.0/base/aspect.min(1.0) } else if market { 44.0/base/aspect.min(1.0) } else { 1.0 }
-        state[42] = if hall { 18.6 } else if market { 81.0 } else { 0.0 }
-        state[43] = if hall { 10.3 } else if market { -48.0 } else { 0.0 }
-        state[44] = if hall { 6.0 } else { 0.0 }
-        state[38] = 1.0
-        state[37] = 0.0
-    }
-    if action >= 1 && action <= 3 { state[38] = 0.0 }
-    if action == 3 && dy > 0.0 { state[45] *= 0.9 }
-    if state[38] > 0.0 {
-        let blend:f32 = if dx > 0.0 || (action == 4 && dt == 0.0) { 1.0 } else { (dt*6.0).min(1.0) }
-        for j in 0..5 {
-            state[32+j] += (state[39+j]-state[32+j])*blend
-        }
-        state[45] += (state[44]-state[45])*blend
-    }
-    if action == 0 { state[45] = 0.0 }
-    let span = base*state[34]
-    if action == 1 {
-        state[32] -= dx*4.0
-        state[33] = (state[33]+dy*3.0).max(0.19).min(1.54)
-        state[37] = 0.0
-    }
-    if action == 2 {
-        let a = state[32]
-        let t = dy/state[33].sin()
-        state[35] = (state[35]-span*(dx*a.cos()+t*a.sin())).max(-220.0).min(220.0)
-        state[36] = (state[36]+span*(dx*a.sin()-t*a.cos())).max(-220.0).min(220.0)
-        state[37] = 0.0
-    }
-    if action == 3 { state[34] = (state[34]*(1.0+dy)).max(0.009).min(1.55) }
-    state[32] += dt*0.042*state[37]
-    let a = state[32]
-    let tilt = state[33]
-    let size = base*state[34]
-    let x = state[35]
-    let z = state[36]
-    frame(mut state,a,tilt,size,aspect,x,z)
-    state[13] += 0.04-state[45]*state[5]
-    let sun:f32 = if mode == 0 { 1.02 } else { 0.42 }
-    frame(mut state[16..32],0.51,sun,640.0,1.0,0.0,0.0)
+// Lit signal lenses, as plain triangles.
+@export("signals")
+pub fn signals(mut dst:[f32],seconds:f32) -> u32 {
+    let n:u64 = 0
+    lamps(mut dst,mut n,seconds)
+    (n/4).to_u32()
 }
 
 // Bake contact shade (R) and lamp falloff (G) once, outside the render loop.
@@ -291,6 +226,8 @@ pub fn lighting(src:[f32],mut field:[u8]) {
         let lamp = front(u,8.15,0.0)
         paint(mut field,lamp.x,lamp.z,11.0,1)
     }
+    let kerbside = streetlights()
+    for j in 0..kerbside.len()/2 { paint(mut field,kerbside[j*2],kerbside[j*2+1],14.0,1) }
     for k in 0..src.len()/10 {
         let i = k*10
         let x = src[i+1]
@@ -304,12 +241,12 @@ pub fn lighting(src:[f32],mut field:[u8]) {
             let t = lamp_start(src[i+7])
             while t < len {
                 let w = src[i+5]
-                let lx = x+(t*dx-w*dz)/len
-                let lz = z+(t*dz+w*dx)/len
-                if !forecourt_zone(lx,lz) { paint(mut field,lx,lz,14.0,1) }
+                let lx = x+(t*dx-(w+1.3)*dz)/len
+                let lz = z+(t*dz+(w+1.3)*dx)/len
+                if !forecourt_zone(lx,lz) && !traced(lx,lz,src[i+6]) { paint(mut field,lx,lz,14.0,1) }
                 t += 31.0
             }
-        } else if src[i] < 2.0 {
+        } else if surveyed(src[i]) {
             for j in 0..3 {
                 let a = i+1+3*j
                 let b = i+1+3*((j+1)%3)

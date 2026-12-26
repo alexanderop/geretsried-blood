@@ -1,0 +1,469 @@
+namespace isar
+
+// Small things that make the place recognisable: doors, balconies, street furniture,
+// solar roofs, dormers, the paving of the centre and the water basin. Positions come
+// from crop.py, shapes follow Street View (September 2023). Plain colours are the
+// materials 220 to 239 in city.frag.
+fn ivory() -> f32 { 220.0 }
+fn dark() -> f32 { 221.0 }
+fn zinc() -> f32 { 222.0 }
+fn red() -> f32 { 223.0 }
+fn yellow() -> f32 { 224.0 }
+fn teal() -> f32 { 225.0 }
+fn blue() -> f32 { 226.0 }
+fn walnut() -> f32 { 227.0 }
+fn violet() -> f32 { 228.0 }
+fn bottle() -> f32 { 229.0 }
+fn granite() -> f32 { 230.0 }
+fn mulch() -> f32 { 231.0 }
+fn bronze() -> f32 { 232.0 }
+fn orange() -> f32 { 233.0 }
+
+// A box from y to h, placed relative to a wall point: s along the wall, o outwards.
+fn block(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,s:f32,o:f32,l:f32,w:f32,y:f32,h:f32,m:f32) {
+    body(mut dst,mut n,x+fz*s+fx*o,z-fx*s+fz*o,fz,-fx,l,w,y,h,m)
+}
+fn detail(mut dst:[f32],mut n:u64,e:[f32]) {
+    let kind = e[0].to_u64()
+    if kind == 9 { garage_door(mut dst,mut n,e[1],e[2],e[3],e[4],e[5],e[6]) }
+    if kind == 10 { front_door(mut dst,mut n,e[1],e[2],e[3],e[4],e[5],e[6]) }
+    if kind == 11 { balcony(mut dst,mut n,e[1],e[2],e[3],e[4],e[5],e[6],e[7].to_u64()) }
+    if kind == 12 { street_item(mut dst,mut n,e[1],e[2],e[3].to_u64(),e[4],e[5],e[6]) }
+    // Marked bay under a car at the kerb.
+    if kind == 13 && e[6] > 0.5 {
+        strip(mut dst,mut n,e[1],0.112,e[2],e[3],e[4],2.95,1.05,59.0)
+        strip(mut dst,mut n,e[1]+e[3]*2.9,0.13,e[2]+e[4]*2.9,-e[4],e[3],1.0,0.05,86.0)
+    }
+    if kind == 14 { solar(mut dst,mut n,e[1],e[2],e[3],e[4],e[5],e[6]) }
+    if kind == 15 { dormer(mut dst,mut n,e[1],e[2],e[3],e[4],e[5]) }
+    if kind == 16 { rooflight(mut dst,mut n,e[1],e[2],e[3],e[4],e[5],e[6]) }
+    if kind == 17 && e[5] > 0.5 { pickets(mut dst,mut n,e[1],e[2],e[3],e[4],e[5]) }
+}
+fn garage_door(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,w:f32,tone:f32) {
+    let paint = if tone < 0.5 { 194.0f32 } else if tone < 1.5 { 195.0f32 } else if tone < 2.5 { 194.0f32 } else { 196.0f32 }
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.03,w*0.5+0.08,0.03,0.02,2.18,ivory())
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.05,w*0.5,0.03,0.03,2.10,paint)
+    // Paved drive in front.
+    lane(mut dst,mut n,x+fx*2.6,z+fz*2.6,fx,fz,2.6,w*0.5+0.25,0.055,98.0)
+}
+fn front_door(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,style:f32,tone:f32) {
+    let leaf = if tone < 1.5 { walnut() } else if tone < 2.5 { ivory() } else if tone < 3.5 { dark() } else { walnut() }
+    // White bay behind the entrance of the panelled houses on Graslitzer Straße.
+    if style > 0.5 { block(mut dst,mut n,x,z,fx,fz,0.0,0.02,1.55,0.03,0.40,5.6,ivory()) }
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.06,0.70,0.04,0.30,2.52,ivory())
+    block(mut dst,mut n,x,z,fx,fz,-0.10,0.09,0.46,0.03,0.32,2.40,leaf)
+    block(mut dst,mut n,x,z,fx,fz,-0.10,0.115,0.26,0.012,1.10,2.20,32.0)
+    block(mut dst,mut n,x,z,fx,fz,0.51,0.09,0.10,0.03,0.32,2.40,32.0)
+    block(mut dst,mut n,x,z,fx,fz,0.22,0.13,0.02,0.02,1.15,1.45,zinc())
+    // Steps, canopy, letter boxes and a wall lamp.
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.62,0.95,0.60,0.0,0.30,15.0)
+    block(mut dst,mut n,x,z,fx,fz,0.0,1.38,0.95,0.17,0.0,0.15,15.0)
+    if style < 0.5 { block(mut dst,mut n,x,z,fx,fz,0.0,0.55,1.05,0.55,2.66,2.74,dark()) }
+    block(mut dst,mut n,x,z,fx,fz,0.98,0.10,0.18,0.07,1.15,1.62,zinc())
+    block(mut dst,mut n,x,z,fx,fz,-0.86,0.10,0.07,0.07,2.02,2.24,13.0)
+    lane(mut dst,mut n,x+fx*3.1,z+fz*3.1,fx,fz,1.6,0.65,0.056,98.0)
+}
+// style 0 rendered parapet, 1 metal bars, 2 timber or slats, 3 bright blue rail.
+fn balcony(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,w:f32,y:f32,style:u64) {
+    let deep:f32 = if style == 2 { 1.05 } else { 1.35 }
+    let half = w*0.5
+    block(mut dst,mut n,x,z,fx,fz,0.0,deep*0.5,half,deep*0.5,y-0.16,y,ivory())
+    // Door to the balcony.
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.03,0.95,0.03,y,y+2.18,ivory())
+    for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.90-0.45,0.05,0.38,0.03,y+0.10,y+2.08,32.0) }
+    if style == 0 || style == 3 {
+        let m = if style == 3 { blue() } else { 220.0f32 }
+        let foot = if style == 3 { y+0.10 } else { y-0.16 }
+        block(mut dst,mut n,x,z,fx,fz,0.0,deep,half,0.045,foot,y+0.92,m)
+        for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,(k.to_f32()*2.0-1.0)*half,deep*0.5,0.045,deep*0.5,foot,y+0.92,m) }
+        block(mut dst,mut n,x,z,fx,fz,0.0,deep,half+0.03,0.035,y+0.97,y+1.02,zinc())
+    } else {
+        let m = if style == 2 { walnut() } else { dark() }
+        let bars = (w/0.14).floor().to_u64()
+        for k in 0..bars+1 {
+            let s = k.to_f32()*w/bars.to_f32()-half
+            block(mut dst,mut n,x,z,fx,fz,s,deep,if style == 2 { 0.045 } else { 0.011 },0.012,y+0.05,y+0.93,m)
+        }
+        for k in 0..2 {
+            let s = (k.to_f32()*2.0-1.0)*half
+            block(mut dst,mut n,x,z,fx,fz,s,deep*0.5,0.012,deep*0.5,y+0.90,y+0.95,m)
+            for j in 0..7 { block(mut dst,mut n,x,z,fx,fz,s,(j.to_f32()+0.5)*deep/7.0,0.011,0.011,y+0.05,y+0.93,m) }
+        }
+        block(mut dst,mut n,x,z,fx,fz,0.0,deep,half,0.025,y+0.93,y+0.98,m)
+    }
+}
+// Rows of tilted panels on ballast frames.
+fn solar(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32,half:f32) {
+    let a = p(x-u*half+v*0.42,y+0.16,z-v*half-u*0.42)
+    let b = p(x+u*half+v*0.42,y+0.16,z+v*half-u*0.42)
+    let c = p(x+u*half-v*0.42,y+0.42,z+v*half+u*0.42)
+    let d = p(x-u*half-v*0.42,y+0.42,z-v*half+u*0.42)
+    vertex(mut dst,mut n,a,197.125)
+    vertex(mut dst,mut n,b,197.375)
+    vertex(mut dst,mut n,c,197.625)
+    vertex(mut dst,mut n,c,197.625)
+    vertex(mut dst,mut n,d,197.875)
+    vertex(mut dst,mut n,a,197.125)
+    quad(mut dst,mut n,p(c.x,y,c.z),p(d.x,y,d.z),d,c,zinc())
+}
+fn off(x:f32,z:f32,fx:f32,fz:f32,s:f32,o:f32,h:f32) -> P { p(x+fz*s+fx*o,h,z-fx*s+fz*o) }
+fn dormer(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32) {
+    // Front at the traced point, running back into the roof.
+    let foot = y-0.4
+    let eave = y+1.25
+    let ridge = y+2.05
+    let w:f32 = 1.05
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        quad(mut dst,mut n,off(x,z,fx,fz,w*s,0.0,foot),off(x,z,fx,fz,w*s,-3.4,foot),off(x,z,fx,fz,w*s,-3.4,eave),off(x,z,fx,fz,w*s,0.0,eave),ivory())
+        quad(mut dst,mut n,off(x,z,fx,fz,(w+0.22)*s,0.25,eave-0.12),off(x,z,fx,fz,(w+0.22)*s,-3.9,eave-0.12),off(x,z,fx,fz,0.0,-3.9,ridge+0.04),off(x,z,fx,fz,0.0,0.25,ridge+0.04),94.0)
+    }
+    quad(mut dst,mut n,off(x,z,fx,fz,-w,0.0,foot),off(x,z,fx,fz,w,0.0,foot),off(x,z,fx,fz,w,0.0,eave),off(x,z,fx,fz,-w,0.0,eave),ivory())
+    quad(mut dst,mut n,off(x,z,fx,fz,-w,0.0,eave),off(x,z,fx,fz,w,0.0,eave),off(x,z,fx,fz,0.0,0.0,ridge),off(x,z,fx,fz,0.0,0.0,ridge),ivory())
+    for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.86-0.43,0.02,0.34,0.02,y+0.10,y+1.12,32.0) }
+}
+// Glazed ridge over the stairs of the Rathaus wing.
+fn rooflight(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32,half:f32) {
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        quad(mut dst,mut n,p(x-u*half-v*s*1.1,y-0.15,z-v*half+u*s*1.1),p(x+u*half-v*s*1.1,y-0.15,z+v*half+u*s*1.1),
+            p(x+u*half,y+0.55,z+v*half),p(x-u*half,y+0.55,z-v*half),93.0)
+        let j:f32 = -half
+        while j < half+0.1 {
+            tube(mut dst,mut n,p(x+u*j-v*s*1.12,y-0.12,z+v*j+u*s*1.12),p(x+u*j,y+0.58,z+v*j),0.03)
+            j += 1.1
+        }
+    }
+}
+// Timber pickets or a mesh panel between stone posts, 2.2 m per piece.
+fn pickets(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,style:f32) {
+    body(mut dst,mut n,x-u*1.1,z-v*1.1,u,v,0.09,0.09,0.0,1.12,15.0)
+    if style < 1.5 {
+        for k in 0..13 {
+            let t = k.to_f32()*0.158-0.95
+            body(mut dst,mut n,x+u*t,z+v*t,u,v,0.045,0.012,0.10,0.98,walnut())
+        }
+        for k in 0..2 { body(mut dst,mut n,x-v*0.02,z+u*0.02,u,v,1.06,0.02,0.26+0.5*k.to_f32(),0.33+0.5*k.to_f32(),walnut()) }
+    } else {
+        quad(mut dst,mut n,p(x-u*1.05,0.08,z-v*1.05),p(x+u*1.05,0.08,z+v*1.05),p(x+u*1.05,0.98,z+v*1.05),p(x-u*1.05,0.98,z-v*1.05),190.0)
+        body(mut dst,mut n,x,z,u,v,1.06,0.018,0.96,1.0,bottle())
+    }
+}
+
+fn hoop(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32) {
+    for k in 0..2 {
+        let s = k.to_f32()*0.8-0.4
+        ring(mut dst,mut n,x+u*s,z+v*s,0.05,0.86,0.024,0.024,zinc())
+    }
+    body(mut dst,mut n,x,z,u,v,0.42,0.024,0.82,0.868,zinc())
+}
+fn street_item(mut dst:[f32],mut n:u64,x:f32,z:f32,kind:u64,fx:f32,fz:f32,size:f32) {
+    // Things face the nearest street.
+    if kind == 0 {
+        ring(mut dst,mut n,x,z,0.05,1.05,0.03,0.03,dark())
+        ring(mut dst,mut n,x+fx*0.22,z+fz*0.22,0.38,0.98,0.17,0.20,dark())
+        ring(mut dst,mut n,x+fx*0.22,z+fz*0.22,0.98,1.04,0.21,0.06,zinc())
+    } else if kind == 1 {
+        let count = (if size > 0.0 { size } else { 6.0 }).min(10.0).to_u64()
+        for k in 0..count { hoop(mut dst,mut n,x+fz*(k.to_f32()*0.85-0.4*size),z-fx*(k.to_f32()*0.85-0.4*size),fx,fz) }
+    } else if kind == 2 {
+        ring(mut dst,mut n,x,z,0.0,0.62,0.09,0.085,zinc())
+        ring(mut dst,mut n,x,z,0.62,0.92,0.115,0.11,red())
+        ring(mut dst,mut n,x,z,0.92,1.02,0.11,0.03,red())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.19,0.05,0.68,0.78,zinc())
+    } else if kind == 3 {
+        ring(mut dst,mut n,x,z,0.05,0.92,0.055,0.055,zinc())
+        ring(mut dst,mut n,x,z,0.92,0.95,0.055,0.0,zinc())
+    } else if kind == 4 {
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.05,0.05,0.05,0.75,dark())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.30,0.20,0.75,1.45,yellow())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.205,0.20,0.01,1.25,1.31,dark())
+    } else if kind == 5 {
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.24,0.16,0.05,1.55,ivory())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.17,0.15,0.01,1.10,1.40,32.0)
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.245,0.165,0.20,0.42,teal())
+    } else if kind == 6 {
+        for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*1.5-0.75,0.0,0.04,0.04,0.0,2.1,walnut()) }
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.70,0.03,0.85,1.90,ivory())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.95,0.28,2.05,2.14,walnut())
+    } else if kind == 7 {
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.32,0.20,0.0,2.05,15.0)
+    } else if kind == 8 {
+        // The low granite blocks of the fountain, used as seats.
+        body(mut dst,mut n,x,z,0.6,-0.8,1.55,0.55,0.0,0.44,15.0)
+    } else if kind == 9 {
+        for k in 0..5 {
+            block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.92-1.84,0.0,0.45,0.32,0.05,2.05,yellow())
+            for j in 0..6 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.92-1.84,0.325,0.42,0.008,0.18+0.31*j.to_f32(),0.45+0.31*j.to_f32(),if k == 2 && j > 2 { dark() } else { 224.0 }) }
+        }
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.15,2.4,0.55,2.12,2.18,zinc())
+    } else if kind == 10 {
+        let tint = [220.0f32,227.0,229.0]
+        for k in 0..3 {
+            let s = k.to_f32()*1.75-1.75
+            block(mut dst,mut n,x,z,fx,fz,s,0.0,0.78,0.62,0.12,1.45,bottle())
+            block(mut dst,mut n,x,z,fx,fz,s,0.0,0.62,0.45,1.45,1.62,bottle())
+            ring(mut dst,mut n,x+fz*s+fx*0.63,z-fx*s+fz*0.63,1.05,1.32,0.14,0.14,tint[k])
+        }
+    } else if kind == 11 {
+        // The bronze gorilla, seated on its block.
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.62,0.62,0.0,0.40,15.0)
+        ring(mut dst,mut n,x,z,0.40,0.95,0.42,0.40,bronze())
+        ring(mut dst,mut n,x,z,0.95,1.45,0.44,0.26,bronze())
+        ring(mut dst,mut n,x+fx*0.12,z+fz*0.12,1.38,1.62,0.18,0.20,bronze())
+        ring(mut dst,mut n,x+fx*0.12,z+fz*0.12,1.62,1.82,0.20,0.06,bronze())
+        for k in 0..2 {
+            let s = k.to_f32()*0.90-0.45
+            tube(mut dst,mut n,p(x+fz*s*0.8,1.32,z-fx*s*0.8),p(x+fz*s*1.15+fx*0.42,0.45,z-fx*s*1.15+fz*0.42),0.11)
+        }
+    } else if kind == 12 {
+        for k in 0..3 { block(mut dst,mut n,x,z,fx,fz,0.0,k.to_f32()*0.15-0.15,0.85,0.06,0.42,0.47,walnut()) }
+        block(mut dst,mut n,x,z,fx,fz,0.0,-0.24,0.85,0.02,0.62,0.88,walnut())
+        for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*1.4-0.7,0.0,0.04,0.22,0.0,0.44,dark()) }
+    } else if kind == 13 {
+        for k in 0..2 { block(mut dst,mut n,x,z,-fz,fx,k.to_f32()*4.6-2.3,0.0,0.05,0.05,0.0,2.25,zinc()) }
+        for k in 0..8 { block(mut dst,mut n,x,z,-fz,fx,k.to_f32()*0.60-2.1,0.0,0.30,0.06,2.0,2.2,if k%2 == 0 { red() } else { ivory() }) }
+    } else {
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.17,0.14,0.05,1.62,dark())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.145,0.11,0.01,1.18,1.42,blue())
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.14,0.11,1.62,1.95,blue())
+    }
+}
+
+// ---- The crossing in front of the Rathaus ----
+// Everything cars may use lies between two granite gutters, traced from DOP20. The surface
+// is concrete here. Asphalt begins at the end of the yellow house on Martin-Luther-Weg.
+fn carriageway(mut dst:[f32],mut n:u64,left:[f32],right:[f32]) {
+    for k in 0..left.len()/2-1 {
+        quad(mut dst,mut n,p(left[k*2],0.112,left[k*2+1]),p(left[k*2+2],0.112,left[k*2+3]),
+            p(right[k*2+2],0.112,right[k*2+3]),p(right[k*2],0.112,right[k*2+1]),198.0)
+    }
+}
+fn crossing(mut dst:[f32],mut n:u64) {
+    // Graslitzer Straße, the two lanes beside the garage ramp and Martin-Luther-Weg.
+    carriageway(mut dst,mut n,[15.5f32,-31.7,28.0,-25.0,40.0,-18.0],[12.7f32,-26.7,25.0,-20.7,36.3,-14.7])
+    carriageway(mut dst,mut n,[40.3f32,0.3,37.5,4.6,29.6,16.9,23.5,26.5,18.6,34.2],[45.0f32,-1.0,41.2,4.6,35.0,16.9,28.9,28.9,25.6,35.2])
+    carriageway(mut dst,mut n,[53.3f32,3.0,51.6,7.0,48.4,9.0,42.3,20.8,36.0,33.0,34.0,36.8],[57.7f32,4.3,56.3,7.0,53.5,12.0,46.4,22.7,39.8,35.0,37.6,39.0])
+    carriageway(mut dst,mut n,[70.3f32,-0.7,88.9,10.7,94.9,15.4],[67.7f32,3.7,85.5,15.2,91.5,19.8])
+    let ring_pts:[f32; 48] = [36.3,-14.7,40.0,-18.0,46.0,-14.5,49.0,-12.6,52.5,-12.0,56.3,-12.7,59.0,-15.7,65.0,-13.0,63.5,-9.7,64.0,-6.3,
+        66.3,-3.3,70.3,-0.7,67.7,3.7,63.7,2.5,60.3,2.7,57.7,4.3,53.3,3.0,51.7,-0.3,47.0,-1.7,45.0,-1.0,40.3,0.3,42.5,-3.7,42.9,-7.0,41.0,-11.0]
+    for k in 0..24 {
+        let j = (k+1)%24
+        vertex(mut dst,mut n,p(54.0,0.112,-6.0),198.0)
+        vertex(mut dst,mut n,p(ring_pts[k*2],0.112,ring_pts[k*2+1]),198.0)
+        vertex(mut dst,mut n,p(ring_pts[j*2],0.112,ring_pts[j*2+1]),198.0)
+    }
+    // Gutters. The first two run on as the edges of the walking street to Egerlandstraße.
+    channel_line(mut dst,mut n,[15.5f32,-31.7,28.0,-25.0,40.0,-18.0,46.0,-14.5,49.0,-12.6,52.5,-12.0,56.3,-12.7,59.0,-15.7,83.7,-45.0,125.5,-95.2])
+    channel_line(mut dst,mut n,[128.0f32,-83.4,92.3,-40.0,65.0,-13.0,63.5,-9.7,64.0,-6.3,66.3,-3.3,70.3,-0.7,88.9,10.7,94.9,15.4])
+    channel_line(mut dst,mut n,[91.5f32,19.8,85.5,15.2,67.7,3.7,63.7,2.5,60.3,2.7,57.7,4.3,56.3,7.0,53.5,12.0,46.4,22.7,39.8,35.0,37.6,39.0])
+    channel_line(mut dst,mut n,[48.4f32,8.6,51.6,7.0,53.3,3.0,51.7,-0.3,47.0,-1.7,45.0,-1.0,41.4,4.2])
+    channel_line(mut dst,mut n,[12.7f32,-26.7,25.0,-20.7,36.3,-14.7,41.0,-11.0,42.9,-7.0,42.5,-3.7,40.3,0.3,37.5,4.6,29.6,16.9,23.5,26.5,18.6,34.2])
+    // Kerb line where concrete meets asphalt.
+    channel_line(mut dst,mut n,[94.9f32,15.4,91.5,19.8])
+}
+
+// ---- The new centre along Egerlandstraße ----
+fn planters() -> [f32; 26] {
+    [128.4,-104.6, 119.6,-94.8, 125.2,-91.2, 106.6,-77.4, 92.4,-72.2, 90.4,-60.4, 99.4,-41.0, 157.6,-117.4, 131.0,-131.0, 109.6,-149.0,
+     43.4,-19.2, 179.0,-101.0, 88.0,-163.6]
+}
+fn centre(mut dst:[f32],mut n:u64) {
+    let tubs = planters()
+    for k in 0..13 {
+        let x = tubs[k*2]
+        let z = tubs[k*2+1]
+        ring(mut dst,mut n,x,z,0.04,0.82,0.42,0.60,dark())
+        ring(mut dst,mut n,x,z,0.82,0.92,0.66,0.66,dark())
+        ring(mut dst,mut n,x,z,0.84,0.86,0.62,0.0,mulch())
+    }
+    // Flush granite channels beside the carriageway and around the square.
+    let north:[f32; 12] = [46.0,-193.2,49.6,-189.2,84.3,-160.8,140.8,-117.5,162.6,-101.0,181.6,-85.8]
+    let south:[f32; 14] = [41.6,-187.6,45.0,-183.6,79.8,-154.6,120.4,-123.0,136.2,-111.2,158.0,-95.4,177.4,-79.6]
+    channel_line(mut dst,mut n,north)
+    channel_line(mut dst,mut n,south)
+    crossing(mut dst,mut n)
+    carriageway(mut dst,mut n,north,[42.0f32,-187.0,45.0,-183.6,79.8,-154.6,136.2,-111.2,158.0,-95.4,177.4,-79.6])
+    // Slate-grey traffic islands, level with the road.
+    leaf_island(mut dst,mut n,[73.5f32,-172.0,80.0,-169.6,85.8,-165.2,84.0,-160.6,81.8,-158.6,77.6,-162.6])
+    leaf_island(mut dst,mut n,[164.4f32,-96.6,168.0,-98.6,176.0,-95.8,182.4,-91.0,181.0,-88.0,176.0,-88.8])
+    // Bark beds with trees.
+    bed(mut dst,mut n,102.2,-153.8,5.6,1.7)
+    bed(mut dst,mut n,122.8,-138.6,5.8,1.7)
+    bed(mut dst,mut n,165.6,-108.4,4.6,1.8)
+    basin(mut dst,mut n)
+    // Café terrace with large parasols.
+    for k in 0..4 {
+        let x = 100.6+k.to_f32()*2.95
+        let z = -78.0-k.to_f32()*3.6
+        parasol(mut dst,mut n,x,z,ivory())
+        table(mut dst,mut n,x+0.7,z+0.5,walnut())
+        table(mut dst,mut n,x-0.9,z-0.7,walnut())
+    }
+    // Ice cream cafe on the pavement of Martin-Luther-Weg.
+    for k in 0..6 { table(mut dst,mut n,69.4+k.to_f32()*1.75,-5.0+k.to_f32()*1.33,violet()) }
+    // Long glass canopy over the shop windows of the Aldi block.
+    awning(mut dst,mut n,103.6,-161.9,191.0,-96.4)
+    // Bicycle hoops in front of it.
+    for k in 0..12 {
+        let t = 40.0+k.to_f32()*1.05+(k/6).to_f32()*6.0
+        hoop(mut dst,mut n,103.6+0.8*t-1.6,-161.9+0.6*t+2.2,0.6,-0.8)
+    }
+    bus_shelter(mut dst,mut n,158.2,-104.8,-0.61,0.79)
+    // Town centre sign: pedestrian zone.
+    zone_board(mut dst,mut n,125.6,-108.6,0.61,-0.79)
+    zone_board(mut dst,mut n,56.6,-15.4,-0.64,0.768)
+    zone_board(mut dst,mut n,66.6,-14.6,-0.64,0.768)
+    for k in 0..2 {
+        // Bus stop pylons on the B11.
+        let x = if k == 0 { 98.0f32 } else { 113.0 }
+        let z = if k == 0 { 99.6f32 } else { 135.4 }
+        block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.32,0.06,0.0,2.3,bottle())
+        block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.325,0.065,1.0,1.75,ivory())
+        block(mut dst,mut n,x,z,-0.5,0.87,0.0,0.0,0.325,0.065,1.85,2.2,teal())
+    }
+    // Delineator posts along the B11.
+    let route = bundesstrasse()
+    for k in 0..3 {
+        for j in 0..2 {
+            let q = along(route,24.0+k.to_f32()*50.0)
+            let r = along(route,26.0+k.to_f32()*50.0)
+            let l = ((r.x-q.x)*(r.x-q.x)+(r.z-q.z)*(r.z-q.z)).sqrt()
+            let s = (j.to_f32()*2.0-1.0)*5.3
+            marker(mut dst,mut n,q.x-(r.z-q.z)/l*s,q.z+(r.x-q.x)/l*s)
+        }
+    }
+    for k in 0..4 { marker(mut dst,mut n,58.0+k.to_f32()*40.0*0.86,111.2+k.to_f32()*40.0*0.52) }
+    // Transformer cabinet beside the metal shed on Graslitzer Straße.
+    body(mut dst,mut n,-22.6,-40.6,0.86,0.5,1.35,0.75,0.0,1.75,walnut())
+    body(mut dst,mut n,-22.6,-40.6,0.86,0.5,1.45,0.85,1.75,1.86,dark())
+    playground(mut dst,mut n)
+    parking_bays(mut dst,mut n)
+    // The big red S on the brick wall is reduced to a plain red panel.
+    block(mut dst,mut n,159.0,-92.0,0.61,-0.79,0.0,0.15,0.55,0.08,7.6,9.6,red())
+}
+fn marker(mut dst:[f32],mut n:u64,x:f32,z:f32) {
+    body(mut dst,mut n,x,z,0.86,0.5,0.03,0.06,0.0,0.72,ivory())
+    body(mut dst,mut n,x,z,0.86,0.5,0.031,0.061,0.72,0.92,dark())
+    body(mut dst,mut n,x,z,0.86,0.5,0.03,0.06,0.92,1.02,ivory())
+}
+fn channel_line(mut dst:[f32],mut n:u64,pts:[f32]) {
+    for k in 0..pts.len()/2-1 {
+        let x = pts[k*2]
+        let z = pts[k*2+1]
+        let dx = pts[k*2+2]-x
+        let dz = pts[k*2+3]-z
+        let l = (dx*dx+dz*dz).sqrt()
+        strip(mut dst,mut n,x+dx*0.5,0.142,z+dz*0.5,dx/l,dz/l,l*0.5+0.12,0.19,granite())
+    }
+}
+fn leaf_island(mut dst:[f32],mut n:u64,pts:[f32]) {
+    let count = pts.len()/2
+    let cx:f32 = 0.0
+    let cz:f32 = 0.0
+    for k in 0..count { cx += pts[k*2]/count.to_f32(); cz += pts[k*2+1]/count.to_f32() }
+    for k in 0..count {
+        let j = (k+1)%count
+        vertex(mut dst,mut n,p(cx,0.15,cz),granite())
+        vertex(mut dst,mut n,p(pts[k*2],0.15,pts[k*2+1]),granite())
+        vertex(mut dst,mut n,p(pts[j*2],0.15,pts[j*2+1]),granite())
+    }
+}
+fn bed(mut dst:[f32],mut n:u64,x:f32,z:f32,l:f32,w:f32) {
+    body(mut dst,mut n,x,z,0.79,0.613,l+0.12,w+0.12,0.0,0.16,15.0)
+    strip(mut dst,mut n,x,0.20,z,0.79,0.613,l,w,mulch())
+}
+fn shrink(cx:f32,cz:f32,q:P,f:f32,y:f32) -> P { p(cx+(q.x-cx)*f,y,cz+(q.z-cz)*f) }
+// Shallow basin with stepping discs in front of the drugstore.
+fn basin(mut dst:[f32],mut n:u64) {
+    let e:[f32; 14] = [139.6,-125.2,142.2,-126.4,149.8,-121.4,151.4,-118.6,149.8,-116.0,147.2,-116.4,140.6,-121.4]
+    let cx:f32 = 145.6
+    let cz:f32 = -120.8
+    for k in 0..7 {
+        let j = (k+1)%7
+        let a = p(e[k*2],0.0,e[k*2+1])
+        let b = p(e[j*2],0.0,e[j*2+1])
+        quad(mut dst,mut n,shrink(cx,cz,a,1.0,0.0),shrink(cx,cz,b,1.0,0.0),shrink(cx,cz,b,1.0,0.46),shrink(cx,cz,a,1.0,0.46),15.0)
+        quad(mut dst,mut n,shrink(cx,cz,a,1.0,0.46),shrink(cx,cz,b,1.0,0.46),shrink(cx,cz,b,0.88,0.46),shrink(cx,cz,a,0.88,0.46),15.0)
+        quad(mut dst,mut n,shrink(cx,cz,a,0.88,0.46),shrink(cx,cz,b,0.88,0.46),shrink(cx,cz,b,0.88,0.2),shrink(cx,cz,a,0.88,0.2),15.0)
+        vertex(mut dst,mut n,p(cx,0.33,cz),16.0)
+        vertex(mut dst,mut n,shrink(cx,cz,a,0.88,0.33),16.0)
+        vertex(mut dst,mut n,shrink(cx,cz,b,0.88,0.33),16.0)
+    }
+    let discs = [141.8f32,-123.8,0.34, 143.6,-122.0,0.42, 144.6,-123.6,0.36, 146.0,-121.8,0.30, 146.4,-120.2,0.44, 148.0,-120.8,0.36, 148.4,-118.4,0.52]
+    for k in 0..7 {
+        ring(mut dst,mut n,discs[k*3],discs[k*3+1],0.25,0.45,discs[k*3+2],discs[k*3+2],ivory())
+        ring(mut dst,mut n,discs[k*3],discs[k*3+1],0.45,0.46,discs[k*3+2],0.0,ivory())
+    }
+}
+fn parasol(mut dst:[f32],mut n:u64,x:f32,z:f32,m:f32) {
+    ring(mut dst,mut n,x,z,0.05,2.75,0.03,0.03,zinc())
+    ring(mut dst,mut n,x,z,2.35,2.85,1.65,0.05,m)
+    ring(mut dst,mut n,x,z,2.20,2.35,1.62,1.65,m)
+    ring(mut dst,mut n,x,z,0.03,0.14,0.32,0.30,dark())
+}
+fn table(mut dst:[f32],mut n:u64,x:f32,z:f32,m:f32) {
+    ring(mut dst,mut n,x,z,0.05,0.72,0.03,0.03,dark())
+    ring(mut dst,mut n,x,z,0.72,0.75,0.36,0.36,ivory())
+    ring(mut dst,mut n,x,z,0.75,0.76,0.36,0.0,ivory())
+    for k in 0..3 {
+        let a = k.to_f32()*2.094+x
+        let u = a.cos()
+        let v = a.sin()
+        body(mut dst,mut n,x+u*0.68,z+v*0.68,u,v,0.20,0.20,0.42,0.46,m)
+        body(mut dst,mut n,x+u*0.88,z+v*0.88,u,v,0.02,0.20,0.46,0.84,m)
+        ring(mut dst,mut n,x+u*0.68,z+v*0.68,0.05,0.42,0.12,0.03,dark())
+    }
+}
+fn awning(mut dst:[f32],mut n:u64,x:f32,z:f32,ex:f32,ez:f32) {
+    let l = ((ex-x)*(ex-x)+(ez-z)*(ez-z)).sqrt()
+    let u = (ex-x)/l
+    let v = (ez-z)/l
+    // Outwards is to the right of the direction of travel, towards the street.
+    body(mut dst,mut n,(x+ex)*0.5-v*0.8,(z+ez)*0.5+u*0.8,u,v,l*0.5,0.8,4.05,4.13,93.0)
+    let t:f32 = 0.0
+    while t < l {
+        body(mut dst,mut n,x+u*t-v*0.8,z+v*t+u*0.8,-v,u,0.85,0.03,4.10,4.22,dark())
+        t += 2.4
+    }
+}
+fn bus_shelter(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32) {
+    for k in 0..3 { for j in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*1.9-1.9,j.to_f32()*1.2-0.6,0.035,0.035,0.05,2.4,dark()) } }
+    block(mut dst,mut n,x,z,fx,fz,0.0,0.0,2.15,0.85,2.4,2.5,dark())
+    block(mut dst,mut n,x,z,fx,fz,0.0,-0.6,1.9,0.01,0.3,2.2,93.0)
+    block(mut dst,mut n,x,z,fx,fz,0.0,-0.3,1.4,0.2,0.42,0.47,walnut())
+}
+fn zone_board(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32) {
+    for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.9-0.45,0.0,0.045,0.045,0.05,1.9,dark()) }
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        panel(mut dst,mut n,x+fx*0.02*s,1.35,z+fz*0.02*s,fx*s,fz*s,0.80,0.96,75.0)
+    }
+}
+// Slide, sandpit and climbing frame under the maples beside the Rathaus.
+fn playground(mut dst:[f32],mut n:u64) {
+    body(mut dst,mut n,-46.0,11.0,0.86,0.5,3.4,2.4,0.0,0.28,walnut())
+    strip(mut dst,mut n,-46.0,0.30,11.0,0.86,0.5,3.2,2.2,234.0)
+    let x:f32 = -53.0
+    let z:f32 = 6.0
+    for k in 0..4 { ring(mut dst,mut n,x+(k%2).to_f32()*1.5,z+(k/2).to_f32()*1.5,0.0,2.9,0.06,0.06,walnut()) }
+    body(mut dst,mut n,x+0.75,z+0.75,1.0,0.0,0.85,0.85,1.45,1.55,walnut())
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        quad(mut dst,mut n,p(x-0.3,2.8,z+0.75+s*1.2),p(x+1.8,2.8,z+0.75+s*1.2),p(x+1.8,3.6,z+0.75),p(x-0.3,3.6,z+0.75),red())
+        quad(mut dst,mut n,p(x+1.6,1.5,z+0.75+s*0.28),p(x+4.4,0.3,z+0.75+s*0.28),p(x+4.4,0.55,z+0.75+s*0.30),p(x+1.6,1.78,z+0.75+s*0.30),blue())
+    }
+    quad(mut dst,mut n,p(x+1.6,1.5,z+0.47),p(x+4.4,0.3,z+0.47),p(x+4.4,0.3,z+1.03),p(x+1.6,1.5,z+1.03),blue())
+    // Blue parasols of the Ratsstuben garden.
+    for k in 0..5 {
+        let q = p(-44.0+(k%3).to_f32()*4.0,0.0,-2.6+(k%3).to_f32()*2.3-(k/3).to_f32()*3.4)
+        parasol(mut dst,mut n,q.x,q.z,235.0)
+        table(mut dst,mut n,q.x+0.9,q.z+0.3,walnut())
+        table(mut dst,mut n,q.x-0.9,q.z-0.3,walnut())
+    }
+}
+// Marked parallel bays on the north side of Graslitzer Straße.
+fn parking_bays(mut dst:[f32],mut n:u64) {
+    let a:[f32; 6] = [-60.0,-74.9,-55.6,-72.2,-6.0,-42.8]
+    line(mut dst,mut n,a,3.0,0.0,0.06)
+}
