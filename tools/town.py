@@ -1,5 +1,5 @@
 """Converts degrees to the metres of the town snapshot, and asks OpenStreetMap."""
-import json, sys, urllib.parse, urllib.request
+import json, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 root = Path(__file__).parent.parent
@@ -21,4 +21,11 @@ east, north = fit("x"), fit("y")
 
 def overpass(query):
     ask = urllib.request.Request("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data":query}).encode(), AGENT)
-    with urllib.request.urlopen(ask, timeout=180) as reply: return json.load(reply)["elements"]
+    for pause in (20, 60, 120, None):
+        try:
+            with urllib.request.urlopen(ask, timeout=180) as reply: return json.load(reply)["elements"]
+        except urllib.error.HTTPError as fault:
+            # The service is busy or has had enough questions for now.
+            if fault.code not in (429, 504) or pause is None: raise
+            print(f"OpenStreetMap is busy, next attempt in {pause} s", flush=True)
+            time.sleep(pause)

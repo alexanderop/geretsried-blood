@@ -515,7 +515,7 @@ void main(){
             }
             vec2 flank=vec2(dot(v.xz,along),v.y)/max(dot(v,n),.16);
             if(!hall && seed<.70){
-                bool shop=up<3.41 && pos.x>32. && pos.x<252. && (pos.z<0. && pos.z> -98. || pos.z< -186.);
+                bool shop=up<3.41 && pos.x>32. && pos.x<252. && (pos.z<0. && pos.z> -98. || pos.z< -186. && pos.z> -290.);
                 vec2 metre=vec2(3.15,3.12), open=shop?vec2(.42,.40):vec2(.185,.225);
                 float kind=noise(floor(uv)+seed*30.), other=noise(floor(uv)*1.7+seed*51.);
                 vec2 deep=q-flank*.17/metre, room=q-flank*.62/metre;

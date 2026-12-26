@@ -128,8 +128,10 @@ function flow(list,failures,patient=30,part=1){
 }
 const hand=lanes.filter(l=>l.hand && l.share), straight=hand.filter(l=>l.name.endsWith('straight on')), main=lanes.filter(l=>!l.hand && l.rank>=6)
 // Whoever turns onto the B11 is stopped by the next signal, in the way of those who come along at full speed.
-// They go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
+// Half of those who use the garage come first of all, so that somebody does.
+// The others go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
 // way round. Before all of them they would leave too many gaps.
+flow(hand.filter(l=>l.ramp),2,30,.5)
 flow(straight,2,30,.9)
 flow(hand.filter(l=>!straight.includes(l)),4)
 flow(straight,6)

@@ -173,7 +173,8 @@ export function fit(track,p,start,kind,name,first=null){
     if(blocker && !allowed(spot,blocker)) return {blocker}
     for(let slot=0;slot<kind.slots;slot++){
       const at=stop[i]-index(slot*CAR_LENGTH)
-      if(at<=r.first+4) break
+      // Nor may the queue reach back over a signal that it has just passed.
+      if(at<=r.first+4 || spots.some((s,j)=>j<i && s.group!==null && at<over[j]+2/p.step)) break
       const come=run(p,kind,from,at,calm), there=t0+come.t.at(-1)
       if(clash(p,come,t0,sure,there,kind,id) || stands(p,at,there,there+.4,kind,id)) continue
       const leave=run(p,kind,at,null), parts=[...done,{r:come,t0}]

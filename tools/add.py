@@ -15,7 +15,7 @@ def run(*command):
 def each(tool, tiles, *before):
     for tile in tiles: run(*(before or ["python3"]), tool, *tile)
 
-each("tools/tile.py", new)
+run("python3", "tools/tile.py", *numbers)
 names = root/"names.json"
 tiles = json.loads(names.read_text())["tiles"]
 tiles += [tile for tile in new if tile not in tiles]
