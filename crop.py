@@ -2,6 +2,8 @@
 from pathlib import Path
 import gzip, json, struct, math
 from html import escape
+from types import SimpleNamespace
+from names import names
 
 root = Path(__file__).parent
 source = root / "src/data/towns"
@@ -11,9 +13,11 @@ trades = {"Bank", "Museum", "Post office", "Restaurant", "Takeaway", "Café", "S
           "Drugstore", "Pharmacy", "Optician", "Clothes shop", "Jeweller", "Department store", "Tobacconist", "Bookshop",
           "Hairdresser", "Beauty salon", "Ice cream", "Funeral director"}
 shops = [p for p in atlas["places"] if p["kind"] in trades and "building" in p]
-# Tiles are 440 m wide, counted east and south from the Rathaus square. The first is the
+# Tiles are counted east and south from the Rathaus square. The first is the
 # reference district with its hand-built details. tools/tile.py fetches the data for a new one.
-TILES = [(0,0), (1,0)]
+TILE, TILES = names["tile"], [tuple(at) for at in names["tiles"]]
+HALF = TILE/2
+R = SimpleNamespace(**names["records"])
 ox = oz = 0
 home = True
 raw = gzip.decompress((source / "geretsried.bin").read_bytes())
@@ -51,16 +55,16 @@ def turned(a, b):
 
 def tag(faces, seed):
     """Give near-parallel walls of one building the same direction, so window rows
-    continue across survey triangles. Packed as 1000 + step + fraction for city.vert."""
+    continue across survey triangles. Packed as wall record + step + fraction for city.vert."""
     found = [(f, upright(f)) for f in faces]
     axes = []
     for angle, size in sorted((w for _, w in found if w), key=lambda w: -w[1]):
         if all(turned(angle, a) > .14 for a in axes): axes.append(angle)
     for f, w in found:
-        if w is None: yield 1+seed, f; continue
+        if w is None: yield R.roof+seed, f; continue
         axis = min(axes, key=lambda a: turned(w[0], a))
         # The fraction is a multiple of 1/1024, exact in float32 up to 8192.
-        yield 1000+round(axis/math.pi*2000)+min(int(seed*1024), 1018)/1024, f
+        yield R.wall+round(axis/math.pi*2000)+min(int(seed*1024), 1018)/1024, f
 
 def chimneys(faces, seed):
     """One or two chimneys on the ridge of a pitched roof."""
@@ -72,20 +76,20 @@ def chimneys(faces, seed):
     if length < 5 or abs(a[1]-b[1]) > .5 or max(max(f[1::3])-min(f[1::3]) for f in slopes) < 1: return
     u, v = (b[0]-a[0])/length, (b[2]-a[2])/length
     for t in ((.3,.74) if length > 13 else (.32+.3*(seed%3)/2,)):
-        emit(7, a[0]+(b[0]-a[0])*t, max(a[1], b[1])-.15, a[2]+(b[2]-a[2])*t, u, v)
+        emit(R.chimney, a[0]+(b[0]-a[0])*t, max(a[1], b[1])-.15, a[2]+(b[2]-a[2])*t, u, v)
 
 def limit(axis, sign):
     """Distance from the tile centre to its edge. Neighbours meet exactly."""
-    x, z = round(ox/440), round(oz/440)
-    return 220 if ((x+sign, z) if axis == 0 else (x, z+sign)) in TILES else 219.98
+    x, z = round(ox/TILE), round(oz/TILE)
+    return HALF if ((x+sign, z) if axis == 0 else (x, z+sign)) in TILES else HALF-.02
 def away(x, z):
     """Distance from the tile centre along the farther axis."""
     return max(abs(x-ox), abs(z-oz))
-def holds(x, z, margin=217):
+def holds(x, z, margin=HALF-3):
     """Is a point on this tile? Stays clear of the outer edge, but not of a neighbour."""
-    return all(sign*v < (220 if limit(axis, sign) == 220 else margin) for axis, v in ((0,x-ox), (2,z-oz)) for sign in (1,-1))
+    return all(sign*v < (HALF if limit(axis, sign) == HALF else margin) for axis, v in ((0,x-ox), (2,z-oz)) for sign in (1,-1))
 def tile_of(x, z):
-    return round(x/440), round(z/440)
+    return round(x/TILE), round(z/TILE)
 def clipped(face):
     """Cut one triangle at the edge of the tile. Yields the triangles that remain."""
     ring = [tuple(face[k:k+3]) for k in (0,3,6)]
@@ -108,7 +112,7 @@ def section(faces):
         for k in (0,3,6):
             a, b = f[k:k+3], f[(k+3)%9:(k+3)%9+3]
             if any(abs(sign*(a[c]-(ox, 0, oz)[c])-limit(c, sign)) < .01 and abs(a[c]-b[c]) < .001 for c in (0,2) for sign in (1,-1)) and math.dist(a, b) > .05 and max(a[1], b[1]) > .5:
-                emit(8, *a, *b)
+                emit(R.section, *a, *b)
 
 def covers(f, x, z):
     side = [(q[0]-p[0])*(z-p[2])-(q[2]-p[2])*(x-p[0]) for p, q in zip(f, f[1:]+f[:1])]
@@ -145,7 +149,7 @@ def roof_edges(faces):
             # Survey blocks are split by internal walls: skip edges where roof continues.
             x, y, z = (a[0]+b[0])/2+u*.4, (a[1]+b[1])/2, (a[2]+b[2])/2+v*.4
             if any(covers(g, x, z) and max(p[1] for p in g) > y-.5 for g in slopes): continue
-            emit(5, *a, *b, u, v, -1 if level and pitch < .07 else pitch if level else 0)
+            emit(R.eave, *a, *b, u, v, -1 if level and pitch < .07 else pitch if level else 0)
 
 # Facades seen in Street View (September 2023) and satellite images. Ids are survey numbers.
 # Plaster tones: 0 white, 1 cream, 2 ochre, 3 pale green, 4 orange-yellow, 5 yellow, 6 beige panels.
@@ -206,7 +210,7 @@ def toward_road(x, z):
 
 cells, manifest = [], []
 for column, row in TILES:
-    ox, oz, home = column*440, row*440, (column,row) == (0,0)
+    ox, oz, home = column*TILE, row*TILE, (column,row) == (0,0)
     data = bytearray()
     walls = {p["building"]: [] for p in shops}
     corners = read("buildingVertices",3)
@@ -217,8 +221,8 @@ for column, row in TILES:
     for i, ((nv,nt),(x,y,z)) in enumerate(zip(read("buildingCounts",2),read("buildingOrigins",3))):
         pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(corners) for _ in range(nv))]
         # A building across a tile border is cut there and continues on the neighbour.
-        use = min(away(a,b) for a,b,_ in pts) < 217 or any(holds(a,b) for a,b,_ in pts)
-        cut = use and any(away(a,b) > 219.98 for a,b,_ in pts)
+        use = min(away(a,b) for a,b,_ in pts) < HALF-3 or any(holds(a,b) for a,b,_ in pts)
+        cut = use and any(away(a,b) > HALF-.02 for a,b,_ in pts)
         owner = tile_of(sum(p[0] for p in pts)/nv, sum(p[1] for p in pts)/nv)
         mine = owner == (column,row) or owner not in TILES
         low = min(p[2] for p in pts) + 2
@@ -246,7 +250,7 @@ for column, row in TILES:
         for m, face in tag(faces, seed):
             # Joints between survey blocks show as slim walls on top of roofs: keep them plain.
             low_edge = min(face[1::3])
-            if m >= 1000 and low_edge > 4 and max(face[1::3])-low_edge < .9 and i != hall["building"]: m = int(m)+int(.973*1024)/1024
+            if m >= R.wall and low_edge > 4 and max(face[1::3])-low_edge < .9 and i != hall["building"]: m = int(m)+int(.973*1024)/1024
             emit(m, *face)
         if faces and i != hall["building"] and height > 2.2: roof_edges(faces)
         if cut: section(faces)
@@ -274,7 +278,7 @@ for column, row in TILES:
         for a,b in zip(path,path[1:]):
             length = math.dist(a,b)
             if length > .1 and min(away(*p) for p in (a,b)) < 240:
-                emit(2,*a,*b,width/20,kind&7,start,total,i)
+                emit(R.road, *a,*b,width/20,kind&7,start,total,i)
                 if kind&7 == 2 or kind&7 == 1: streets.append((a, b, width/20))
                 roads += 1
             start += length
@@ -286,7 +290,7 @@ for column, row in TILES:
         if path["highway"] == "path" and path["surface"] == "ground": surface = 2
         half = 1.3 if path["bicycle"] == "designated" else 1.5 if path["highway"] == "track" else .95
         for a, b in zip(line, line[1:]):
-            if math.dist(a, b) > .2 and min(away(*p) for p in (a, b)) < 225: emit(6, *a, *b, half, surface)
+            if math.dist(a, b) > .2 and min(away(*p) for p in (a, b)) < HALF+5: emit(R.path, *a, *b, half, surface)
     forest = read("trees",4)
     for col,line,n in read("treeChunks",3):
         for _ in range(n):
@@ -297,14 +301,14 @@ for column, row in TILES:
                 # Scots pines stand between the B11 and the service road (Street View, September 2023).
                 along, off = (x-30)*.817+(z-70)*.577, (x-30)*.577-(z-70)*.817
                 pine = 18 < along < 125 and 3 < off < 24
-                emit(3,x,z,max(h&63,17) if pine else h&63,2 if pine else h>>6)
+                emit(R.tree, x,z,max(h&63,17) if pine else h&63,2 if pine else h>>6)
                 trees += 1
     # Trees around the square that the survey misses because they were planted later.
     details = json.loads((source/"geretsried-details.json").read_text())
-    planted = [(x, z) for x, z in (struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == 3)]
+    planted = [(x, z) for x, z in (struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == R.tree)]
     for q in details["trees"] if home else ():
         x, z = local(*q)
-        if all(math.dist((x, z), t) > 3 for t in planted) and roof_at(x, z) == 0: emit(3, x, z, 6.5, 0); trees += 1
+        if all(math.dist((x, z), t) > 3 for t in planted) and roof_at(x, z) == 0: emit(R.tree, x, z, 6.5, 0); trees += 1
 
     # Doors, garage doors and balconies hang on the surveyed walls.
     footprints = [(i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]) for i, faces, *_ in standing]
@@ -325,7 +329,7 @@ for column, row in TILES:
             doors = max(1, min(4, round(size(w)/3.1)))
             for k in range(doors):
                 t = (k+.5)/doors
-                emit(9, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], min(2.5, size(w)/doors-.35), i%4)
+                emit(R.garage_door, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], min(2.5, size(w)/doors-.35), i%4)
             continue
         if height > 16: continue
         # The front door sits in the long wall that looks at the street.
@@ -337,8 +341,8 @@ for column, row in TILES:
         shift = round(s/3.15)*3.15-s
         x, z = x+ax[0]*shift, z+ax[1]*shift
         panels = TONES.get(i) == 6 and i < 5700
-        emit(10, x, z, w[4], w[5], 1 if panels else 0, i%5)
-        if panels: emit(11, x, z, w[4], w[5], 3.0, 3.35, 2)
+        emit(R.front_door, x, z, w[4], w[5], 1 if panels else 0, i%5)
+        if panels: emit(R.balcony, x, z, w[4], w[5], 3.0, 3.35, 2)
         # New tiles: blocks of flats get balconies by rule, not from photographs.
         rails = RAILS.get(i, i%3 if not home and height > 8.5 and max(map(size, open_walls)) > 13 else None)
         if rails is not None:
@@ -350,7 +354,7 @@ for column, row in TILES:
             for k in range(count):
                 t = (k+.5)/count
                 for floor in range(1, floors+1):
-                    if floor*3.12+2.2 < q[6]+.8: emit(11, q[0]+(q[2]-q[0])*t, q[1]+(q[3]-q[1])*t, q[4], q[5], 3.4, floor*3.12+.22, rails)
+                    if floor*3.12+2.2 < q[6]+.8: emit(R.balcony, q[0]+(q[2]-q[0])*t, q[1]+(q[3]-q[1])*t, q[4], q[5], 3.4, floor*3.12+.22, rails)
     # The gabled row on Egerlandstraße has blue balconies on every floor.
     for i, faces, height, _ in standing if home else ():
         c = [sum(f[k] for f in faces)/len(faces) for k in (0,2)]
@@ -361,14 +365,13 @@ for column, row in TILES:
             for k in range(n):
                 for floor in range(1, int((w[6]-1)/3.12)+1):
                     t = (k+.5)/n
-                    emit(11, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], 3.6, floor*3.12+.22, 3)
+                    emit(R.balcony, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], 3.6, floor*3.12+.22, 3)
 
     # Street furniture, parked cars and solar rows (geretsried-details.json).
-    KINDS = ["bin","stands","hydrant","bollard","letterbox","charger","board","stele","granite","lockers","glass","gorilla","bench","portal","tickets"]
     for item in details["street"] if home else ():
         x, z = local(*item["at"])
         d, fx, fz, ux, uz, _ = toward_road(x, z)
-        emit(12, x, z, KINDS.index(item["kind"]), fx, fz, item.get("size", 0))
+        emit(R.item, x, z, names["items"].index(item["kind"]), fx, fz, item.get("size", 0))
     for k, (a, b, turn) in enumerate(details["cars"] if home else ()):
         x, z = local(a, b)
         d, fx, fz, ux, uz, _ = toward_road(x, z)
@@ -376,12 +379,12 @@ for column, row in TILES:
         if turn is None and d < 3.4: x, z = x-fx*(3.4-d), z-fz*(3.4-d)
         if turn is None and fx*uz-fz*ux > 0: ux, uz = -ux, -uz
         if turn is not None: ux, uz = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        if free(x, z, None): emit(13, x, z, ux, uz, k*7+3, turn is None)
+        if free(x, z, None): emit(R.parked_car, x, z, ux, uz, k*7+3, turn is None)
     if not home:
         # Occupancy is invented: about every third plot has a car at the kerb, on one side of the street.
-        drives = [struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == 9]
-        kerb = [r[1:] for r in (struct.unpack_from("<10f", data, k) for k in range(0, len(data), 40)) if r[0] == 2]
-        ways = [r[1:] for r in (struct.unpack_from("<10f", data, k) for k in range(0, len(data), 40)) if r[0] == 6]
+        drives = [struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == R.garage_door]
+        kerb = [r[1:] for r in (struct.unpack_from("<10f", data, k) for k in range(0, len(data), 40)) if r[0] == R.road]
+        ways = [r[1:] for r in (struct.unpack_from("<10f", data, k) for k in range(0, len(data), 40)) if r[0] == R.path]
         def apart(x, z, r):
             t = min(1, max(0, ((x-r[0])*(r[2]-r[0])+(z-r[1])*(r[3]-r[1]))/max(.01, math.dist(r[:2], r[2:4])**2)))
             return math.dist((x, z), (r[0]+(r[2]-r[0])*t, r[1]+(r[3]-r[1])*t))
@@ -398,7 +401,7 @@ for column, row in TILES:
                 others = [q for q in kerb if q[8] != r[8] and q[4] > 1]
                 if not free(x, z, None) or any(apart(x, z, q) < q[4]+6 for q in others) or any(apart(x, z, q) < 3 for q in ways): continue
                 if any(math.dist((x, z), d) < 7 for d in drives): continue
-                emit(13, x, z, ux*side*-1, uz*side*-1, k*7+int(r[8])*3, 1)
+                emit(R.parked_car, x, z, ux*side*-1, uz*side*-1, k*7+int(r[8])*3, 1)
     for ax, ay, bx, by, count, half, turn in details["solar"] if home else ():
         a, b = local(ax, ay), local(bx, by)
         u, v = math.cos(math.radians(turn)), math.sin(math.radians(turn))
@@ -406,20 +409,20 @@ for column, row in TILES:
             t = k/(count-1)
             x, z = a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
             y = min(roof_at(x+u*half*s, z+v*half*s) for s in (-1,0,1))
-            if y > 3: emit(14, x, y, z, u, v, half)
+            if y > 3: emit(R.solar, x, y, z, u, v, half)
     # Dormers of the Rathaus wing, traced from DOP20.
     for x, z, fx, fz in [(-25.3,-6.2,-.5,.86),(-21.6,-3.8,-.5,.86),(-17.6,-1.5,-.5,.86),(-13.8,.9,-.5,.86),(-9.8,3.2,-.5,.86),(-6.3,5.4,-.5,.86),(-2.4,7.6,-.5,.86),
                          (-21.3,-14.2,.5,-.86),(-17.6,-12,.5,-.86),(-13.9,-9.7,.5,-.86),(-10,-7.4,.5,-.86),(-6.4,-5.2,.5,-.86),(-2.6,-2.9,.5,-.86),(1.2,-.6,.5,-.86)] if home else ():
         y = roof_at(x, z)
-        if y > 6: emit(15, x, y, z, fx, fz)
+        if y > 6: emit(R.dormer, x, y, z, fx, fz)
     for x, z, half in ((-22,-8.6,3.2),(-8.6,-1,5.6)) if home else ():
         y = roof_at(x, z)
-        if y > 6: emit(16, x, y, z, .86, .5, half)
+        if y > 6: emit(R.rooflight, x, y, z, .86, .5, half)
     gardens = source/"geretsried-gardens.json"
     if gardens.exists():
         for x, z, turn, kind in json.loads(gardens.read_text())["rows"]:
             a = local(x, z)
-            if tile_of(*a) == (column,row): emit(17, *a, math.cos(math.radians(turn)), math.sin(math.radians(turn)), kind)
+            if tile_of(*a) == (column,row): emit(R.garden, *a, math.cos(math.radians(turn)), math.sin(math.radians(turn)), kind)
     def nearest(p):
         x, z = local(p["x"], p["y"])
         best = None
@@ -441,7 +444,7 @@ for column, row in TILES:
         spot = nearest(p)
         if spot is None or spot[0] > 25 or len(cells) == 64: continue
         k = len(cells)
-        emit(4, *spot[1:5], k, spot[5])
+        emit(R.shop, *spot[1:5], k, spot[5])
         name = p["name"]
         width = max(1.0, spot[5])
         # Letters keep their proportions after the cell is stretched over the sign.

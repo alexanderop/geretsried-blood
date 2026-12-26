@@ -9,7 +9,7 @@ async function load(path, binary=false) {
 }
 async function start(){
   if(!gl) throw Error('This model requires WebGL 2.')
-  const names=['light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','post.vert','contact.frag','post.frag']
+  const names=['names.glsl','light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','post.vert','contact.frag','post.frag']
   const [wasm,atlas,raw,figures,...sources] = await Promise.all([
     load('city.wasm',true),load('tiles.json'),load('district.bin',true),load('people.bin',true),...names.map(name=>load(name))
   ])
@@ -46,7 +46,7 @@ async function start(){
     const program=gl.createProgram()
     for(const [type,src] of [[gl.VERTEX_SHADER,glsl[vert]],[gl.FRAGMENT_SHADER,glsl[frag].startsWith('#version')?glsl[frag]:glsl['light.glsl']+glsl[frag]]]){
       const shader=gl.createShader(type)
-      gl.shaderSource(shader,src)
+      gl.shaderSource(shader,src.replace('\n','\n'+glsl['names.glsl']))
       gl.compileShader(shader)
       if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(vert+'/'+frag+' '+gl.getShaderInfoLog(shader))
       gl.attachShader(program,shader)

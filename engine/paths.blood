@@ -1,8 +1,6 @@
 namespace isar
 
 // Foot and cycle paths, pavements, guard rails, hedges, bicycles and everyone on them.
-// Materials: 97 pale path asphalt, 98 concrete slabs, 99 gravel, 100 less one hundred
-// is shops, so fences and extra signs use 180 upwards (see city.frag).
 
 // Flat strip whose corners travel in the material fraction: x along, y across.
 fn lane(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32,y:f32,m:f32) {
@@ -26,7 +24,7 @@ fn patch(mut dst:[f32],mut n:u64,x:f32,z:f32,r:f32,y:f32,m:f32) {
         vertex(mut dst,mut n,p(x+r*a.cos(),y,z+r*a.sin()),m+0.96)
     }
 }
-// One mapped segment: x, z, x, z, half width, surface. The slightly wider edging lies
+// One mapped segment: x, z, x, z, half width, surface (asphalt, slabs, gravel). The slightly wider edging lies
 // a centimetre lower, so joints and crossings merge without seams.
 fn footway(mut dst:[f32],mut n:u64,e:[f32]) {
     let dx = e[3]-e[1]
@@ -37,11 +35,11 @@ fn footway(mut dst:[f32],mut n:u64,e:[f32]) {
     let x = e[1]+dx*0.5
     let z = e[2]+dz*0.5
     let w = e[5]
-    let m = 97.0+e[6]
+    let m = MAT_PATH_ASPHALT+e[6]
     let y = 0.072+0.002*e[6]
     if e[6] < 1.5 {
-        lane(mut dst,mut n,x,z,u,v,len*0.5,w+0.09,0.060,15.0)
-        for k in 0..2 { patch(mut dst,mut n,if k == 0 { e[1] } else { e[3] },if k == 0 { e[2] } else { e[4] },w+0.09,0.060,15.0) }
+        lane(mut dst,mut n,x,z,u,v,len*0.5,w+0.09,0.060,MAT_STONE)
+        for k in 0..2 { patch(mut dst,mut n,if k == 0 { e[1] } else { e[3] },if k == 0 { e[2] } else { e[4] },w+0.09,0.060,MAT_STONE) }
     }
     lane(mut dst,mut n,x,z,u,v,len*0.5,w,y,m)
     for k in 0..2 { patch(mut dst,mut n,if k == 0 { e[1] } else { e[3] },if k == 0 { e[2] } else { e[4] },w,y,m) }
@@ -52,8 +50,8 @@ fn pavement(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32) {
     let t = (x-81.0)*-0.64+(z+48.0)*0.768
     let s = (x-81.0)*0.768+(z+48.0)*0.64
     if t > -26.0 && t < 75.0 && s.abs() < 13.0 { return }
-    lane(mut dst,mut n,x,z,u,v,half+0.3,w+1.75,0.050,98.0)
-    lane(mut dst,mut n,x,z,u,v,half+0.15,w+0.16,0.082,15.0)
+    lane(mut dst,mut n,x,z,u,v,half+0.3,w+1.75,0.050,MAT_PATH_SLABS)
+    lane(mut dst,mut n,x,z,u,v,half+0.15,w+0.16,0.082,MAT_STONE)
 }
 
 // The rebuilt part of Egerlandstraße has one level surface from wall to wall.
@@ -82,7 +80,7 @@ fn guard_rail(mut dst:[f32],mut n:u64,pts:[f32],offset:f32) {
         let v = (b.z-a.z)/l
         let here = p(q.x-v*offset,0.0,q.z+u*offset)
         let face = if offset > 0.0 { -1.0f32 } else { 1.0f32 }
-        body(mut dst,mut n,here.x-v*0.11*-face,here.z+u*0.11*-face,u,v,0.035,0.05,0.0,0.70,96.0)
+        body(mut dst,mut n,here.x-v*0.11*-face,here.z+u*0.11*-face,u,v,0.035,0.05,0.0,0.70,MAT_SHEET_METAL)
         if k > 0 {
             // Folded profile: flat, out, in, out, flat.
             let ys = [0.44f32,0.49,0.565,0.62,0.695,0.75]
@@ -92,7 +90,7 @@ fn guard_rail(mut dst:[f32],mut n:u64,pts:[f32],offset:f32) {
                 let g = os[i]*face
                 let h = os[i+1]*face
                 quad(mut dst,mut n,p(last.x-v*g,ys[i],last.z+u*g),p(here.x-v*g,ys[i],here.z+u*g),
-                    p(here.x-v*h,rough[i+1]-0.02,here.z+u*h),p(last.x-v*h,rough[i+1]-0.02,last.z+u*h),96.0)
+                    p(here.x-v*h,rough[i+1]-0.02,here.z+u*h),p(last.x-v*h,rough[i+1]-0.02,last.z+u*h),MAT_SHEET_METAL)
             }
         }
         last = here
@@ -113,10 +111,10 @@ fn roadside(mut dst:[f32],mut n:u64) {
         let dx = fence[k*2+2]-x
         let dz = fence[k*2+3]-z
         let len = (dx*dx+dz*dz).sqrt()
-        quad(mut dst,mut n,p(x,0.05,z),p(x+dx,0.05,z+dz),p(x+dx,1.15,z+dz),p(x,1.15,z),190.0)
+        quad(mut dst,mut n,p(x,0.05,z),p(x+dx,0.05,z+dz),p(x+dx,1.15,z+dz),p(x,1.15,z),MAT_FENCE)
         let t:f32 = 0.0
         while t < len {
-            ring(mut dst,mut n,x+dx*t/len,z+dz*t/len,0.0,1.2,0.03,0.03,30.0)
+            ring(mut dst,mut n,x+dx*t/len,z+dz*t/len,0.0,1.2,0.03,0.03,MAT_STEEL)
             t += 2.5
         }
     }
@@ -129,14 +127,14 @@ fn roadside(mut dst:[f32],mut n:u64) {
         for j in 0..2 {
             let s = j.to_f32()*2.0-1.0
             // Each faces the riders coming towards it, on their right.
-            flat_sign(mut dst,mut n,marks[i]-v*s*0.62+u*s*3.0,marks[i+1]+u*s*0.62+v*s*3.0,u*s,v*s,0.62,182.0)
+            flat_sign(mut dst,mut n,marks[i]-v*s*0.62+u*s*3.0,marks[i+1]+u*s*0.62+v*s*3.0,u*s,v*s,0.62,MAT_BICYCLE_MARK)
         }
     }
     let boards = [-13.6f32,42.0,0.90,0.43, -8.0,38.4,-0.7,0.7, 61.8,62.8,-0.5,-0.87, 101.2,89.6,-0.9,-0.42, 98.0,92.9,0.9,0.42]
     for k in 0..5 {
         let i = k*4
         post(mut dst,mut n,boards[i],boards[i+1],2.55,0.032)
-        panel(mut dst,mut n,boards[i]+boards[i+2]*0.06,2.25,boards[i+1]+boards[i+3]*0.06,boards[i+2],boards[i+3],0.56,0.56,180.0)
+        panel(mut dst,mut n,boards[i]+boards[i+2]*0.06,2.25,boards[i+1]+boards[i+3]*0.06,boards[i+2],boards[i+3],0.56,0.56,MAT_PATH_SIGN)
     }
 }
 fn flat_sign(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,r:f32,m:f32) {
@@ -153,11 +151,11 @@ fn flat_sign(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,r:f32,m:f32) {
     vertex(mut dst,mut n,a,m+0.125)
 }
 fn chimney(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32) {
-    body(mut dst,mut n,x,z,u,v,0.36,0.27,y-1.4,y+0.75,192.0)
-    body(mut dst,mut n,x,z,u,v,0.42,0.33,y+0.75,y+0.83,15.0)
+    body(mut dst,mut n,x,z,u,v,0.36,0.27,y-1.4,y+0.75,MAT_CHIMNEY)
+    body(mut dst,mut n,x,z,u,v,0.42,0.33,y+0.75,y+0.83,MAT_STONE)
     for k in 0..2 {
         let s = k.to_f32()*0.34-0.17
-        ring(mut dst,mut n,x+u*s,z+v*s,y+0.83,y+1.02,0.10,0.09,95.0)
+        ring(mut dst,mut n,x+u*s,z+v*s,y+0.83,y+1.02,0.10,0.09,MAT_EAVES)
     }
 }
 
@@ -182,7 +180,7 @@ pub fn hedges(src:[f32],mut dst:[f32],home:i32) -> u32 {
     // Garden hedges beside the residential streets, from tools/gardens.py.
     for k in 0..src.len()/10 {
         let i = k*10
-        if src[i] == 17.0 && src[i+5] < 0.5 { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
+        if src[i] == REC_GARDEN && src[i+5] < 0.5 { row(mut dst,mut n,src[i+1],0.0,src[i+2],src[i+3],src[i+4],1.0+0.35*chance(src[i+1]*0.05),0.1+0.2*chance(src[i+2]*0.04),0.0) }
     }
     if home == 0 { return (n/8).to_u32() }
     hedge_line(mut dst,mut n,[-86.0f32,2.4,-60.0,15.2,-39.3,24.9,-24.0,32.2,-14.0,36.9])

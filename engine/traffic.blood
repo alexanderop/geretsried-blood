@@ -86,8 +86,8 @@ fn trip(t:f32,pts:[f32],stops:[f32],arrive:f32,slot:f32,cruise:f32,leave:f32) ->
     car
 }
 
-// The model covers the tiles listed in crop.py: 440 m each, the second one to the east.
-fn beyond(x:f32,z:f32,margin:f32) -> bool { x < -220.0-margin || x > 660.0+margin || z.abs() > 220.0+margin }
+// Outside the model, with some room around it.
+fn beyond(x:f32,z:f32,margin:f32) -> bool { x < WEST-margin || x > EAST+margin || z < NORTH-margin || z > SOUTH+margin }
 
 // One car per plan entry and cycle. Each keeps its colour from the first metre to the
 // last, and routes begin and end only at the map edge or below ground in the garage.
@@ -208,7 +208,7 @@ pub fn parked(src:[f32],mut dst:[f32],home:i32) -> u32 {
     // Cars at the kerb and in private yards where the aerial shows them.
     for k in 0..src.len()/10 {
         let i = k*10
-        if src[i] == 13.0 { auto(mut dst,mut n,src[i+1],src[i+2],src[i+3],src[i+4],0.10,0.0,src[i+5].to_u64(),2.0) }
+        if src[i] == REC_PARKED_CAR { auto(mut dst,mut n,src[i+1],src[i+2],src[i+3],src[i+4],0.10,0.0,src[i+5].to_u64(),2.0) }
     }
     (n/8).to_u32()
 }
@@ -216,7 +216,7 @@ pub fn parked(src:[f32],mut dst:[f32],home:i32) -> u32 {
 fn car_rows(mut dst:[f32],mut n:u64,mut cars:[f32],mut m:u64,ground:bool) {
     let left:[f32; 10] = [-80.0,72.0,-66.0,49.6,-37.0,67.6,-8.6,86.0,-7.6,90.4]
     let right:[f32; 10] = [-81.0,103.0,-70.0,110.0,-53.0,118.0,-24.0,115.6,-1.0,91.5]
-    if ground { pave(mut dst,mut n,left,right,59.0) }
+    if ground { pave(mut dst,mut n,left,right,MAT_ASPHALT) }
     let rows:[f32; 30] = [
         -63.5,53.2,-10.6,85.6,1.0,
         -64.0,66.2,-15.6,96.0,-1.0,
@@ -235,7 +235,7 @@ fn car_rows(mut dst:[f32],mut n:u64,mut cars:[f32],mut m:u64,ground:bool) {
         let bays = (len/2.6).floor()
         for k in 0..bays.to_u64()+1 {
             let t = k.to_f32()*2.6
-            if ground { strip(mut dst,mut n,rows[i]+u*t,0.13,rows[i+1]+v*t,v,-u,2.4,0.05,86.0) }
+            if ground { strip(mut dst,mut n,rows[i]+u*t,0.13,rows[i+1]+v*t,v,-u,2.4,0.05,MAT_MARKING) }
             let pick = (k*7+r*11+k*k*3)%10
             if ground || k.to_f32() >= bays || pick < 2 { continue }
             let f = if pick%3 == 0 { -1.0f32 } else { 1.0f32 }

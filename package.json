@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "python3 -m http.server 14583 --bind 127.0.0.1",
     "build": "python3 crop.py && sh build.sh",
-    "test": "node traffic.test.mjs && node smoke.mjs",
-    "check": "(cd engine && blood test) && pnpm build && pnpm test"
+    "test": "node geometry.test.mjs && node traffic.test.mjs && node smoke.mjs",
+    "check": "python3 names.py && (cd engine && blood test) && pnpm build && pnpm test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

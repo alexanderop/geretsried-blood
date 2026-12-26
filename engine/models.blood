@@ -350,7 +350,7 @@ pub fn plants(src:[f32],mut dst:[f32]) -> u32 {
     let n:u64 = 0
     for k in 0..src.len()/10 {
         let i = k*10
-        if src[i] != 3.0 { continue }
+        if src[i] != REC_TREE { continue }
         let a = k.to_f32()*2.4
         let x = src[i+1]
         let z = src[i+2]

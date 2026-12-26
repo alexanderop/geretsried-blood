@@ -13,8 +13,8 @@ fn area(mut s:[f32],west:f32,north:f32,east:f32,south:f32) {
 }
 // Size of the model seen from an angle, compared with a single tile.
 fn breadth(s:[f32],angle:f32,turned:bool) -> f32 {
-    let w = (s[49]-s[46])/440.0
-    let d = (s[50]-s[47])/440.0
+    let w = (s[49]-s[46])/TILE
+    let d = (s[50]-s[47])/TILE
     let a = angle.cos()
     let b = angle.sin()
     (if turned { w*b+d*a } else { w*a+d*b })/(a+b)
@@ -223,7 +223,7 @@ pub fn roofs(src:[f32],mut grid:[u8],s:[f32]) {
 test "zooming keeps the ground under the pointer and dragging follows it" {
     let grid = [0u8; 774400]
     let s = [0.0f32; 60]
-    area(mut s,-220.0,-220.0,220.0,220.0)
+    area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     view(mut s,grid,1.6,0.0,0,0.0,0.0,0)
     let before = ground(s,1.6,0.3,-0.2)
     touch(mut s,grid,1.6,1,0.3,-0.2,0.25,0.0,0)
@@ -241,7 +241,7 @@ test "the camera rises over a roof in its way" {
     // A 20 m block west of the target.
     let house:[f32; 20] = [1.2,-60.0,20.0,-30.0,-8.0,20.0,-30.0,-8.0,20.0,30.0, 1.2,-60.0,20.0,-30.0,-8.0,20.0,30.0,-60.0,20.0,30.0]
     let s = [0.0f32; 60]
-    area(mut s,-220.0,-220.0,220.0,220.0)
+    area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     roofs(house,mut grid,s)
     view(mut s,grid,1.6,0.0,0,0.0,0.0,0)
     s[32] = -1.57079633
@@ -255,9 +255,9 @@ test "a second tile widens the overview, the limits and the roof grid" {
     let grid = [0u8; 1548800]
     let house:[f32; 20] = [1.2,500.0,20.0,-30.0,552.0,20.0,-30.0,552.0,20.0,30.0, 1.2,500.0,20.0,-30.0,552.0,20.0,30.0,500.0,20.0,30.0]
     let s = [0.0f32; 60]
-    area(mut s,-220.0,-220.0,220.0,220.0)
+    area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     let one = overview(s,1.6)
-    area(mut s,-220.0,-220.0,660.0,220.0)
+    area(mut s,-HALF_TILE,-HALF_TILE,TILE+HALF_TILE,HALF_TILE)
     assert overview(s,1.6) > one*1.3
     roofs(house,mut grid,s)
     assert roof(grid,s,520.0,0.0) >= 20.0

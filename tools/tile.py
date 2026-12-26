@@ -1,21 +1,25 @@
 """Fetches the source data for one more map tile, for example: python3 tools/tile.py 1 0
-Tiles are 440 m wide and counted east and south from the Rathaus square. Writes the aerial
+Tiles are counted east and south from the Rathaus square. Writes the aerial
 photo to tiles/ and adds the foot and cycle paths. Needs Pillow and a network connection."""
 import io, json, math, sys, urllib.parse, urllib.request
 from pathlib import Path
 from PIL import Image
 
 root = Path(__file__).parent.parent
+sys.path.insert(0, str(root))
+from names import names
+TILE = names["tile"]
+HALF = TILE//2
 column, row = map(int, sys.argv[1:3])
 AGENT = {"User-Agent": "map-tile-tool/1.0"}
 # Origin of the town snapshot in ETRS89 / UTM 32N, fitted to the place index within 0.6 m.
 EAST, NORTH = 684260, 5305030
-east, north = EAST+54+440*column, NORTH+253-440*row
+east, north = EAST+54+TILE*column, NORTH+253-TILE*row
 name = f"{column}_{row}"
 
 def photo():
     ask = {"SERVICE":"WMS", "VERSION":"1.1.1", "REQUEST":"GetMap", "LAYERS":"by_dop20c", "STYLES":"", "SRS":"EPSG:25832",
-           "BBOX":f"{east-220},{north-220},{east+220},{north+220}", "WIDTH":2200, "HEIGHT":2200, "FORMAT":"image/png"}
+           "BBOX":f"{east-HALF},{north-HALF},{east+HALF},{north+HALF}", "WIDTH":TILE*5, "HEIGHT":TILE*5, "FORMAT":"image/png"}
     url = "https://geoservices.bayern.de/od/wms/dop/v1/dop20?"+urllib.parse.urlencode(ask)
     with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=120) as reply:
         image = Image.open(io.BytesIO(reply.read())).convert("RGB")
@@ -37,7 +41,7 @@ def paths():
         return lambda lat, lon: c[0]+c[1]*(lat-47.874)*1e3+c[2]*(lon-11.465)*1e3
     fx, fy = fit("x"), fit("y")
     # Degrees of the tile centre, by two steps of Newton's method.
-    lat, lon, x, y = 47.874, 11.465, 54+440*column, 253-440*row
+    lat, lon, x, y = 47.874, 11.465, 54+TILE*column, 253-TILE*row
     for _ in range(3):
         a, b, c, d = fx(lat+1e-3, lon)-fx(lat, lon), fx(lat, lon+1e-3)-fx(lat, lon), fy(lat+1e-3, lon)-fy(lat, lon), fy(lat, lon+1e-3)-fy(lat, lon)
         r, s = x-fx(lat, lon), y-fy(lat, lon)

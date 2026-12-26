@@ -8,8 +8,8 @@ fn square(mut dst:[f32],mut n:u64) {
     garlands(mut dst,mut n)
     // The low water table beside the water carriers. The five granite blocks on the
     // square come from OpenStreetMap (see street_item).
-    body(mut dst,mut n,26.0,14.4,-0.64,0.768,2.7,1.48,0.0,0.18,15.0)
-    strip(mut dst,mut n,26.0,0.19,14.4,-0.64,0.768,2.58,1.36,16.0)
+    body(mut dst,mut n,26.0,14.4,-0.64,0.768,2.7,1.48,0.0,0.18,MAT_STONE)
+    strip(mut dst,mut n,26.0,0.19,14.4,-0.64,0.768,2.58,1.36,MAT_WATER)
     for j in 0..12 { stall(mut dst,mut n,j) }
 }
 
@@ -22,7 +22,7 @@ fn forecourt(mut dst:[f32],mut n:u64) {
         let off:f32 = if i == 10 { 0.2 } else { -1.73 }
         let cx = x+off*0.857
         let cz = z+off*0.515
-        body(mut dst,mut n,cx,cz,0.515,-0.857,0.78,0.19,4.62,4.86,21.0)
+        body(mut dst,mut n,cx,cz,0.515,-0.857,0.78,0.19,4.62,4.86,MAT_PLANTER)
     }
 }
 
@@ -35,9 +35,9 @@ fn garlands(mut dst:[f32],mut n:u64) {
             let b = plaza(t,s+0.45)
             let y = 2.98+s*s*0.032
             let h = 2.98+(s+0.45)*(s+0.45)*0.032
-            quad(mut dst,mut n,p(a.x,y,a.z),p(b.x,h,b.z),p(b.x,h+0.028,b.z),p(a.x,y+0.028,a.z),11.0)
+            quad(mut dst,mut n,p(a.x,y,a.z),p(b.x,h,b.z),p(b.x,h+0.028,b.z),p(a.x,y+0.028,a.z),MAT_CABLE)
             if j%2 == 0 {
-                ring(mut dst,mut n,a.x,a.z,y-0.13,y,0.087,0.055,26.0)
+                ring(mut dst,mut n,a.x,a.z,y-0.13,y,0.087,0.055,MAT_BULB)
             }
         }
     }

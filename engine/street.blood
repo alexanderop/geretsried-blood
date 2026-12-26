@@ -16,57 +16,57 @@ fn trim(mut dst:[f32],mut n:u64) {
         let left = j == 0
         let u:f32 = if left { -6.52 } else { 12.33 }
         let length:f32 = if left { 4.6 } else { 10.37 }
-        beam(mut dst,mut n,u,-1.89,length,0.24,9.81,10.03,27.0)
-        beam(mut dst,mut n,u,-1.78,length,0.33,10.03,10.16,28.0)
-        beam(mut dst,mut n,u,-1.65,length,0.44,10.16,10.29,29.0)
+        beam(mut dst,mut n,u,-1.89,length,0.24,9.81,10.03,MAT_SANDSTONE)
+        beam(mut dst,mut n,u,-1.78,length,0.33,10.03,10.16,MAT_IRON)
+        beam(mut dst,mut n,u,-1.65,length,0.44,10.16,10.29,MAT_CORNICE)
         let pipe = front(if left { -10.19 } else { 21.81 },-1.68,0.0)
-        ring(mut dst,mut n,pipe.x,pipe.z,0.0,10.15,0.078,0.078,28.0)
+        ring(mut dst,mut n,pipe.x,pipe.z,0.0,10.15,0.078,0.078,MAT_IRON)
         let lantern = front(if left { -1.54 } else { 1.54 },0.3,0.0)
-        ring(mut dst,mut n,lantern.x,lantern.z,3.32,3.76,0.09,0.17,13.0)
-        ring(mut dst,mut n,lantern.x,lantern.z,3.76,3.96,0.21,0.04,28.0)
-        beam(mut dst,mut n,if left { -1.54 } else { 1.54 },0.16,0.044,0.18,3.29,3.35,28.0)
+        ring(mut dst,mut n,lantern.x,lantern.z,3.32,3.76,0.09,0.17,MAT_LAMP)
+        ring(mut dst,mut n,lantern.x,lantern.z,3.76,3.96,0.21,0.04,MAT_IRON)
+        beam(mut dst,mut n,if left { -1.54 } else { 1.54 },0.16,0.044,0.18,3.29,3.35,MAT_IRON)
     }
     for i in 0..10 {
         let u = bay(i)
         for j in 0..2 {
             let y = 0.96+j.to_f32()*3.92
-            beam(mut dst,mut n,u,-1.76,0.77,0.16,y-0.09,y+0.02,27.0)
+            beam(mut dst,mut n,u,-1.76,0.77,0.16,y-0.09,y+0.02,MAT_SANDSTONE)
         }
     }
-    ring(mut dst,mut n,16.8,9.2,16.6,18.05,0.042,0.025,28.0)
-    ring(mut dst,mut n,16.8,9.2,16.83,17.13,0.105,0.085,27.0)
-    beam(mut dst,mut n,0.0,-2.1,0.48,0.045,17.56,17.64,28.0)
+    ring(mut dst,mut n,16.8,9.2,16.6,18.05,0.042,0.025,MAT_IRON)
+    ring(mut dst,mut n,16.8,9.2,16.83,17.13,0.105,0.085,MAT_SANDSTONE)
+    beam(mut dst,mut n,0.0,-2.1,0.48,0.045,17.56,17.64,MAT_IRON)
 }
 
 fn furniture(mut dst:[f32],mut n:u64) {
     for j in 0..3 {
         let u:f32 = if j == 0 { -6.0 } else { 6.8+6.6*(j-1).to_f32() }
         for k in 0..4 {
-            beam(mut dst,mut n,u,-0.79+0.145*k.to_f32(),1.42,0.064,0.45,0.51,31.0)
+            beam(mut dst,mut n,u,-0.79+0.145*k.to_f32(),1.42,0.064,0.45,0.51,MAT_OAK)
         }
         for k in 0..2 {
-            beam(mut dst,mut n,u,-0.84,1.42,0.038,0.67+0.16*k.to_f32(),0.8+0.16*k.to_f32(),31.0)
+            beam(mut dst,mut n,u,-0.84,1.42,0.038,0.67+0.16*k.to_f32(),0.8+0.16*k.to_f32(),MAT_OAK)
             let x = u-1.11+2.22*k.to_f32()
-            beam(mut dst,mut n,x,-0.59,0.045,0.21,0.0,0.46,28.0)
-            beam(mut dst,mut n,x,-0.91,0.034,0.038,0.22,0.97,28.0)
+            beam(mut dst,mut n,x,-0.59,0.045,0.21,0.0,0.46,MAT_IRON)
+            beam(mut dst,mut n,x,-0.91,0.034,0.038,0.22,0.97,MAT_IRON)
         }
     }
     for k in 0..7 {
         let c = front(7.7+k.to_f32()*2.13,11.9,0.0)
-        ring(mut dst,mut n,c.x,c.z,0.08,0.95,0.062,0.058,30.0)
-        ring(mut dst,mut n,c.x,c.z,0.95,0.98,0.058,0.0,30.0)
+        ring(mut dst,mut n,c.x,c.z,0.08,0.95,0.062,0.058,MAT_STEEL)
+        ring(mut dst,mut n,c.x,c.z,0.95,0.98,0.058,0.0,MAT_STEEL)
     }
     for j in 0..2 {
         let c = front(if j == 0 { -2.75 } else { 17.4 },8.15,0.0)
-        ring(mut dst,mut n,c.x,c.z,0.05,5.63,0.068,0.045,28.0)
-        ring(mut dst,mut n,c.x,c.z,5.61,5.67,0.33,0.35,13.0)
-        ring(mut dst,mut n,c.x,c.z,5.67,5.77,0.37,0.36,28.0)
-        ring(mut dst,mut n,c.x,c.z,5.77,5.8,0.36,0.0,28.0)
+        ring(mut dst,mut n,c.x,c.z,0.05,5.63,0.068,0.045,MAT_IRON)
+        ring(mut dst,mut n,c.x,c.z,5.61,5.67,0.33,0.35,MAT_LAMP)
+        ring(mut dst,mut n,c.x,c.z,5.67,5.77,0.37,0.36,MAT_IRON)
+        ring(mut dst,mut n,c.x,c.z,5.77,5.8,0.36,0.0,MAT_IRON)
     }
     for j in 0..3 {
         let c = front(if j == 0 { -11.2 } else { 10.1+6.3*(j-1).to_f32() },4.1,0.0)
-        ring(mut dst,mut n,c.x,c.z,0.07,0.86,0.42,0.56,30.0)
-        ring(mut dst,mut n,c.x,c.z,0.80,0.81,0.55,0.0,5.0)
+        ring(mut dst,mut n,c.x,c.z,0.07,0.86,0.42,0.56,MAT_STEEL)
+        ring(mut dst,mut n,c.x,c.z,0.80,0.81,0.55,0.0,MAT_SOIL)
     }
 }
 
@@ -84,10 +84,10 @@ test "the forecourt keeps generic lamps and paint away" {
 // Narrow rill leading away from the water carriers along the forecourt.
 fn channel(mut dst:[f32],mut n:u64) {
     let c = front(10.0,9.12,0.0)
-    strip(mut dst,mut n,c.x,0.163,c.z,0.515,-0.857,9.43,0.46,15.0)
-    strip(mut dst,mut n,c.x,0.171,c.z,0.515,-0.857,9.42,0.39,16.0)
+    strip(mut dst,mut n,c.x,0.163,c.z,0.515,-0.857,9.43,0.46,MAT_STONE)
+    strip(mut dst,mut n,c.x,0.171,c.z,0.515,-0.857,9.42,0.39,MAT_WATER)
     for k in 0..2 {
         let v = 9.12+(k.to_f32()*2.0-1.0)*0.433
-        beam(mut dst,mut n,10.0,v,9.43,0.041,0.02,0.2,15.0)
+        beam(mut dst,mut n,10.0,v,9.43,0.041,0.02,0.2,MAT_STONE)
     }
 }

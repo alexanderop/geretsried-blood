@@ -18,11 +18,6 @@ float soft(vec2 p){
     f*=f*(3.-2.*f);
     return mix(mix(noise(i),noise(i+vec2(1,0)),f.x),mix(noise(i+vec2(0,1)),noise(i+vec2(1,1)),f.x),f.y);
 }
-float leaf(vec3 p){
-    vec3 q=fract(p*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-}
 float hand(vec2 q,float angle,float radius,float thickness){
     vec2 axis=vec2(sin(angle),cos(angle));
     float d=length(q-axis*clamp(dot(q,axis),-.09,radius));
@@ -241,19 +236,21 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     return o;
 }
 void main(){
-    if(max(abs(pos.x-tile.x),abs(pos.z-tile.y))>220.005 || (pos.y<-.01 && material!=8.)) discard;
+    int id=int(material);
+    if(max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005 || (pos.y<-.01 && id!=MAT_EDGE)) discard;
     // These have holes that only the full shader knows.
-    if(prepass && (material==4. || material>=80. && material<100. || material>=185. && material<193.)) discard;
+    if(prepass && (id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
     vec4 plate=vec4(1.);
-    if((material>=60. && material<80.) || (material>=180. && material<185.)){
-        float cell=floor(material)-(material<100.?60.:160.);
+    // Signs on paths continue the atlas after the road signs.
+    if((id>=MAT_SIGN && id<MAT_SIGN_END) || id==MAT_PATH_SIGN || id==MAT_BICYCLE_MARK){
+        float cell=float(id<MAT_SIGN_END?id-MAT_SIGN:id-MAT_PATH_SIGN+MAT_SIGN_END-MAT_SIGN);
         vec2 uv=clamp(panel,.008,.992);
         plate=texture(verkehr,vec2(mod(cell,5.)+uv.x,floor(cell/5.)+1.-uv.y)/5.);
         if(plate.a<.5) discard;
     }
-    if(material>=100. && material<180.){
-        float cell=floor(material)-100.;
+    if(id>=MAT_SHOP_SIGN && id<MAT_SHOP_SIGN_END){
+        float cell=float(id-MAT_SHOP_SIGN);
         vec2 uv=clamp(panel,.01,.99);
         plate=texture(laeden,vec2(mod(cell,4.)+uv.x,floor(cell/4.)+1.-uv.y)/vec2(4.,16.));
     }
@@ -269,11 +266,10 @@ void main(){
         n=square*(dot(square,n)<0.?-1.:1.);
     }
     float seed=fract(material);
-    int id=int(material);
     bool dusk=mode==1, night=mode==2;
     vec3 base=vec3(.52,.63,.36);
     vec3 glow=vec3(0.);
-    vec2 mapUV=(pos.xz-tile)/440.+.5;
+    vec2 mapUV=(pos.xz-tile)/TILE+.5;
     // The photo already contains sunlight: scale it back to a surface colour.
     vec3 aerial=texture(ortho,mapUV).rgb*.80;
     // Lift the bluish shadows that the photo already contains. The scene casts its own.
@@ -284,9 +280,9 @@ void main(){
     vec2 front=pos.xz-vec2(18.6,10.3);
     float side=dot(front,vec2(.857,.515));
     float u=dot(front,vec2(.515,-.857));
-    if(id==0 || id==2 || id==3){
+    if(id==MAT_GROUND || id==MAT_ROAD || id==MAT_VERGE){
         base=mix(aerial,vec3(.62,.64,.53),.14);
-        if(id==2) base=mix(base,vec3(.335,.34,.35),.70);
+        if(id==MAT_ROAD) base=mix(base,vec3(.335,.34,.35),.70);
         vec2 st=pos.xz-vec2(81.,-48.);
         vec2 square=vec2(dot(st,vec2(-.64,.768)),dot(st,vec2(.768,.64)));
         if(u> -14. && u<25. && side> -2. && side<18.){
@@ -320,7 +316,7 @@ void main(){
             base*=1.-.22*(1.-smoothstep(.012,.012+fwidth(pos.x)*1.5,min(cut.x,cut.y)));
             // Chewing gum, tyre marks and damp patches.
             base*=1.-.10*smoothstep(.62,.80,soft(pos.xz*.33+4.));
-            if(id==2) base=concrete(pos.xz);
+            if(id==MAT_ROAD) base=concrete(pos.xz);
             aerial=base;
         }
         base+=.045*(grain-.5);
@@ -330,11 +326,11 @@ void main(){
         vec3 calm=textureLod(ortho,frayed,1.5).rgb*.80;
         calm=mix(calm,calm*vec3(2.1,1.85,1.65)+vec3(.09,.085,.065),dim);
         float green=(calm.g-max(calm.r,calm.b))*16.+.12+.35*(soft(pos.xz*9.)-.5);
-        float grass=centre?0.:smoothstep(.30,.52,green)*float(id!=2);
+        float grass=centre?0.:smoothstep(.30,.52,green)*float(id!=MAT_ROAD);
         // Colour from the wider surroundings, detail from the scans.
         vec3 wide=textureLod(ortho,mapUV,3.).rgb*.80;
-        base=mix(base,wide,id==2||centre?0.:.55*near);
-        if(id!=2 && !centre && grass<.5) base=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.03,1.,.95),.55);
+        base=mix(base,wide,id==MAT_ROAD||centre?0.:.55*near);
+        if(id!=MAT_ROAD && !centre && grass<.5) base=mix(base,vec3(dot(base,vec3(.33)))*vec3(1.03,1.,.95),.55);
         vec3 turf=relief(pos.xz/2.3,1)*.6+relief(pos.zx/6.1+.3,1)*.4;
         vec3 tar=relief(pos.xz/1.9,0);
         vec3 worn=relief(pos.zx/7.3,4);
@@ -343,8 +339,8 @@ void main(){
         base=mix(base,vec3(dot(base,vec3(.34,.55,.11)))*vec3(.93,1.10,.66),grass*.62);
         vec2 slope=mix(tar.yz*.35,turf.yz*.95,grass);
         n=normalize(vec3(slope.x,1.,-slope.y));
-        if(id==0) base=mix(base,base*vec3(.93,.94,.95),1.-grass);
-    }else if(id==1){
+        if(id==MAT_GROUND) base=mix(base,base*vec3(.93,.94,.95),1.-grass);
+    }else if(id==MAT_BUILDING){
         if(along==vec2(0.)){
             float pitch=sqrt(max(0.,1.-n.y*n.y));
             float tiles=1.;
@@ -538,16 +534,9 @@ void main(){
             base*=.77+.23*smoothstep(0.,2.2,pos.y);
         }
     }
-    else if(id==4 && u> -14. && u<25. && side> -2. && side<18.) discard;
-    else if(id==4) base=vec3(.97,.91,.77);
-    else if(id==30 || id==28){base=id==30?vec3(.50,.52,.53):vec3(.20,.20,.20);gloss=.45;f0=.2;}
-    else if(id==5) base=vec3(.28,.18,.13);
-    else if(id==6) base=mix(vec3(.07,.26,.23),vec3(.22,.45,.28),seed);
-    else if(id==7){
-        base=mix(vec3(.19,.43,.22),vec3(.66,.73,.24),seed);
-        base=mix(base,vec3(.27,.41,.16),.35);
-        if(seed>.93) base=vec3(.62,.36,.12);
-    }else if(id==8){
+    else if(id==MAT_STEEL || id==MAT_IRON){base=id==MAT_STEEL?vec3(.50,.52,.53):vec3(.20,.20,.20);gloss=.45;f0=.2;}
+    else if(id==MAT_SOIL) base=vec3(.28,.18,.13);
+    else if(id==MAT_EDGE){
         // Cut edge of the model: turf, soil and a dark timber frame below.
         float run=abs(n.x)>.5?pos.z:pos.x;
         float lip=.45+.5*soft(vec2(run*.35,2.));
@@ -560,60 +549,42 @@ void main(){
             base*=.45+.55*smoothstep(.05,.18,seam);
             gloss=.45;
         }
-    }else if(id==9) base=vec3(.96,.24,.09);
-    else if(id==10) base=vec3(1.);
-    else if(id==11) base=vec3(.08,.15,.23);
-    else if(id==13) glow=mode==0?vec3(.4):vec3(1.,.86,.47);
-    else if(id==12) glow=vec3(1.,.8,.47);
-    else if(id==15) base=vec3(.60,.60,.58)*(.86+.12*soft(vec2(pos.x+pos.z,pos.y*1.7+pos.x)*5.)+.08*soft(pos.xz*43.+pos.y*39.));
-    else if(id==16){
+    }else if(id==MAT_CABLE) base=vec3(.08,.15,.23);
+    else if(id==MAT_LAMP) glow=mode==0?vec3(.4):vec3(1.,.86,.47);
+    else if(id==MAT_STONE) base=vec3(.60,.60,.58)*(.86+.12*soft(vec2(pos.x+pos.z,pos.y*1.7+pos.x)*5.)+.08*soft(pos.xz*43.+pos.y*39.));
+    else if(id==MAT_WATER){
         float wave=sin(pos.x*8.+clock*2.+sin(pos.z*13.+clock))*cos(pos.z*11.-clock*3.);
         wave+=.4*sin(pos.z*38.+pos.x*12.+clock*5.);
         base=mix(vec3(.27,.34,.29),vec3(.76,.78,.70),.41+.085*wave);
         float ripple=sin(pos.x*21.+clock*2.+3.*sin(pos.z*7.-clock));
         base+=.08*ripple+.05*sin(pos.z*35.-4.*clock);
         glow=base*.18+vec3(.23,.22,.17)*pow(max(0.,wave),8.);
-    }else if(id>=17 && id<=20){
-        base=id==17?vec3(.91,.18,.09):id==18?vec3(.035,.41,.42):id==19?vec3(.95,.57,.09):vec3(.22,.41,.7);
+    }else if(id>=MAT_AWNING && id<MAT_AWNING_END){
+        base=id==MAT_AWNING?vec3(.91,.18,.09):id==MAT_AWNING+1?vec3(.035,.41,.42):id==MAT_AWNING+2?vec3(.95,.57,.09):vec3(.22,.41,.7);
         if(pos.y>2.1 && fract(dot(pos.xz,vec2(-.64,.768))*2.)<.44) base=vec3(.99,.93,.8);
-    }else if(id==21) base=vec3(.43,.23,.12);
-    else if(id==27) base=vec3(.82,.59,.32);
-    else if(id==28) base=vec3(.22,.216,.204);
-    else if(id==29) base=vec3(.53,.19,.09);
-    else if(id==30) base=vec3(.45,.48,.49);
-    else if(id==31) base=vec3(.41,.19,.082);
-    else if(id==32) base=vec3(.063,.075,.09);
-    else if(id==33 || id==34){
+    }else if(id==MAT_PLANTER) base=vec3(.43,.23,.12);
+    else if(id==MAT_SANDSTONE) base=vec3(.82,.59,.32);
+    else if(id==MAT_CORNICE) base=vec3(.53,.19,.09);
+    else if(id==MAT_OAK) base=vec3(.41,.19,.082);
+    else if(id==MAT_BLACK) base=vec3(.063,.075,.09);
+    else if(id==MAT_BOARDS || id==MAT_CRATE){
         vec2 st=pos.xz-vec2(81.,-48.);
         float board=dot(st,vec2(-.64,.768));
         float slat=fract(pos.y*7.);
         float timber=.89+.09*sin(board*6.4+sin(pos.y*94.))+.07*grain;
-        base=(id==33?vec3(.54,.28,.14):vec3(.84,.59,.32))*timber;
+        base=(id==MAT_BOARDS?vec3(.54,.28,.14):vec3(.84,.59,.32))*timber;
         if(slat<.06) base*=.5;
     }
-    else if(id>=35 && id<=39){
-        base=id==35?vec3(.98,.085,.025):id==36?vec3(.98,.72,.07):
-             id==37?vec3(.43,.69,.08):id==38?vec3(.86,.29,.03):vec3(.38,.095,.24);
-        base*=.91+.14*grain;
-    }
-    else if(id>=40 && id<=43){
+    else if(id>=MAT_STALL_SIGN && id<MAT_STALL_SIGN_END){
         vec2 st=pos.xz-vec2(81.,-48.);
         float t=dot(st,vec2(-.64,.768))/.999424;
         float offset=mod(t+15.8,5.6)-2.8;
         float dir=sign(dot(st,vec2(.768,.64)));
         float v=clamp((2.59-pos.y)/.49,.005,.995);
-        base=texture(signs,vec2(.5+dir*offset/2.14,(float(id-40)+v)*.25)).rgb;
+        base=texture(signs,vec2(.5+dir*offset/2.14,(float(id-MAT_STALL_SIGN)+v)*.25)).rgb;
         glow=base*(night?.76:.2);
     }
-    else if(id==44) base=vec3(.96,.93,.84);
-    else if(id>=45 && id<=48) base=id==45?vec3(.11,.072,.054):id==46?vec3(.38,.17,.065):id==47?vec3(.77,.59,.32):vec3(.47,.43,.39);
-    else if(id>=49 && id<=51) base=id==49?vec3(.86,.59,.4):id==50?vec3(.6,.335,.207):vec3(.94,.703,.537);
-    else if(id>=52 && id<=58){
-        base=id==52?vec3(.18,.34,.52):id==53?vec3(.82,.31,.215):id==54?vec3(.97,.64,.18):
-            id==55?vec3(.21,.5,.38):id==56?vec3(.44,.234,.33):id==57?vec3(.82,.71,.55):vec3(.17,.22,.29);
-        if(id==57) base*=.62+.38*step(.45,fract(pos.y*13.));
-    }
-    else if(id==59){
+    else if(id==MAT_ASPHALT){
         // Carriageway: rolled asphalt with worn wheel tracks and repair joints.
         vec3 tar=relief(pos.xz/1.7,0), broad=relief(pos.zx/9.,4);
         base=mix(aerial,vec3(.345,.35,.36),.80)*(.30+.72*tar.x)*mix(1.,broad.x,.55);
@@ -621,25 +592,25 @@ void main(){
         n=normalize(vec3(tar.y*.45,1.,-tar.z*.45));
         gloss=.22;
     }
-    else if((id>=60 && id<80) || (id>=180 && id<182)){
+    else if((id>=MAT_SIGN && id<MAT_SIGN_END) || id==MAT_PATH_SIGN){
         base=gl_FrontFacing?plate.rgb:vec3(.56,.58,.59);
         if(gl_FrontFacing) glow=base*(night?.34:.16);
     }
-    else if(id==94){
+    else if(id==MAT_ROOF_TILES){
         float red=clamp((aerial.r-aerial.b)*4.-.1,0.,1.);
         vec2 fall=normalize(n.xz+1e-5);
         vec2 course=vec2(dot(pos.xz,vec2(-fall.y,fall.x)),dot(pos.xz,fall)/max(n.y,.3));
         base=mix(vec3(.40,.38,.37),vec3(.60,.31,.21),max(red,.35))*(.42+.62*relief(course/vec2(3.4,-3.4),2).x);
     }
-    else if(id==95) base=n.y<-.4?vec3(.50,.40,.30)*(.80+.2*step(.08,fract((pos.x+pos.z)*6.))):vec3(.36,.27,.20);
-    else if(id==96){base=vec3(.42,.44,.45);gloss=.4;f0=.3;}
-    else if(id==182){
+    else if(id==MAT_EAVES) base=n.y<-.4?vec3(.50,.40,.30)*(.80+.2*step(.08,fract((pos.x+pos.z)*6.))):vec3(.36,.27,.20);
+    else if(id==MAT_SHEET_METAL){base=vec3(.42,.44,.45);gloss=.4;f0=.3;}
+    else if(id==MAT_BICYCLE_MARK){
         // Bicycle painted on the path, a little worn.
         float wear=relief(pos.xz/1.7,0).x*.6+soft(pos.xz*4.)*.5;
         if(wear>1.12) discard;
         base=vec3(.80,.80,.78);
     }
-    else if(id==190){
+    else if(id==MAT_FENCE){
         // Bar mesh fence.
         vec2 grid=vec2(pos.x*20.,pos.y*5.), blurred=fwidth(grid);
         vec2 bars=abs(fract(grid)-.5);
@@ -649,46 +620,47 @@ void main(){
         if((blurred.x>.4?step(dither,.26):wire)<.5) discard;
         base=vec3(.36,.38,.38);gloss=.3;f0=.2;
     }
-    else if(id==191){
+    else if(id==MAT_GROUND_COVER){
         // Low ground cover on the island.
         float tuft=soft(pos.xz*7.)*.5+soft(pos.xz*19.)*.5;
         base=mix(vec3(.17,.26,.10),vec3(.36,.41,.21),tuft)*(.65+.6*relief(pos.xz/1.4,1).x*.8);
         n=normalize(n+vec3(relief(pos.xz/1.4,1).yz,0.).xzy*1.2);
     }
-    else if(id==192) base=vec3(.55,.33,.25)*(.80+.25*step(.12,fract(pos.y*12.))*step(.06,fract((pos.x+pos.z)*4.+.5*floor(pos.y*12.))));
-    else if(id==193){
+    else if(id==MAT_CHIMNEY) base=vec3(.55,.33,.25)*(.80+.25*step(.12,fract(pos.y*12.))*step(.06,fract((pos.x+pos.z)*4.+.5*floor(pos.y*12.))));
+    else if(id==MAT_SECTION){
         // Cut through a house at the edge of the model: floors and walls in section.
         float slab=abs(fract((pos.y-.15)/3.12)-.5)*3.12;
         base=mix(vec3(.50,.46,.40),vec3(.24,.21,.19),step(1.44,slab));
         base*=.85+.2*soft(vec2(pos.x+pos.z,pos.y)*3.);
     }
-    else if(id>=194 && id<=196){
-        base=id==194?vec3(.86,.86,.83):id==195?vec3(.34,.23,.15):vec3(.36,.40,.43);
+    else if(id>=MAT_GARAGE_WHITE && id<=MAT_GARAGE_GREY){
+        base=id==MAT_GARAGE_WHITE?vec3(.86,.86,.83):id==MAT_GARAGE_BROWN?vec3(.34,.23,.15):vec3(.36,.40,.43);
         base*=.70+.30*smoothstep(.0,.16,fract(pos.y*4.4));gloss=.2;
     }
-    else if(id==198){
+    else if(id==MAT_CONCRETE){
         base=concrete(pos.xz);
         n=normalize(vec3(relief(pos.xz/1.5,0).y*.3,1.,-relief(pos.xz/1.5,0).z*.3));
     }
-    else if(id==197){
+    else if(id==MAT_SOLAR){
         vec2 cell=panel*vec2(6.,1.);
         vec2 rim=min(fract(cell),1.-fract(cell));
         base=mix(vec3(.018,.024,.045),vec3(.045,.060,.10),noise(floor(cell)));
         base=mix(vec3(.46,.48,.50),base,smoothstep(.0,.05+fwidth(cell.x),min(rim.x*1.7,rim.y*1.5)));
         gloss=1.;f0=.08;
     }
-    else if(id>=220 && id<=235){
+    else if(id>=MAT_IVORY && id<=MAT_NAVY){
+        // In the order of names.json, from ivory to navy.
         vec3 paint[16]=vec3[16](vec3(.87,.87,.84),vec3(.075,.080,.088),vec3(.52,.54,.55),vec3(.66,.045,.035),
             vec3(.93,.66,.02),vec3(.16,.42,.44),vec3(.09,.24,.62),vec3(.30,.175,.095),
             vec3(.30,.20,.44),vec3(.05,.16,.09),vec3(.34,.345,.35),vec3(.25,.155,.09),
             vec3(.17,.115,.055),vec3(.86,.33,.05),vec3(.70,.60,.42),vec3(.035,.075,.20));
-        base=paint[id-220];
-        gloss=id==221||id==222||id==226||id==223||id==224?.4:.12;
-        if(id==222){gloss=.6;f0=.3;}
-        if(id==227) base*=.78+.4*soft(vec2(pos.x+pos.z,pos.y)*vec2(3.,22.));
-        if(id==231) base*=.45+1.1*soft(pos.xz*17.)*soft(pos.zx*31.);
-        if(id==234) base*=.8+.35*soft(pos.xz*14.);
-        if(id==230){
+        base=paint[id-MAT_IVORY];
+        gloss=id==MAT_DARK||id==MAT_ZINC||id==MAT_BLUE||id==MAT_RED||id==MAT_YELLOW?.4:.12;
+        if(id==MAT_ZINC){gloss=.6;f0=.3;}
+        if(id==MAT_WALNUT) base*=.78+.4*soft(vec2(pos.x+pos.z,pos.y)*vec2(3.,22.));
+        if(id==MAT_MULCH) base*=.45+1.1*soft(pos.xz*17.)*soft(pos.zx*31.);
+        if(id==MAT_SAND) base*=.8+.35*soft(pos.xz*14.);
+        if(id==MAT_GRANITE){
             // Slate-grey granite slabs.
             vec2 slab=vec2(dot(pos.xz,vec2(.79,.613)),dot(pos.xz,vec2(-.613,.79)))/vec2(.9,.45);
             slab.x+=.5*mod(floor(slab.y),2.);
@@ -696,7 +668,7 @@ void main(){
             base*=(.80+.30*noise(floor(slab)))*(.7+.3*gap.x*gap.y)*(.85+.3*soft(pos.xz*30.));
         }
     }
-    else if(id==97){
+    else if(id==MAT_PATH_ASPHALT){
         // Shared path: old pale asphalt, stones showing, grass creeping in from the edge.
         vec3 tar=relief(pos.xz/1.3,0), broad=relief(pos.zx/6.,4);
         base=vec3(.560,.550,.530)*(.50+.52*tar.x)*mix(1.,broad.x,.5)*(.94+.12*soft(pos.xz*.6));
@@ -706,7 +678,7 @@ void main(){
         base*=1.-.35*smoothstep(.010,.0,crack)*step(.55,soft(pos.xz*.21));
         n=normalize(vec3(tar.y*.4,1.,-tar.z*.4));
     }
-    else if(id==98){
+    else if(id==MAT_PATH_SLABS){
         // Concrete slabs, 40 cm, laid in half bond.
         vec2 along2=pos.xz/.42;
         along2.x+=.5*mod(floor(along2.y),2.);
@@ -716,7 +688,7 @@ void main(){
         base=vec3(.535,.525,.505)*(.78+.24*noise(cell))*(.55+.45*face.x)*mix(1.,.45+.55*gap.x*gap.y,near);
         n=normalize(vec3(face.y*.2,1.,-face.z*.2));
     }
-    else if(id==99){
+    else if(id==MAT_PATH_GRAVEL){
         // Compacted gravel with a greener middle strip.
         vec3 grit=relief(pos.xz/.9,0), turf=relief(pos.xz/2.,1);
         base=vec3(.60,.555,.475)*(.42+.60*grit.x)*(.90+.2*soft(pos.xz*2.));
@@ -724,39 +696,27 @@ void main(){
         base=mix(base,vec3(.31,.36,.17)*(.5+.6*turf.x),max(middle*.7,rim*.75));
         n=normalize(vec3(grit.y*.6,1.,-grit.z*.6));
     }
-    else if(id>=100){
+    else if(id>=MAT_SHOP_SIGN && id<MAT_SHOP_SIGN_END){
         base=plate.rgb;
         glow=base*(night?.62:mode==1?.3:.1);
     }
-    else if(id==80) base=vec3(.05,.055,.05);
-    else if(id>=81 && id<=83){
+    else if(id==MAT_LENS_OFF) base=vec3(.05,.055,.05);
+    else if(id>=MAT_LENS_RED && id<=MAT_LENS_GREEN){
         base=vec3(0.);
-        glow=id==81?vec3(1.,.07,.035):id==82?vec3(1.,.63,.04):vec3(.05,.93,.5);
+        glow=id==MAT_LENS_RED?vec3(1.,.07,.035):id==MAT_LENS_AMBER?vec3(1.,.63,.04):vec3(.05,.93,.5);
     }
-    else if(id==86){
+    else if(id==MAT_MARKING){
         // Road paint wears off where the tarmac grain stands proud.
         float wear=relief(pos.xz/1.7,0).x*.6+soft(pos.xz*2.3)*.55;
         base=mix(vec3(.88,.88,.85),vec3(.50,.50,.50),smoothstep(.86,1.12,wear)*.75*step(pos.y,.2));
     }
-    else if(id>=87 && id<=90) base=id==87?vec3(.68,.70,.72):id==88?vec3(.15,.165,.185):id==89?vec3(.12,.25,.47):vec3(.52,.07,.07);
-    else if(id==91) base=vec3(.42,.02,.02);
-    else if(id==92){ base=vec3(.5,.0,.0); glow=vec3(.62,.03,.02); }
-    else if(id==93){base=mix(vec3(.09,.12,.15),vec3(.30,.36,.38),clamp((pos.y-.9)*1.1,0.,1.));gloss=.95;f0=.09;}
-    else if(id==25) base=vec3(.86,.81,.706)*(.87+.13*grain);
-    else if(id==26) glow=vec3(1.,.79,.4);
-    else if(id==23) base=vec3(.83,.035,.075);
-    else if(id==24) base=aerial*.58;
-    else if(id==22) base=vec3(.86,.61,.41);
-    if(id==1 && hall && side> -2.3 && pos.y<10. && night)
+    else if(id==MAT_GLASS){base=mix(vec3(.09,.12,.15),vec3(.30,.36,.38),clamp((pos.y-.9)*1.1,0.,1.));gloss=.95;f0=.09;}
+    else if(id==MAT_BULB) glow=vec3(1.,.79,.4);
+    if(id==MAT_BUILDING && hall && side> -2.3 && pos.y<10. && night)
         glow+=base*.24;
-    if(id==6 || id==7) {
-        float leaves=mix(noise(floor(pos.xz*3.+pos.y*3.)),leaf(floor(pos*9.)),near);
-        base*=.62+.55*leaves;
-        base=mix(base,vec3(.14,.29,.12),.23);
-    }
-    if(id>=15 && id<=16 && n.y>.5) gloss=id==16?.9:.1;
+    if((id==MAT_STONE || id==MAT_WATER) && n.y>.5) gloss=id==MAT_WATER?.9:.1;
     vec2 baked=texture(field,(pos.xz-area.xy)/area.zw).rg;
-    float occlusion=hollow*(id==8?1.:1.-.50*baked.r*(1.-smoothstep(0.,3.2,pos.y)));
+    float occlusion=hollow*(id==MAT_EDGE?1.:1.-.50*baked.r*(1.-smoothstep(0.,3.2,pos.y)));
     vec3 rgb=vec3(0.);
     if(mode!=0){
         vec2 st=pos.xz-vec2(81.,-48.);
@@ -764,12 +724,10 @@ void main(){
         float w=abs(dot(st,vec2(.768,.64)));
         if(t> -15.8 && t<17.8 && w<6. && pos.y<3.3){
             
-            if(id>=17 && id<=20) glow+=base*.29;
-            if(id>=33 && id<=39) glow+=base*.55;
-            if(id>=45 && id<=58) glow+=base*.21;
+            if(id>=MAT_AWNING && id<MAT_AWNING_END) glow+=base*.29;
+            if(id==MAT_BOARDS || id==MAT_CRATE) glow+=base*.55;
         }
-        if(id==16) glow+=vec3(.05,.24,.31);
-        if(id==25) glow+=base*.46;
+        if(id==MAT_WATER) glow+=vec3(.05,.24,.31);
     }
     float shade=shadowed(light,n);
     vec3 total=lit(linear(base),n,pos,shade,occlusion,gloss,f0)+linear(glow)*(mode==0?1.1:1.9)+linear(rgb*.8);

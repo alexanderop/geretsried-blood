@@ -8,7 +8,7 @@ css = (root/'style.css').read_text()
 js = (root/'host.js').read_text()
 assets = {name:base64.b64encode((root/name).read_bytes()).decode()
           for name in ['city.wasm','district.bin','people.bin','aerial.jpg','sky.jpg','materials.jpg','leaves.webp','tower.svg','signs.svg','verkehr.svg','laeden.svg',
-                      'light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','post.vert','contact.frag','post.frag']}
+                      'names.glsl','light.glsl','city.vert','city.frag','model.vert','model.frag','figure.vert','sky.vert','sky.frag','post.vert','contact.frag','post.frag']}
 # One file holds the centre only. The website loads the other tiles.
 centre = json.loads((root/'tiles.json').read_text())[:1]
 assets['tiles.json'] = base64.b64encode(json.dumps(centre).encode()).decode()

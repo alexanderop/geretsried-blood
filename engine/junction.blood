@@ -44,16 +44,16 @@ fn disc(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,r:f32,m:f32) {
 
 // Three-lens head with visors. The lit lens is drawn per frame by lamps().
 fn signal(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,arrow:bool,board:bool) {
-    body(mut dst,mut n,x,z,fz,-fx,0.17,0.11,y-0.5,y+0.5,32.0)
+    body(mut dst,mut n,x,z,fz,-fx,0.17,0.11,y-0.5,y+0.5,MAT_BLACK)
     if board {
         let bx = x-fx*0.09
         let bz = z-fz*0.09
-        body(mut dst,mut n,bx,bz,fz,-fx,0.36,0.012,y-0.7,y+0.7,86.0)
-        body(mut dst,mut n,bx+fx*0.012,bz+fz*0.012,fz,-fx,0.32,0.012,y-0.66,y+0.66,32.0)
+        body(mut dst,mut n,bx,bz,fz,-fx,0.36,0.012,y-0.7,y+0.7,MAT_MARKING)
+        body(mut dst,mut n,bx+fx*0.012,bz+fz*0.012,fz,-fx,0.32,0.012,y-0.66,y+0.66,MAT_BLACK)
     }
     for k in 0..3 {
         let h = y+0.32-k.to_f32()*0.32
-        disc(mut dst,mut n,x+fx*0.114,h,z+fz*0.114,fx,fz,0.125,80.0)
+        disc(mut dst,mut n,x+fx*0.114,h,z+fz*0.114,fx,fz,0.125,MAT_LENS_OFF)
         for j in 0..7 {
             let a = j.to_f32()*0.5235988-0.3
             let b = a+0.5235988
@@ -63,16 +63,16 @@ fn signal(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,arrow:bool,boa
                 p(x+fx*d+fz*0.142*a.cos(),h+0.142*a.sin(),z+fz*d-fx*0.142*a.cos()),
                 p(x+fx*d+fz*0.142*b.cos(),h+0.142*b.sin(),z+fz*d-fx*0.142*b.cos()),
                 p(x+fx*e+fz*0.142*b.cos(),h+0.142*b.sin(),z+fz*e-fx*0.142*b.cos()),
-                p(x+fx*e+fz*0.142*a.cos(),h+0.142*a.sin(),z+fz*e-fx*0.142*a.cos()),32.0)
+                p(x+fx*e+fz*0.142*a.cos(),h+0.142*a.sin(),z+fz*e-fx*0.142*a.cos()),MAT_BLACK)
         }
         if arrow {
             // Black left arrow in front of the lens. The viewer's left is (-fz, fx).
             let cx = x+fx*0.124
             let cz = z+fz*0.124
             quad(mut dst,mut n,p(cx+fz*0.09,h-0.018,cz-fx*0.09),p(cx+fz*0.09,h+0.018,cz-fx*0.09),
-                p(cx-fz*0.03,h+0.018,cz+fx*0.03),p(cx-fz*0.03,h-0.018,cz+fx*0.03),32.0)
+                p(cx-fz*0.03,h+0.018,cz+fx*0.03),p(cx-fz*0.03,h-0.018,cz+fx*0.03),MAT_BLACK)
             quad(mut dst,mut n,p(cx-fz*0.02,h-0.065,cz+fx*0.02),p(cx-fz*0.02,h+0.065,cz+fx*0.02),
-                p(cx-fz*0.1,h,cz+fx*0.1),p(cx-fz*0.1,h,cz+fx*0.1),32.0)
+                p(cx-fz*0.1,h,cz+fx*0.1),p(cx-fz*0.1,h,cz+fx*0.1),MAT_BLACK)
         }
     }
 }
@@ -100,14 +100,14 @@ fn lamps(mut dst:[f32],mut n:u64,seconds:f32) {
     for k in 0..10 {
         let i = k*8
         let state = aspect_at(h[i+5].to_u64(),seconds)
-        if state <= 1 { lens(mut dst,mut n,h[i],h[i+2]+0.32,h[i+1],h[i+3],h[i+4],81.0) }
-        if state == 1 || state == 3 { lens(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],82.0) }
-        if state == 2 { lens(mut dst,mut n,h[i],h[i+2]-0.32,h[i+1],h[i+3],h[i+4],83.0) }
+        if state <= 1 { lens(mut dst,mut n,h[i],h[i+2]+0.32,h[i+1],h[i+3],h[i+4],MAT_LENS_RED) }
+        if state == 1 || state == 3 { lens(mut dst,mut n,h[i],h[i+2],h[i+1],h[i+3],h[i+4],MAT_LENS_AMBER) }
+        if state == 2 { lens(mut dst,mut n,h[i],h[i+2]-0.32,h[i+1],h[i+3],h[i+4],MAT_LENS_GREEN) }
     }
     if aspect_at(3,seconds) == 3 {
         let b = beacons()
         for k in 0..3 {
-            lens(mut dst,mut n,b[k*4],3.25,b[k*4+1],b[k*4+2],b[k*4+3],82.0)
+            lens(mut dst,mut n,b[k*4],3.25,b[k*4+1],b[k*4+2],b[k*4+3],MAT_LENS_AMBER)
         }
     }
 }
@@ -116,13 +116,13 @@ fn beacons() -> [f32; 12] {
     [190.6,-92.0,0.78,0.62, 87.3,-161.6,0.795,0.607, 66.1,-169.3,-0.79,-0.61]
 }
 fn post(mut dst:[f32],mut n:u64,x:f32,z:f32,h:f32,r:f32) {
-    ring(mut dst,mut n,x,z,0.0,h,r,r,30.0)
-    ring(mut dst,mut n,x,z,h,h+0.02,r,0.0,30.0)
+    ring(mut dst,mut n,x,z,0.0,h,r,r,MAT_STEEL)
+    ring(mut dst,mut n,x,z,h,h+0.02,r,0.0,MAT_STEEL)
 }
 // Galvanised mast that bends over into its arm.
 fn mast(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,length:f32) {
-    ring(mut dst,mut n,x,z,0.0,0.4,0.15,0.14,30.0)
-    ring(mut dst,mut n,x,z,0.4,4.9,0.105,0.09,30.0)
+    ring(mut dst,mut n,x,z,0.0,0.4,0.15,0.14,MAT_STEEL)
+    ring(mut dst,mut n,x,z,0.4,4.9,0.105,0.09,MAT_STEEL)
     let bend:f32 = 1.15
     for k in 0..7 {
         let a = k.to_f32()*0.2243995
@@ -141,7 +141,7 @@ fn tube(mut dst:[f32],mut n:u64,a:P,b:P,r:f32) {
         let q = t+0.7853982
         let o = add(p(side.x*r*t.cos(),0.0,side.z*r*t.cos()),up,r*t.sin())
         let w = add(p(side.x*r*q.cos(),0.0,side.z*r*q.cos()),up,r*q.sin())
-        quad(mut dst,mut n,add(a,o,1.0),add(b,o,1.0),add(b,w,1.0),add(a,w,1.0),30.0)
+        quad(mut dst,mut n,add(a,o,1.0),add(b,o,1.0),add(b,w,1.0),add(a,w,1.0),MAT_STEEL)
     }
 }
 
@@ -215,14 +215,14 @@ fn line(mut dst:[f32],mut n:u64,pts:[f32],on:f32,gap:f32,w:f32) {
         let u = dx/len
         let v = dz/len
         if gap == 0.0 {
-            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,u,v,len*0.5+0.03,w,86.0)
+            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,u,v,len*0.5+0.03,w,MAT_MARKING)
             continue
         }
         let t = -phase
         while t < len {
             let a = t.max(0.0)
             let b = (t+on).min(len)
-            if b > a { strip(mut dst,mut n,x+u*(a+b)*0.5,0.13,z+v*(a+b)*0.5,u,v,(b-a)*0.5,w,86.0) }
+            if b > a { strip(mut dst,mut n,x+u*(a+b)*0.5,0.13,z+v*(a+b)*0.5,u,v,(b-a)*0.5,w,MAT_MARKING) }
             t += on+gap
         }
         phase = len-(t-on-gap)
@@ -232,18 +232,18 @@ fn line(mut dst:[f32],mut n:u64,pts:[f32],on:f32,gap:f32,w:f32) {
 fn arrow(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,bend:f32) {
     let y:f32 = 0.13
     if bend == 0.0 {
-        strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.8,0.08,86.0)
+        strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.8,0.08,MAT_MARKING)
         quad(mut dst,mut n,p(x+u*1.1-v*0.32,y,z+v*1.1+u*0.32),p(x+u*1.1+v*0.32,y,z+v*1.1-u*0.32),
-            p(x+u*2.4,y,z+v*2.4),p(x+u*2.4,y,z+v*2.4),86.0)
+            p(x+u*2.4,y,z+v*2.4),p(x+u*2.4,y,z+v*2.4),MAT_MARKING)
         return
     }
     let a = -v*bend
     let b = u*bend
-    strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.4,0.08,86.0)
+    strip(mut dst,mut n,x-u*0.6,y,z-v*0.6,u,v,1.4,0.08,MAT_MARKING)
     quad(mut dst,mut n,p(x+u*0.6-a*0.08,y,z+v*0.6-b*0.08),p(x+u*1.0-a*0.08,y,z+v*1.0-b*0.08),
-        p(x+u*1.65+a*0.5,y,z+v*1.65+b*0.5),p(x+u*1.3+a*0.5,y,z+v*1.3+b*0.5),86.0)
+        p(x+u*1.65+a*0.5,y,z+v*1.65+b*0.5),p(x+u*1.3+a*0.5,y,z+v*1.3+b*0.5),MAT_MARKING)
     quad(mut dst,mut n,p(x+u*0.95+a*0.45,y,z+v*0.95+b*0.45),p(x+u*2.0+a*0.45,y,z+v*2.0+b*0.45),
-        p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),86.0)
+        p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),p(x+u*1.6+a*1.1,y,z+v*1.6+b*1.1),MAT_MARKING)
 }
 // Pavement between two edges with the same number of points.
 fn pave(mut dst:[f32],mut n:u64,left:[f32],right:[f32],m:f32) {
@@ -258,7 +258,7 @@ fn kerb(mut dst:[f32],mut n:u64,pts:[f32]) {
         let dx = pts[k*2+2]-pts[k*2]
         let dz = pts[k*2+3]-pts[k*2+1]
         let len = (dx*dx+dz*dz).sqrt()
-        body(mut dst,mut n,pts[k*2]+dx*0.5,pts[k*2+1]+dz*0.5,dx/len,dz/len,len*0.5+0.05,0.09,0.0,0.2,15.0)
+        body(mut dst,mut n,pts[k*2]+dx*0.5,pts[k*2+1]+dz*0.5,dx/len,dz/len,len*0.5+0.05,0.09,0.0,0.2,MAT_STONE)
     }
 }
 // Raised planted island, given as a closed fan around its centre.
@@ -268,21 +268,21 @@ fn island(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,l:f32,w:f32) {
         let b = a+0.39269908
         let c = p(x+u*l*a.cos()-v*w*a.sin(),0.0,z+v*l*a.cos()+u*w*a.sin())
         let d = p(x+u*l*b.cos()-v*w*b.sin(),0.0,z+v*l*b.cos()+u*w*b.sin())
-        quad(mut dst,mut n,c,d,p(d.x,0.22,d.z),p(c.x,0.22,c.z),15.0)
-        vertex(mut dst,mut n,p(x,0.22,z),15.0)
-        vertex(mut dst,mut n,p(c.x,0.22,c.z),15.0)
-        vertex(mut dst,mut n,p(d.x,0.22,d.z),15.0)
+        quad(mut dst,mut n,c,d,p(d.x,0.22,d.z),p(c.x,0.22,c.z),MAT_STONE)
+        vertex(mut dst,mut n,p(x,0.22,z),MAT_STONE)
+        vertex(mut dst,mut n,p(c.x,0.22,c.z),MAT_STONE)
+        vertex(mut dst,mut n,p(d.x,0.22,d.z),MAT_STONE)
         let e = p(x+(c.x-x)*0.72,0.24,z+(c.z-z)*0.72)
         let f = p(x+(d.x-x)*0.72,0.24,z+(d.z-z)*0.72)
-        vertex(mut dst,mut n,p(x,0.3,z),191.0)
-        vertex(mut dst,mut n,e,191.0)
-        vertex(mut dst,mut n,f,191.0)
+        vertex(mut dst,mut n,p(x,0.3,z),MAT_GROUND_COVER)
+        vertex(mut dst,mut n,e,MAT_GROUND_COVER)
+        vertex(mut dst,mut n,f,MAT_GROUND_COVER)
     }
 }
 fn zebra(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32) {
     let t = -half+0.25
     while t < half {
-        strip(mut dst,mut n,x-v*t,0.13,z+u*t,u,v,1.6,0.25,86.0)
+        strip(mut dst,mut n,x-v*t,0.13,z+u*t,u,v,1.6,0.25,MAT_MARKING)
         t += 1.0
     }
 }
@@ -298,11 +298,11 @@ fn triangle(mut dst:[f32],mut n:u64,a:P,b:P,c:P,d:P) {
         let v = ring_of[(k*2+3)%8]
         let q = p(cx+(x-cx)*0.93,0.24,cz+(z-cz)*0.93)
         let o = p(cx+(u-cx)*0.93,0.24,cz+(v-cz)*0.93)
-        quad(mut dst,mut n,p(x,0.0,z),p(u,0.0,v),p(u,0.24,v),p(x,0.24,z),15.0)
-        quad(mut dst,mut n,p(x,0.24,z),p(u,0.24,v),o,q,15.0)
-        vertex(mut dst,mut n,p(cx,0.42,cz),191.0)
-        vertex(mut dst,mut n,p(q.x,0.23,q.z),191.0)
-        vertex(mut dst,mut n,p(o.x,0.23,o.z),191.0)
+        quad(mut dst,mut n,p(x,0.0,z),p(u,0.0,v),p(u,0.24,v),p(x,0.24,z),MAT_STONE)
+        quad(mut dst,mut n,p(x,0.24,z),p(u,0.24,v),o,q,MAT_STONE)
+        vertex(mut dst,mut n,p(cx,0.42,cz),MAT_GROUND_COVER)
+        vertex(mut dst,mut n,p(q.x,0.23,q.z),MAT_GROUND_COVER)
+        vertex(mut dst,mut n,p(o.x,0.23,o.z),MAT_GROUND_COVER)
     }
 }
 // Two dashed guide lines across a marked but unsignalled crossing.
@@ -311,7 +311,7 @@ fn ford(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32) {
         let s = k.to_f32()*3.0-1.5
         let t = -half+0.25
         while t < half {
-            strip(mut dst,mut n,x+u*s-v*t,0.13,z+v*s+u*t,-v,u,0.25,0.06,86.0)
+            strip(mut dst,mut n,x+u*s-v*t,0.13,z+v*s+u*t,-v,u,0.25,0.06,MAT_MARKING)
             t += 0.8
         }
     }
@@ -319,10 +319,10 @@ fn ford(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32) {
 
 // Slim post with a flat LED disc, as on the rebuilt square.
 fn lamp(mut dst:[f32],mut n:u64,x:f32,z:f32,h:f32) {
-    ring(mut dst,mut n,x,z,0.0,h,0.075,0.045,30.0)
-    ring(mut dst,mut n,x,z,h-0.02,h+0.03,0.27,0.29,13.0)
-    ring(mut dst,mut n,x,z,h+0.03,h+0.11,0.31,0.29,28.0)
-    ring(mut dst,mut n,x,z,h+0.11,h+0.13,0.29,0.0,28.0)
+    ring(mut dst,mut n,x,z,0.0,h,0.075,0.045,MAT_STEEL)
+    ring(mut dst,mut n,x,z,h-0.02,h+0.03,0.27,0.29,MAT_LAMP)
+    ring(mut dst,mut n,x,z,h+0.03,h+0.11,0.31,0.29,MAT_IRON)
+    ring(mut dst,mut n,x,z,h+0.11,h+0.13,0.29,0.0,MAT_IRON)
 }
 // Traced ground supplies its own paint and streetlights instead of the generic ones.
 fn traced(x:f32,z:f32,kind:f32) -> bool {
@@ -337,17 +337,17 @@ fn streetlights() -> [f32; 24] {
 fn junction(mut dst:[f32],mut n:u64) {
     let nw:[f32; 14] = [-76.0,14.0,-60.0,21.5,-40.0,32.0,-25.0,39.5,-15.0,44.0,-5.0,44.6,4.0,41.5]
     let sw:[f32; 14] = [-76.0,26.8,-60.0,35.7,-40.0,47.8,-25.0,57.0,-15.0,62.7,-5.0,68.5,1.6,73.2]
-    pave(mut dst,mut n,nw,sw,59.0)
+    pave(mut dst,mut n,nw,sw,MAT_ASPHALT)
     // Mouth of the square and the junction itself, then the car park entrance.
     let mouth_w:[f32; 8] = [28.4,29.6,18.0,37.0,4.0,41.5,1.6,73.2]
     let mouth_e:[f32; 8] = [35.8,34.0,27.6,46.0,25.4,55.0,17.0,81.2]
-    pave(mut dst,mut n,mouth_w,mouth_e,59.0)
+    pave(mut dst,mut n,mouth_w,mouth_e,MAT_ASPHALT)
     let park_w:[f32; 8] = [1.6,73.2,1.0,79.0,-2.2,84.0,-8.0,90.5]
     let park_e:[f32; 8] = [17.0,81.2,9.0,80.4,4.8,82.6,-1.0,91.5]
-    pave(mut dst,mut n,park_w,park_e,59.0)
+    pave(mut dst,mut n,park_w,park_e,MAT_ASPHALT)
     let ne:[f32; 24] = [25.4,55.0,25.4,63.5,27.6,68.4,40.0,76.2,50.0,83.2,57.0,88.0,73.0,96.0,88.0,104.3,95.0,109.5,110.0,119.8,120.0,127.0,130.0,134.5]
     let se:[f32; 24] = [17.0,81.2,20.0,84.0,25.0,87.0,35.0,92.4,45.0,98.6,56.0,109.5,66.0,114.8,74.0,119.2,90.0,124.6,103.0,132.0,113.0,137.4,130.0,147.8]
-    pave(mut dst,mut n,ne,se,59.0)
+    pave(mut dst,mut n,ne,se,MAT_ASPHALT)
     kerb(mut dst,mut n,nw)
     kerb(mut dst,mut n,sw)
     kerb(mut dst,mut n,park_w)
@@ -384,7 +384,7 @@ fn junction(mut dst:[f32],mut n:u64) {
             let dx = low[i]+(low[i+2]-low[i])*b-x
             let dz = low[i+1]+(low[i+3]-low[i+1])*b-z
             let len = (dx*dx+dz*dz).sqrt()
-            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,dx/len,dz/len,len*0.5,0.16,86.0)
+            strip(mut dst,mut n,x+dx*0.5,0.13,z+dz*0.5,dx/len,dz/len,len*0.5,0.16,MAT_MARKING)
         }
     }
     // Triangular island between slip lane and junction, as rebuilt after 2022.
@@ -443,14 +443,14 @@ fn junction(mut dst:[f32],mut n:u64) {
             post(mut dst,mut n,s[i],s[i+1],s[i+5]+half,0.035)
         }
         let gap:f32 = if cell == 14 || cell == 2 { 0.13 } else { 0.07 }
-        panel(mut dst,mut n,s[i]+fx*gap,s[i+5],s[i+1]+fz*gap,fx,fz,w,half*2.0,60.0+s[i+4])
+        panel(mut dst,mut n,s[i]+fx*gap,s[i+5],s[i+1]+fz*gap,fx,fz,w,half*2.0,MAT_SIGN+s[i+4])
     }
     let b = beacons()
     for k in 0..3 {
         let i = k*4
         post(mut dst,mut n,b[i],b[i+1],3.3,0.04)
-        body(mut dst,mut n,b[i],b[i+1],b[i+3],-b[i+2],0.17,0.11,3.08,3.42,32.0)
-        disc(mut dst,mut n,b[i]+b[i+2]*0.114,3.25,b[i+1]+b[i+3]*0.114,b[i+2],b[i+3],0.125,80.0)
+        body(mut dst,mut n,b[i],b[i+1],b[i+3],-b[i+2],0.17,0.11,3.08,3.42,MAT_BLACK)
+        disc(mut dst,mut n,b[i]+b[i+2]*0.114,3.25,b[i+1]+b[i+3]*0.114,b[i+2],b[i+3],0.125,MAT_LENS_OFF)
     }
     zebra(mut dst,mut n,40.3,-198.4,0.727,0.686,3.3)
     line(mut dst,mut n,[52.6f32,-198.4,51.6,-194.6],3.0,0.0,0.25)
@@ -467,22 +467,22 @@ fn garage(mut dst:[f32],mut n:u64) {
         let side = k.to_f32()*2.0-1.0
         let x = 38.6-v*side*3.5
         let z = 18.8+u*side*3.5
-        body(mut dst,mut n,x,z,u,v,13.6,0.13,0.0,0.95,15.0)
+        body(mut dst,mut n,x,z,u,v,13.6,0.13,0.0,0.95,MAT_STONE)
         for j in 0..4 {
             let t = -1.0+j.to_f32()*4.5
-            body(mut dst,mut n,x+u*t,z+v*t,u,v,0.05,0.05,0.95,2.7,28.0)
+            body(mut dst,mut n,x+u*t,z+v*t,u,v,0.05,0.05,0.95,2.7,MAT_IRON)
         }
     }
     let cx = 38.6+u*5.8
     let cz = 18.8+v*5.8
-    body(mut dst,mut n,cx,cz,u,v,7.1,3.7,2.7,2.82,93.0)
-    strip(mut dst,mut n,cx,0.14,cz,u,v,7.0,3.3,32.0)
+    body(mut dst,mut n,cx,cz,u,v,7.1,3.7,2.7,2.82,MAT_GLASS)
+    strip(mut dst,mut n,cx,0.14,cz,u,v,7.0,3.3,MAT_BLACK)
     // Open part of the ramp: asphalt with a line between the way in and the way out.
-    strip(mut dst,mut n,38.6-u*7.4,0.118,18.8-v*7.4,u,v,6.4,3.35,59.0)
-    strip(mut dst,mut n,38.6-u*7.4,0.132,18.8-v*7.4,u,v,6.4,0.07,86.0)
+    strip(mut dst,mut n,38.6-u*7.4,0.118,18.8-v*7.4,u,v,6.4,3.35,MAT_ASPHALT)
+    strip(mut dst,mut n,38.6-u*7.4,0.132,18.8-v*7.4,u,v,6.4,0.07,MAT_MARKING)
     for j in 0..8 {
         let t = -7.0+j.to_f32()*2.0
-        body(mut dst,mut n,cx+u*t,cz+v*t,-v,u,3.75,0.04,2.8,2.88,28.0)
+        body(mut dst,mut n,cx+u*t,cz+v*t,-v,u,3.75,0.04,2.8,2.88,MAT_IRON)
     }
 }
 

@@ -8,10 +8,10 @@ fn counter(mut dst:[f32],mut n:u64,t:f32,s:f32,l:f32,w:f32,y:f32,h:f32,m:f32) {
 fn stall(mut dst:[f32],mut n:u64,j:u64) {
     let side:f32 = if j%2 == 0 { 1.0 } else { -1.0 }
     let t = (j/2).to_f32()*5.6-13.0
-    let m = 17.0+((j*3+j/2)%4).to_f32()
+    let m = MAT_AWNING+((j*3+j/2)%4).to_f32()
     let kind = (j+j/2)%4
-    counter(mut dst,mut n,t,side*3.47,1.76,0.43,0.13,0.96,33.0)
-    counter(mut dst,mut n,t,side*3.47,1.81,0.46,0.96,1.02,31.0)
+    counter(mut dst,mut n,t,side*3.47,1.76,0.43,0.13,0.96,MAT_BOARDS)
+    counter(mut dst,mut n,t,side*3.47,1.81,0.46,0.96,1.02,MAT_OAK)
     for k in 0..2 {
         let sign = k.to_f32()*2.0-1.0
         let outer = side*4.1+sign*1.46
@@ -23,16 +23,16 @@ fn stall(mut dst:[f32],mut n:u64,j:u64) {
         quad(mut dst,mut n,p(a.x,2.41,a.z),p(b.x,2.41,b.z),p(b.x,2.16,b.z),p(a.x,2.16,a.z),m)
         for f in 0..2 {
             let post = plaza(t+sign*1.74,side*(3.14+f.to_f32()*2.0))
-            ring(mut dst,mut n,post.x,post.z,0.1,2.7,0.042,0.042,31.0)
+            ring(mut dst,mut n,post.x,post.z,0.1,2.7,0.042,0.042,MAT_OAK)
         }
     }
     // Painted sign just above the entrance. The material selects one atlas row.
     let a = plaza(t-1.07,side*2.628)
     let b = plaza(t+1.07,side*2.628)
-    quad(mut dst,mut n,p(a.x,2.1,a.z),p(b.x,2.1,b.z),p(b.x,2.59,b.z),p(a.x,2.59,a.z),40.0+kind.to_f32())
+    quad(mut dst,mut n,p(a.x,2.1,a.z),p(b.x,2.1,b.z),p(b.x,2.59,b.z),p(a.x,2.59,a.z),MAT_STALL_SIGN+kind.to_f32())
     for k in 0..4 {
         let centre = t+(k.to_f32()-1.5)*0.84
-        counter(mut dst,mut n,centre,side*3.48,0.39,0.36,1.02,1.137,34.0)
+        counter(mut dst,mut n,centre,side*3.48,0.39,0.36,1.02,1.137,MAT_CRATE)
     }
 }
 
@@ -69,6 +69,6 @@ pub fn produce(mut dst:[f32]) -> u32 {
 
 // Shop name above the entrance. The atlas cell comes from crop.py.
 fn shopfront(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,cell:f32,w:f32) {
-    body(mut dst,mut n,x+fx*0.06,z+fz*0.06,fz,-fx,w*0.5+0.04,0.05,3.02,3.68,28.0)
-    panel(mut dst,mut n,x+fx*0.13,3.35,z+fz*0.13,fx,fz,w,0.58,100.0+cell)
+    body(mut dst,mut n,x+fx*0.06,z+fz*0.06,fz,-fx,w*0.5+0.04,0.05,3.02,3.68,MAT_IRON)
+    panel(mut dst,mut n,x+fx*0.13,3.35,z+fz*0.13,fx,fz,w,0.58,MAT_SHOP_SIGN+cell)
 }
