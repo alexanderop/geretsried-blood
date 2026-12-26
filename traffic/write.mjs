@@ -10,10 +10,11 @@ const OVER=3.2
 // Leaves out points that lie on a straight line.
 function thin(points,least=.012){
   if(points.length<3) return points
-  const a=points[0], b=points.at(-1), d=far(a,b)||1
+  const a=points[0], b=points.at(-1), d=far(a,b)
   let worst=0, at=0
   for(let i=1;i<points.length-1;i++){
-    const p=points[i], g=Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
+    // A round ends where it began.
+    const p=points[i], g=d<.01?far(a,p):Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
     if(g>worst){worst=g;at=i}
   }
   return worst<least?[a,b]:[...thin(points.slice(0,at+1),least).slice(0,-1),...thin(points.slice(at),least)]
@@ -74,7 +75,7 @@ export function save(legs){
     let next=8+runs.length*14+lights.length*5
     const starts=lines.map(l=>{const k=next;next+=l.length*2;return k})
     for(const r of runs){data.push(r.kind,r.seed,r.start,r.long,r.enter,r.leave,starts[r.line],lines[r.line].length,next,r.keys.length,r.base,r.flip,r.ramp,r.way);next+=r.keys.length*4}
-    for(const p of lights) data.push(p.x,p.z,p.u,p.v,3+p.phase)
+    for(const p of lights) data.push(p.x,p.z,p.u,p.v,3+p.phase+(p.shift??0)/100)
     for(const l of lines) data.push(...l.flat())
     for(const r of runs) data.push(...r.keys.flat())
     if(data.length!==next || data.some(v=>!Number.isFinite(v))) throw Error('Broken timetable for tile '+at)

@@ -81,6 +81,23 @@ export function network(){
     for(let s=0;s<=line.length;s+=.8) if(solid.hit([...line.pose(s,AXLES),...CAR],0,.12)) list.push(s)
     return list
   }
+  // Where a street splits into one carriageway per direction, both begin at the same mapped point. The cars there
+  // keep to the right as before.
+  const meeting=new Map
+  for(const s of streets) for(const n of [s.nodes[0],s.nodes.at(-1)]) meeting.set(n,[...meeting.get(n)??[],s])
+  const splits=(s,end)=>{
+    const n=s.nodes.at(end), others=(meeting.get(n)??[]).filter(o=>o!==s)
+    return s.once && !s.ring && others.length===2 && others.some(o=>!o.once) && others.some(o=>o.once && !o.ring && o.nodes.at(-1-end)===n)
+  }
+  function aside(line,first,last){
+    if(!first && !last) return line
+    const points=[], n=Math.ceil(line.length/1.5)
+    for(let k=0;k<=n;k++){
+      const s=line.length*k/n, [x,z]=line.at(s), [u,v]=line.way(s), near=Math.max(0,first?1-s/10:0,last?1-(line.length-s)/10:0), d=1.5*near*near*(3-2*near)
+      points.push([x-v*d,z+u*d])
+    }
+    return new Line(points)
+  }
   let links=0
   for(const s of streets){
     // The drawn street is the reference, so that nobody drives beside it.
@@ -100,7 +117,7 @@ export function network(){
         const line=way>0?pick:[...pick].reverse(), at=way>0?near:[...near].reverse()
         let best=null
         for(const wish of s.once?[0]:[9,1.3,1.12,1]){
-          const track=new Line(shifted(line,at.map(k=>s.once?0:Math.min(wish,1.75,Math.max(1,halves[k]/2)))))
+          const track=aside(new Line(shifted(line,at.map(k=>s.once?0:Math.min(wish,1.75,Math.max(1,halves[k]/2))))),whole[0] && splits(s,0),whole[1] && splits(s,-1))
           const hits=blocked(track)
           if(!best || hits.length<best.hits.length) best={track,hits}
           if(!hits.length) break
@@ -110,7 +127,7 @@ export function network(){
         const {track,hits}=best, speedAt=t=>s.speeds[at[clamp(Math.round(t*(at.length-1)),0,at.length-1)]]
         const nodes=way>0?[s.nodes[0],s.nodes.at(-1)]:[s.nodes.at(-1),s.nodes[0]], ends=way>0?whole:[whole[1],whole[0]]
         // Inside the zone the lanes of the hand-made junction take over.
-        const open=pieces(track,p=>!inZone(p),12), cut=open.length!==1 || open[0][1]-open[0][0]<track.length-1.5
+        const open=pieces(track,p=>!inZone(p),Math.min(12,track.length*.6)), cut=open.length!==1 || open[0][1]-open[0][0]<track.length-1.5
         for(const [a,b] of cut?open:[[0,track.length]]){
           const lane=add({link,rank:s.rank,ring:s.ring,half:halves[at[0]],line:new Line(track.part(a,b)),speed:p=>speedAt((a+p)/track.length),hits:hits.filter(h=>h>=a && h<=b).map(h=>h-a),
             from:a<1.5 && ends[0]?nodes[0]:null,to:b>track.length-1.5 && ends[1]?nodes[1]:null,way:way>0?[s.first,s.last]:[s.last,s.first]})
@@ -129,6 +146,14 @@ export function network(){
       signal:h.signal===undefined?null:{group:h.signal,at:line.nearest(h.line)[1]},gives:(h.gives??[]).map(p=>line.nearest(p)[1]),share:h.share,
       entry:h.ramp<0,exit:h.ramp>0})
     lane.leaves=!lane.entry;lane.joins=!lane.exit
+  }
+  // A street that ends just before the edge of the map leads on over it.
+  const over=(p,u)=>{for(let d=0;d<20;d+=2) if(!onMap(p[0]+u[0]*d,p[1]+u[1]*d)) return [p[0]+u[0]*(d+6),p[1]+u[1]*(d+6)];return null}
+  for(const lane of lanes){
+    if(lane.hand) continue
+    const {line}=lane, only=(map,key)=>(map.get(key)??[]).every(l=>l===lane || l===lane.twin), [u,v]=line.way(0)
+    if(lane.to && only(starts,lane.to)){const p=over(line.at(line.length),line.way(line.length));if(p){lane.line=new Line([...line.points,p]);lane.exit=true}}
+    if(lane.from && only(arrivals,lane.from)){const p=over(line.at(0),[-u,-v]);if(p){lane.line=new Line([p,...lane.line.points]);lane.entry=true;lane.hits=lane.hits.map(h=>h+far(p,line.points[0]))}}
   }
   const joins=lanes.filter(l=>l.joins), leaves=lanes.filter(l=>l.leaves)
   let knot=0
@@ -152,7 +177,7 @@ export function network(){
     for(const p of posts){
       const [gap,at]=lane.line.nearest([p.x,p.z]), u=lane.line.way(at), q=lane.line.at(at)
       const right=(p.x-q[0])*-u[1]+(p.z-q[1])*u[0]
-      if(gap<6 && right>0 && u[0]*p.u+u[1]*p.v<-.8 && at>1 && at<l-.5 && at>l-26) lane.signal={group:3+p.phase,at}
+      if(gap<6 && right>0 && u[0]*p.u+u[1]*p.v<-.8 && at>1 && at<l-.5 && at>l-36) lane.signal={group:3+p.phase,at,post:p}
     }
   }
   const banned=(a,b)=>{
@@ -216,7 +241,7 @@ export function network(){
     for(const radius of slight?[14,9,6,20]:angle>0?[4.6,3.9,3.3,5.4,6.5,9,12]:[7.5,6.4,5.4,9,4.6,12]){consider(radius,0,0);if(best.cost<.3) return best}
     if(angle>.5) for(const radius of [4.2,3.4,5.2]) for(const [before,after] of [[0,.8],[.6,.8],[.6,1.6],[0,1.6],[1.2,1.6],[1.2,2.4],[0,2.4]]) consider(radius,before,after)
     // Too tight to drive without crossing the pavement.
-    if(best.cost>8) best.hits||=1
+    if(best.cost>8 && Math.abs(angle)>.5) best.hits||=1
     return best
   }
   function rule(a,b,angle){
@@ -227,7 +252,7 @@ export function network(){
     // Oncoming traffic on a street of the same rank matters only to those who turn left.
     const same=others.some(l=>{const v=l.line.way(l.line.length);return l.rank===a.rank && u[0]*v[0]+u[1]*v[1]>-.8})
     const kind=a.sign==='stop'?'stop':a.sign==='give_way' || top>a.rank || (others.some(l=>l.ring) && !a.ring)?'yield':!others.length?'free':same && !a.ring?'equal':'free'
-    return {at,kind,left,group:signal?.group??null}
+    return {at,kind,left,group:signal?.group??null,post:signal?.post}
   }
   // One way through the network as a single line, with the places where a car may have to wait.
   // begin is where on the first lane it starts.

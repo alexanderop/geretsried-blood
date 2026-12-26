@@ -85,10 +85,10 @@ for(const {signal,line,points} of JSON.parse(read('src/data/towns/geretsried-lan
 }
 for(const {timetable:[at]} of tiles){
   const f=new Float32Array(e.memory.buffer,at), first=8+f[3]*14
-  for(let k=0;k<f[4];k++){const [x,z,u,v,group]=f.subarray(first+k*5);lines.push({x,z,u:-u,v:-v,group,left:4,right:0})}
+  for(let k=0;k<f[4];k++){const [x,z,u,v,group]=f.subarray(first+k*5);lines.push({x,z,u:-u,v:-v,group:Math.floor(group),later:(group%1)*100,left:4,right:0})}
 }
 const front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
-const shows=(group,t)=>{const s=(t%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
+const shows=({group,later=0},t)=>{const s=(((t-later)%cycle+cycle)%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
 
 function follow(map,title){
   for(const tile of map) tile.sides=open(tile,map)
@@ -111,7 +111,7 @@ function follow(map,title){
         const o=then.get(c.seed)
         if(!o || Math.abs(c.x-l.x)>8 || Math.abs(c.z-l.z)>8 || o.u*l.u+o.v*l.v<.8 || beside(o,l)>l.right || beside(o,l)<-l.left || front(o,l)>=0 || front(c,l)<0) continue
         crossed++
-        if(!shows(l.group,t-step*3)) note(ran,c,t)
+        if(!shows(l,t-step*3)) note(ran,c,t)
       }
     }
     if(i%5===0) aside=cars

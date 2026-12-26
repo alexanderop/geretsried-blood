@@ -1,7 +1,7 @@
 // Cars that live here: they stand in front of their garage, back out into the street, drive away
 // and come home again. This also gives streets with a dead end their traffic.
 import {Line,bend,far} from './geometry.mjs'
-import {garages,solid,onMap,TILE} from './survey.mjs'
+import {garages,solid,onMap,outside,TILE} from './survey.mjs'
 import {CAR,AXLES} from './roads.mjs'
 
 export function homes(net){
@@ -15,6 +15,8 @@ export function homes(net){
   for(const g of garages){
     const at=[g.x+g.u*2.75,g.z+g.v*2.75]
     if(!onMap(...at) || solid.hit([...at,g.u,g.v,...CAR],0,.1)) continue
+    // A car that stands there must not reach into any street, not even into one round the corner.
+    if([-1,1].some(a=>[-1,1].some(b=>outside(at[0]+g.u*a*CAR[0]-g.v*b*CAR[1],at[1]+g.v*a*CAR[0]+g.u*b*CAR[1])<.1))) continue
     const found=new Set
     for(const i of [-1,0,1]) for(const j of [-1,0,1]) for(const l of near.get([Math.floor(at[0]/size)+i,Math.floor(at[1]/size)+j].join())??[]) found.add(l)
     const ins=[], outs=[]

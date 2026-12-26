@@ -54,10 +54,13 @@ export function footpaths(stands){
       arm(points[0],middle.at(cut),{road:{key:id+'a',at:middle.at(cut)}})
       arm(points.at(-1),middle.at(middle.length-cut),{road:{key:id+'b',at:middle.at(middle.length-cut)}})
     }
-    if(half<1.9 || middle.length<9) continue
-    const id=made++, cut=half+1.7
+    const cut=half+1.7
+    if(half<1.9 || middle.length<Math.max(9,cut*2+1)) continue
+    const id=made++
+    // Line leaves out points that lie on top of each other.
+    const {points:kerb}=new Line(middle.part(cut,middle.length-cut))
     for(const side of [1,-1]){
-      const walk=shifted(middle.part(cut,middle.length-cut),new Line(middle.part(cut,middle.length-cut)).points.map(()=>side*(half+PAVEMENT)),2)
+      const walk=shifted(kerb,kerb.map(()=>side*(half+PAVEMENT)),2)
       trimmed(walk,(part,whole,through)=>link(whole?`${id}a${side}`:null,through?`${id}b${side}`:null,part,{pavement:true,half:.7}))
     }
     const ends=(end,flip)=>[1,-1].map(side=>({key:`${id}${end}${side}`,at:null,side:side*flip}))
@@ -199,7 +202,7 @@ export function footpaths(stands){
       if(now && !on && s>3) spots.push({line:s-.1,kind:'yield',left:false,group:null})
       on=now
     }
-    return {line,spots,limits:[[0,()=>speed]],ramps:[],halt:stays,blocked:free(line,...box) || stays && [0,line.length/2].some(s=>{const [gap,,half]=street(...line.at(s));return gap<half+.4})}
+    return {line,spots,limits:[[0,()=>speed]],ramps:[],halt:stays,blocked:free(line,...box) || stays && far(line.at(0),line.at(line.length))>.2 || stays && [0,line.length/2].some(s=>{const [gap,,half]=street(...line.at(s));return gap<half+.4})}
   }
   return {edges,through,track}
 }
