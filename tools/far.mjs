@@ -6,6 +6,8 @@ const root=new URL('../',import.meta.url), read=name=>readFileSync(new URL(name,
 const {tile:TILE,records:R,materials:M}=JSON.parse(read('names.json')), HALF=TILE/2
 const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))
 e.__wasm_call_ctors?.()
+// The height of whatever lies on the ground, as in engine/engine.blood.
+const FOLLOW=-10000
 const input=e.blood_alloc(2*1024*1024,16), lamps=e.blood_alloc(24000,16)
 let total=0, most=0
 for(const {at:[column,row],data,far} of JSON.parse(read('tiles.json'))){
@@ -31,6 +33,8 @@ for(const {at:[column,row],data,far} of JSON.parse(read('tiles.json'))){
     if(m===R.floor){floor=r[1];known=new Map;house++}
     else if(m>=R.wall || m>=R.roof && m<R.roof+1) triangle(m,...r.subarray(1))
     else if(m===R.section){triangle(M.section,r[1],r[2],r[3],r[4],r[5],r[6],r[4],-2,r[6]);triangle(M.section,r[4],-2,r[6],r[1],-2,r[3],r[1],r[2],r[3])}
+    // Water follows the ground, whose height host/far.js looks up. A little higher than close up, where a few millimetres are enough.
+    else if(m===R.water){const last=floor;floor=FOLLOW;triangle(M.river,r[1],.12,r[2],r[3],.12,r[4],r[5],.12,r[6]);floor=last}
     // The number of the record decides how a tree is turned and tinted, see plants() in engine/models.blood.
     else if(m===R.tree) trees.push([near(r[1]-ox,11500),near(r[2]-oz,11500),k,Math.round(r[3]*2),r[4]])
   }

@@ -18,7 +18,9 @@ export function unpack(file,[column,row],ground){
     mesh[n++]=corners[1][k]/50
     mesh[n++]=oz+corners[2][k]/50
     mesh[n++]=material[run]
-    mesh[n++]=floor[run]
+    // Water has no floor of its own.
+    mesh[n]=floor[run]>-9999?floor[run]:ground(mesh[n-4],mesh[n-2])
+    n++
   }
   for(let i=0;i<plants;i++){
     const x=ox+treeX[i]/50, z=oz+treeZ[i]/50, k=number[i], turn=k*2.4

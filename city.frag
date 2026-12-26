@@ -319,7 +319,7 @@ void main(){
     if(id>=MAT_SHOP_SIGN && id<MAT_SHOP_SIGN_END){
         float cell=float(id-MAT_SHOP_SIGN);
         vec2 uv=clamp(panel,.01,.99);
-        plate=texture(laeden,vec2(mod(cell,4.)+uv.x,floor(cell/4.)+1.-uv.y)/vec2(4.,16.));
+        plate=texture(laeden,vec2(mod(cell,4.)+uv.x,floor(cell/4.)+1.-uv.y)/vec2(4.,float(textureSize(laeden,0).y)/96.));
     }
     if(shadowPass){color=vec4(0.);return;}
     vec3 toRight=dFdx(pos), toTop=dFdy(pos), n=normalize(cross(toRight,toTop));
@@ -639,6 +639,24 @@ void main(){
         float ripple=sin(pos.x*21.+clock*2.+3.*sin(pos.z*7.-clock));
         base+=.08*ripple+.05*sin(pos.z*35.-4.*clock);
         glow=base*.18+vec3(.23,.22,.17)*pow(max(0.,wave),8.);
+    }else if(id==MAT_RIVER){
+        // Clear green water over pale gravel. The photo knows where it is shallow.
+        vec3 photo=textureLod(ortho,mapUV,max(0.,2.-shrunk.x)).rgb*.80;
+        float bright=dot(photo,vec3(.33)), shallow=smoothstep(.34,.56,bright), wide=length(fwidth(pos.xz));
+        vec2 at=pos.xz;
+        base=mix(photo*vec3(.62,.80,.72)+vec3(.035,.075,.065),photo*vec3(.80,.86,.80),shallow);
+        // Stones on the bed, and broken water where it runs over them.
+        float grain=relief(at/2.7,0).x;
+        base*=mix(1.,.72+.30*grain,(1.-smoothstep(.05,.4,wide))*(.35+.65*shallow));
+        vec2 drift=vec2(clock*.55,-clock*.35);
+        float e=.35;
+        vec2 q=at*.55+drift, r=at*1.9-drift*1.3+7.;
+        vec2 wave=(vec2(soft(q+vec2(e,0.)),soft(q+vec2(0.,e)))-soft(q))*.55+(vec2(soft(r+vec2(e,0.)),soft(r+vec2(0.,e)))-soft(r))*.42;
+        // Waves smaller than a pixel only leave a duller surface.
+        float calm=1.-smoothstep(.25,1.6,wide);
+        n=normalize(vec3(wave.x*calm,1.,wave.y*calm));
+        base+=vec3(.16)*shallow*calm*smoothstep(.62,.80,soft(at*vec2(1.3,1.1)+drift*2.6)*.6+.4*soft(at*4.7-drift*4.));
+        gloss=mix(.93,.62,max(shallow*.7,1.-calm));f0=.03;
     }else if(id>=MAT_AWNING && id<MAT_AWNING_END){
         base=id==MAT_AWNING?vec3(.91,.18,.09):id==MAT_AWNING+1?vec3(.035,.41,.42):id==MAT_AWNING+2?vec3(.95,.57,.09):vec3(.22,.41,.7);
         if(pos.y>2.1 && fract(dot(pos.xz,vec2(-.64,.768))*2.)<.44) base=vec3(.99,.93,.8);

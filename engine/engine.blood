@@ -183,6 +183,8 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
             }
         } else if m == REC_SHOP {
             shopfront(mut dst,mut n,x,z,src[i+3],src[i+4],src[i+5],src[i+6])
+        } else if m == REC_WATER {
+            for j in 0..3 { vertex(mut dst,mut n,p(src[i+1+j*2],0.015,src[i+2+j*2]),MAT_RIVER) }
         } else if m == REC_PATH {
             footway(mut dst,mut n,src[i..i+10])
         } else if m == REC_SECTION {
@@ -231,7 +233,7 @@ fn on_house(m:f32) -> bool {
 // than a pixel, 2 for thin parts such as railings, gutters and window frames.
 fn grade(t:[f32]) -> u64 {
     let m = t[3]
-    if surveyed(m) || m <= MAT_DRIVE || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
+    if surveyed(m) || m <= MAT_DRIVE || m == MAT_RIVER || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
     let a = p(t[5]-t[0],t[6]-t[1],t[7]-t[2])
     let b = p(t[10]-t[0],t[11]-t[1],t[12]-t[2])
     let c = p(b.x-a.x,b.y-a.y,b.z-a.z)
@@ -285,7 +287,7 @@ pub fn signals(data:[f32],mut dst:[f32],relief:[f32],seconds:f32) -> u32 {
     let first = RUNS+data[3].to_u64()*RUN
     for k in 0..data[4].to_u64() {
         let i = first+k*5
-        lit(mut dst,mut n,data[i],2.95,data[i+1],data[i+2],data[i+3],data[i+4].to_u64(),seconds)
+        lit(mut dst,mut n,data[i],2.95,data[i+1],data[i+2],data[i+3],data[i+4].to_u64(),seconds-(data[i+4]-data[i+4].floor())*100.0)
     }
     if data[1] == 0.0 && data[2] == 0.0 { lamps(mut dst,mut n,seconds) }
     for k in 0..n/5 { dst[k*5+4] = height(relief,dst[k*5],dst[k*5+2]) }

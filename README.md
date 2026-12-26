@@ -124,7 +124,8 @@ moves it to the edge.
 - `engine/relief.blood` owns the ground heights and puts everything on them.
 - `engine/camera.blood` owns the camera, flights and clearance over roofs and slopes. A long flight rises, travels and descends;
   over 6 km it takes five seconds. A short one stays low.
-- `laeden.svg` holds the shop names. `crop.py` generates it from the place index.
+- `laeden.svg` and `tiles/*.svg` hold the shop names of one tile each. `crop.py` generates them from the place index. They are loaded with
+  the detail of the tile, which may have up to 64 shops.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
@@ -167,7 +168,7 @@ way. A shop is seen from the wall with its sign, a church or school as a whole, 
 
 `node traffic/build.mjs` plans every journey in advance and writes one timetable per tile. `sh build.sh` runs it
 after the engine is compiled, and it skips the work when nothing has changed. For nine tiles it takes about
-20 seconds. The engine then only looks up where everyone is at a given second. So a moment always looks the
+20 seconds, for a trial with 107 tiles eight minutes. The engine then only looks up where everyone is at a given second. So a moment always looks the
 same, and nothing is simulated while you watch.
 
 1. `roads.mjs` builds lanes and turns from the streets in `src/data/towns/geretsried-roads.json`. One-way streets, speed
@@ -179,7 +180,10 @@ same, and nothing is simulated while you watch.
 3. `plan.mjs` sends cars through, the B11 first and the quiet streets last. `timetable.mjs` finds for each one
    a drive that keeps clear of everyone planned before. It may wait only where the rules allow it: at a red
    light, at a stop or give-way sign, before a street of higher rank, for traffic from the right between equal
-   streets, for oncoming traffic when turning left, and in a queue.
+   streets, for oncoming traffic when turning left, and in a queue. It may also drop back behind a slower car.
+   On the main roads a drive is repeated every minute, like the signals. So only a few have to be found, however
+   long the way is. Some minutes are left out, so that no two look the same. The signals along the B11 follow
+   the junction in the centre with a delay that lets most of the cars through in one go (`waves()`).
 4. Riders and walkers come after the cars (`paths.mjs`). They use the mapped paths and, between them, the
    pavements and quiet streets. At a street they wait at the kerb until it is free.
 5. `write.mjs` cuts all journeys at the borders of the tiles.
@@ -194,6 +198,9 @@ Where the map ends, the car drives on over the edge of the model.
 So the centre works alone, and only tiles with detail cost time. The plan itself is made for the whole
 map: with a new tile, journeys change everywhere.
 
+Some streets at the edge of the town are missing in the survey. `crop.py` draws them from OpenStreetMap, with a guessed width. The survey
+counts road bridges as buildings. They are left out, and both streets cross on the ground.
+
 Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions and which junctions have signals
 (read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
 of the signals outside the centre, with a main and a side phase in the 60 seconds of the B11. The mapped speed
@@ -207,7 +214,9 @@ pass a red light, and nobody on a path may be run over.
 
 ## Hills and slopes
 
-The survey has a ground height every 20 m, rounded to 10 cm. `crop.py` writes those of the map to
+The survey has a ground height every 20 m, rounded to 10 cm. Some tiles in the west, north and south reach up to 330 m beyond it.
+There `geretsried-rim.json` goes on with heights from the same terrain model ([DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1),
+CC BY 4.0), which `tools/rim.py` fetched once. Compared with it the survey is within 10 cm on half of its edge. `crop.py` writes the heights of the map to
 `heights.bin`, measured from the Rathaus square. Between them the ground is two flat triangles per
 cell. Inside the map it rises 59 m, nearly all of it in the wooded slope west of the B11.
 

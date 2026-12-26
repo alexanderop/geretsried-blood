@@ -1,10 +1,11 @@
 """Offline crop of Geretsried's survey into fixed-size records for Wasm, one file per map tile."""
 from pathlib import Path
-import gzip, json, struct, math
+import json, struct, math
 from itertools import accumulate, product
 from html import escape
 from types import SimpleNamespace
 from names import names
+from land import meta, read, unit, local, rings, inside, triangles
 import places
 
 root = Path(__file__).parent
@@ -22,27 +23,25 @@ HALF = TILE/2
 R = SimpleNamespace(**names["records"])
 ox = oz = 0
 home = True
-raw = gzip.decompress((source / "geretsried.bin").read_bytes())
-end = 4 + int.from_bytes(raw[:4], "little")
-meta = json.loads(raw[4:end])
-unit = meta["unit"]
-def read(name, planes):
-    start, n, typ = meta["sections"][name]
-    vals = struct.unpack_from("<" + str(n) + {"u1":"B","i2":"h","u2":"H"}[typ], raw, end+start)
-    return iter(zip(*(vals[i:i+n//planes] for i in range(0,n,n//planes))))
 
-# Ground heights: the survey has one every 20 m, stored as the step from the western neighbour.
+# Ground heights: the survey has one every 20 m, stored as the step from the western neighbour. tools/rim.py adds a strip
+# around it, because some tiles reach beyond.
 # heights.bin holds those of the map as numbers above the Rathaus square, from the north-west corner.
-STEP, WIDE, DEEP = meta["step"], meta["columns"], meta["rows"]
+STEP, wide, deep = meta["step"], meta["columns"], meta["rows"]
+rim = json.loads((source / "geretsried-rim.json").read_text())
+WIDE, DEEP = wide+rim["west"]+rim["east"], deep+rim["north"]+rim["south"]
 columns, rows = [[at[k] for at in TILES] for k in (0,1)]
-FIRST_X, FIRST_Z = -(WIDE-1)*STEP/2-54, 253-(DEEP-1)*STEP/2
+FIRST_X, FIRST_Z = -(wide-1)*STEP/2-54-rim["west"]*STEP, 253-(deep-1)*STEP/2-rim["north"]*STEP
 first, last = [[edge(k)*TILE+side*(HALF+STEP) for k in (columns, rows)] for edge, side in ((min,-1), (max,1))]
 left, top = math.floor((first[0]-FIRST_X)/STEP), math.floor((first[1]-FIRST_Z)/STEP)
 right, bottom = math.ceil((last[0]-FIRST_X)/STEP), math.ceil((last[1]-FIRST_Z)/STEP)
+if left < 0 or top < 0 or right >= WIDE or bottom >= DEEP: raise ValueError("A tile lies beyond the known ground, see tools/rim.py")
 steps = [v for v, in read("heights", 1)]
-survey = [list(accumulate(steps[j*WIDE:(j+1)*WIDE])) for j in range(DEEP)]
-# Beyond the edge of the survey its last height goes on.
-heights = [[survey[DEEP-1-min(max(j, 0), DEEP-1)][min(max(i, 0), WIDE-1)]/10 for i in range(left, right+1)] for j in range(top, bottom+1)]
+# From south to north.
+survey = [list(accumulate(steps[j*wide:(j+1)*wide])) for j in range(deep)]
+for j, more in enumerate(rim["rows"]):
+    if len(more) < WIDE: more[rim["west"]:rim["west"]] = survey[j-rim["south"]]
+heights = [[rim["rows"][DEEP-1-j][i]/10 for i in range(left, right+1)] for j in range(top, bottom+1)]
 WEST, NORTH = FIRST_X+left*STEP, FIRST_Z+top*STEP
 def ground_at(x, z):
     """Height of the ground, on the same two triangles per cell as height() in engine/relief.blood."""
@@ -79,9 +78,6 @@ def hang(kind, x, z, *rest):
 def stand(floor):
     """Everything on a building that follows is measured from this height, its ground floor."""
     emit(R.floor, floor)
-
-def local(x,y):
-    return x-54, 253-y
 
 def upright(face):
     """Horizontal normal and size of a wall triangle, or None for roofs."""
@@ -276,13 +272,49 @@ def toward_road(x, z):
         if d < best[0]: best = d, (qx-x)/max(d,.01), (qz-z)/max(d,.01), (bx-ax)/length, (bz-az)/length, half
     return best
 
+def segment_gap(p, a, b):
+    t = min(1, max(0, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/math.dist(a, b)**2))
+    return math.dist(p, (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
+
+# Drawn streets: kind, width in decimetres and points. kind&7 is 0 for main roads, 1 secondary and 2 residential
+# streets, 3 drives, 4 and 5 tracks; 8 marks a bridge and 16 a one-way street.
+def streets_of_town():
+    points = read("roadPoints",2)
+    for kind, width, n in read("roads",3): yield kind, width, [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
+lines = list(streets_of_town())
+def added():
+    """Public streets that the survey lacks, mostly along the edge of the town. OpenStreetMap has them; their width is a guess."""
+    known = {}
+    cell = lambda p, i=0, j=0: (int(p[0]//20)+i, int(p[1]//20)+j)
+    for kind, _, line in lines:
+        for a, b in zip(line, line[1:]):
+            for q in {cell((a[0]+(b[0]-a[0])*t/16, a[1]+(b[1]-a[1])*t/16)) for t in range(17)} if math.dist(a, b) > .1 else (): known.setdefault(q, []).append((a, b))
+    lacks = lambda p: all(segment_gap(p, a, b) > 4 for i in (-1,0,1) for j in (-1,0,1) for a, b in known.get(cell(p, i, j), ()))
+    looks = {"primary":(0,64), "secondary":(1,70), "tertiary":(1,70)}
+    for way in json.loads((source/"geretsried-roads.json").read_text())["ways"]:
+        if way["highway"] == "pedestrian" or "tunnel" in way or way.get("access") in ("private", "no"): continue
+        kind, width = looks.get(way["highway"].removesuffix("_link"), (2,50))
+        if way.get("lanes") == "1" or way["highway"].endswith("_link"): width = 32
+        run = []
+        for a, b in [*zip(way["points"], way["points"][1:]), (way["points"][-1], None)]:
+            a = local(*a)
+            parts = max(1, math.ceil(math.dist(a, local(*b))/5)) if b else 1
+            for k in range(parts):
+                p, q = [(a[0]+(local(*b)[0]-a[0])*t/parts, a[1]+(local(*b)[1]-a[1])*t/parts) for t in (k, k+1)] if b else (a, None)
+                here = q is not None and lacks(((p[0]+q[0])/2, (p[1]+q[1])/2))
+                if here and (not run or k == 0): run.append(p)
+                if not here and run:
+                    run.append(p)
+                    if sum(map(math.dist, run, run[1:])) > 15: yield kind, width, run
+                    run = []
+lines += added()
+
 def signals():
     """Traffic lights at junctions other than the hand-made one: a head to the right of every lane that has to stop.
     OpenStreetMap says where there are signals. The posts and the plan with two phases are invented."""
     town = json.loads((source/"geretsried-roads.json").read_text())
-    drawn, points = [], read("roadPoints",2)
-    for kind, width, n in read("roads",3):
-        line = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
+    drawn = []
+    for kind, width, line in lines:
         if kind&7 < 3: drawn += [(a, b, width/20) for a, b in zip(line, line[1:]) if math.dist(a, b) > .1]
     def half(p):
         return min(drawn, key=lambda s: segment_gap(p, s[0], s[1]))[2]
@@ -313,9 +345,6 @@ def signals():
             side = half((x, z))+.7
             # The driver comes along the arm towards the node: to the right is the left of the way out.
             yield x+v*side, z-u*side, u, v, 0 if abs(u*main[0]+v*main[1]) > .7 else 1, side-.7
-def segment_gap(p, a, b):
-    t = min(1, max(0, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/math.dist(a, b)**2))
-    return math.dist(p, (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
 posts = list(signals())
 
 # Every building once: its corners, the corner numbers of its triangles and how far it reaches.
@@ -326,19 +355,27 @@ def town():
         steps = list(accumulate(next(indices)[0] for _ in range(nt*3)))
         yield pts, steps, [f(p[k] for p in pts) for k in (0,1) for f in (min,max)]
 buildings = list(town())
+# The survey counts road bridges as buildings. Their walls would close the road.
+spans = [((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)) for kind, _, line in lines if kind&8 and kind&7 < 3 for a, b in zip(line, line[1:]) for t in (.25,.5,.75)]
+def bridge(pts, steps, reach):
+    if max(p[2] for p in pts)-min(p[2] for p in pts) > 8: return False
+    west, east, north, south = reach
+    faces = [[(pts[i][0], 0, pts[i][1]) for i in steps[k:k+3]] for k in range(0, len(steps), 3)]
+    return any(west < x < east and north < z < south and any(covers(f, x, z) for f in faces) for x, z in spans)
 
-cells, manifest = [], []
+manifest = []
 # The colours of the ground while its photo is on the way, from tools/far.py.
 looks = {tuple(t["at"]): t["look"] for t in json.loads((root/"tiles.json").read_text()) if "look" in t} if (root/"tiles.json").exists() else {}
 for column, row in TILES:
     ox, oz, home = column*TILE, row*TILE, (column,row) == (0,0)
-    data = bytearray()
+    data, cells = bytearray(), []
     walls = {p["building"]: [] for p in shops}
     houses = trees = roads = 0
     standing, footprints, streets, ground_floor = [], [], [], {}
     hall_found = False
     for i, (pts, steps, (west, east, north, south)) in enumerate(buildings):
         if max(west-ox, ox-east, north-oz, oz-south) > HALF+30: continue
+        if bridge(pts, steps, (west, east, north, south)): continue
         nv = len(pts)
         # A building across a tile border is cut there and continues on the neighbour. Both tiles
         # look at the whole building, so that its windows, eaves, doors and balconies match.
@@ -350,7 +387,12 @@ for column, row in TILES:
         # A house stands level. On a slope it is dug in a little, and its walls reach down on the other side.
         soil = [ground_at(a,b) for a,b,_ in pts] if near else [0]
         floor = 0 if i == hall["building"] else max(sum(soil)/len(soil), max(soil)-.35)
-        # The ground can be lower between two corners than at both.
+        if near and i != hall["building"]:
+            # The ground can be higher between two corners of a long wall than at both.
+            for k in range(0, len(steps), 3):
+                foot = [q for q in (pts[steps[k+j]] for j in range(3)) if q[2] < low+.3]
+                if len(foot) == 2: floor = max(floor, *(ground_at(*(a+(b-a)*t for a, b in zip(foot[0][:2], foot[1][:2])))-.5 for t in (.25,.5,.75)))
+        # And lower.
         span = [(min(axis), max(axis)) for axis in list(zip(*pts))[:2]]
         deepest = min(-2, min(ground_at(*(a+(b-a)*t/8 for (a, b), t in zip(span, at))) for at in product(range(9), repeat=2))-floor-.5) if near else -2
         houses += use
@@ -403,9 +445,7 @@ for column, row in TILES:
     for i in {p.get("building") for p in atlas["places"]}.intersection(ground_floor):
         fronts[i] = list(outline(next(faces for k, faces, *_ in standing if k == i)))
     carriageways = []
-    points = read("roadPoints",2)
-    for i,(kind,width,n) in enumerate(read("roads",3)):
-        path = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
+    for i, (kind, width, path) in enumerate(lines):
         # Martin-Luther-Weg is about 5 m wide on the aerial, the survey class says less.
         if any(math.dist(q, (104.4, 26.2)) < 2 for q in path): width = max(width, 50)
         total = sum(map(math.dist,path,path[1:]))
@@ -430,6 +470,16 @@ for column, row in TILES:
             if math.dist(a, b) > .2 and crosses(a, b, HALF+5):
                 emit(R.path, *a, *b, half, surface)
                 carriageways.append((a, b, half-.5))
+    for corners in triangles("water", ox-HALF, oz-HALF, ox+HALF, oz+HALF, (WEST, NORTH), STEP): emit(R.water, *corners)
+    shores = [(a, b) for ring in rings("water") for a, b in zip(ring, ring[1:]+ring[:1]) if a != b and crosses(a, b, HALF+20)]
+    def ashore(x, z):
+        """A trunk in a brook is moved to its bank. None if it stands far out in the water."""
+        if not inside("water", x, z): return x, z
+        a, b = min(shores, key=lambda e: segment_gap((x, z), *e), default=((1e9,0), (2e9,0)))
+        gap, length = segment_gap((x, z), a, b), math.dist(a, b)
+        u, v = (b[0]-a[0])/length, (b[1]-a[1])/length
+        step = math.copysign(gap+.8, (x-a[0])*v-(z-a[1])*u)
+        return (x-v*step, z+u*step) if gap < 6 else None
     def beside_road(x, z):
         """The survey saw crowns. A trunk in the middle of a street or path is moved to its edge."""
         for a, b, half in carriageways:
@@ -447,7 +497,9 @@ for column, row in TILES:
             x,z = local(col*meta["chunk"]+a-(meta["columns"]-1)*meta["step"]/2,
                         line*meta["chunk"]+b-(meta["rows"]-1)*meta["step"]/2)
             if away(x, z) > HALF+9: continue
-            x, z = beside_road(x, z)
+            spot = ashore(*beside_road(x, z))
+            if spot is None: continue
+            x, z = spot
             if holds(x, z) and not any(covers([f[:3],f[3:6],f[6:]], x, z) for i, faces, *_ in standing if i > 9000 for f in faces if not upright(f)):
                 # Scots pines stand between the B11 and the service road (Street View, September 2023).
                 along, off = (x-30)*.817+(z-70)*.577, (x-30)*.577-(z-70)*.817
@@ -599,7 +651,7 @@ for column, row in TILES:
         if away(*local(p["x"], p["y"])) >= HALF+10: continue
         spot = nearest(p)
         if spot is None or spot[0] > 25 or not holds(*spot[1:3]): continue
-        if len(cells) == 64: raise ValueError("The sign atlas is full")
+        if len(cells) == names["materials"]["shop_sign"][1]: raise ValueError(f"More shop signs on tile {column},{row} than shop_sign in names.json allows")
         k = len(cells)
         stand(ground_floor[p["building"]])
         emit(R.shop, *spot[1:5], k, spot[5])
@@ -611,17 +663,20 @@ for column, row in TILES:
         size = min(58, 470/stretch/(len(name)*.56))
         cells.append(f'<g transform="translate({k%4*512+256} {k//4*96+48})"><rect x="-256" y="-48" width="512" height="96" fill="{colours.get(p["kind"], "#2b333b")}"/>'
                      f'<text transform="scale({stretch:.3f} 1)" y="{size*.35:.1f}" font-size="{size:.1f}">{escape(name)}</text></g>')
+    # Every tile has its own atlas of shop signs, four per row, which is loaded with its detail.
+    board = "laeden.svg" if home else f"tiles/{column}_{row}.svg"
+    if cells: (root/board).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="{(len(cells)+3)//4*96}">\n'
+        '<!-- Generated by crop.py from OpenStreetMap names. Plain lettering, no logos. -->\n'
+        '<g font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">\n'+'\n'.join(cells)+'\n</g></svg>\n')
+    else: (root/board).unlink(missing_ok=True)
     name = "district.bin" if home else f"tiles/{column}_{row}.bin"
     (root/name).write_bytes(data)
     manifest.append({"at":[column,row], "data":name, "photo":"aerial.jpg" if home else f"tiles/{column}_{row}.jpg", "ground":"ground.webp" if home else f"tiles/ground_{column}_{row}.webp",
                      "traffic":"traffic.bin" if home else f"tiles/{column}_{row}.traffic.bin",
-                     "far":f"tiles/{column}_{row}.far.bin", "distant":f"tiles/far_{column}_{row}.webp", **({"look":looks[column,row]} if (column,row) in looks else {})})
+                     "far":f"tiles/{column}_{row}.far.bin", "distant":f"tiles/far_{column}_{row}.webp", **({"signs":board} if cells else {}), **({"look":looks[column,row]} if (column,row) in looks else {})})
     print(name, houses, "houses", trees, "trees", roads, "roads", len(data)//40, "records")
     if home and not hall_found: raise ValueError("Check Rathaus identity and tower alignment before rebuilding the map")
 (root/"tiles.json").write_text("[\n"+",\n".join(map(json.dumps, manifest))+"\n]\n")
-(root/"laeden.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="1536" viewBox="0 0 2048 1536">\n'
-    '<!-- Generated by crop.py from OpenStreetMap names. Plain lettering, no logos. -->\n'
-    '<g font-family="Helvetica Neue,Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">\n'+'\n'.join(cells)+'\n</g></svg>\n')
 
 # What the search offers: once for the whole map, and once for the centre alone, which Geretsried.html contains.
 ways = json.loads((source/"geretsried-roads.json").read_text())["ways"]

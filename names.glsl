@@ -6,6 +6,7 @@
 #define MAT_DRIVE 3
 #define MAT_SOIL 5
 #define MAT_EDGE 8
+#define MAT_RIVER 9
 #define MAT_CABLE 11
 #define MAT_LAMP 13
 #define MAT_STONE 15
@@ -86,4 +87,5 @@
 #define REC_GARDEN 17
 #define REC_FLOOR 18
 #define REC_SIGNAL 19
+#define REC_WATER 20
 #define REC_WALL 1000
