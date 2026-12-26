@@ -3,10 +3,10 @@ namespace isar
 
 const TILE: f32 = 440.0
 const HALF_TILE: f32 = 220.0
-const WEST: f32 = -220.0
-const NORTH: f32 = -220.0
+const WEST: f32 = -660.0
+const NORTH: f32 = -660.0
 const EAST: f32 = 660.0
-const SOUTH: f32 = 220.0
+const SOUTH: f32 = 660.0
 const MAT_GROUND: f32 = 0.0
 const MAT_BUILDING: f32 = 1.0
 const MAT_ROAD: f32 = 2.0

@@ -60,6 +60,9 @@ vec3 underfoot(vec2 at,vec2 uv,int id,float near,out vec3 n){
         vec3 pebble=mix(vec3(.40,.375,.33),mix(vec3(.50,.47,.42),vec3(.70,.68,.63),stone),round*near);
         pebble=mix(pebble,vec3(.36,.29,.215),.75*smoothstep(.50,.72,soft(at*.33+12.)));
         pebble=mix(pebble,vec3(.27,.35,.14),.8*smoothstep(.70,.80,soft(at*1.9+3.)));
+        // Wide open soil is a field: the photo knows its colour, furrows and all.
+        float field=smoothstep(.45,.80,textureLod(cover,uv,6.-shrunk).g);
+        if(field>0.) pebble=mix(pebble,textureLod(ortho,uv,max(0.,3.-shrunk)).rgb*(.68+.22*soft(at*2.6)+.10*soft(at*9.)),field);
         c=mix(c,pebble*(.50+.50*grit.x)*(.90+.2*soft(at*2.)),loose);
         slope=mix(slope,grit.yz*.7,loose);
     }
@@ -299,7 +302,10 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
 void main(){
     dissolve(length(eye-pos),-1.);
     int id=int(material);
-    if(max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005 || (pos.y<-.01 && id!=MAT_EDGE)) discard;
+    // Ground and houses already end exactly at the border of the tile. Cutting them again would leave
+    // a dark line there, because a pixel can lie a little outside the triangle it belongs to.
+    bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
+    if((!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) || (pos.y<-.01 && id!=MAT_EDGE)) discard;
     // These have holes that only the full shader knows.
     if(prepass && (id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.

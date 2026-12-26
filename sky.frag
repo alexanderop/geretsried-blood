@@ -31,7 +31,7 @@ void main(){
     // that spills over the edge of the table.
     float down=max(-v.y,.0005);
     vec2 floorAt=eye.xz+v.xz/down*(eye.y+70.);
-    float away=max(0.,length(max(abs(floorAt)-vec2(200.),0.)));
+    float away=max(0.,length(max(abs(floorAt-area.xy-area.zw*.5)-area.zw*.5+20.,0.)));
     vec3 hall=mode==0?vec3(.17,.155,.14):mode==1?vec3(.062,.046,.038):vec3(.010,.012,.020);
     float boards=.92+.08*step(.03,fract(floorAt.x/26.));
     vec3 ground=hall*(.16+.95*exp(-away/210.))*boards;

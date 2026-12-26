@@ -104,7 +104,8 @@ fn settle(mut s:[f32],grid:[u8],aspect:f32,dt:f32,mode:i32) {
     let sun:f32 = if mode == 0 { 1.02 } else { 0.42 }
     let x = s[35]*(1.0-whole)+(s[46]+s[49])*0.5*whole
     let z = s[36]*(1.0-whole)+(s[47]+s[50])*0.5*whole
-    frame(mut s[16..32],0.51,sun,span,1.0,x,z)
+    // The low sun looks along the ground, so a wide map also needs to be deep.
+    frame(mut s[16..32],0.51,sun,span,1.0,x,z,(span*0.5*sun.cos()/sun.sin()+40.0).max(600.0))
 }
 fn fly(mut s:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h:f32) {
     // Take the short way round.

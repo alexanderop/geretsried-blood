@@ -1,6 +1,7 @@
 """Turns the aerial photo of each tile into a map of what the ground is made of.
 
 uv run --with pillow --with numpy --with scipy python tools/ground.py   (after sh build.sh)
+Add column and row to do a single tile, for example 1 1. Its neighbours also depend on it.
 Red is lawn, green loose ground such as gravel and soil, blue paving slabs, black asphalt or
 concrete. Cars and shadows in the photo do not show in it. Everything the engine builds on
 the ground is cut out of the lawn, so grass cannot grow through a road or a house.
@@ -45,21 +46,49 @@ def paved_centre(x, z):
         | (x>8)&(x<62)&(along(42,20,.891,.454)<15)&(along(42,20,.891,.454)>-14)&(along(42,20,-.454,.891)<17)&(along(42,20,-.454,.891)>-40)
         | (abs(along(27,-23,.5,-.87))<6)&(abs(along(27,-23,.87,.5))<15))
 
-for tile in json.loads((root/"tiles.json").read_text()):
-    column, row = tile["at"]
-    ox, oz = column*TILE-TILE/2, row*TILE-TILE/2
-    mesh = np.frombuffer(subprocess.run(["node","--input-type=module","-e",DUMP,tile["data"],str(column),str(row)], cwd=root, capture_output=True, check=True).stdout, "<f4").reshape(-1,3,4)
-    kind = mesh[:,0,3].astype(int)
-    house, built = Image.new("1", (SIZE,SIZE)), Image.new("1", (SIZE,SIZE))
-    roofs, floors = ImageDraw.Draw(house), ImageDraw.Draw(built)
-    flat = [(t[:,:3:2]-(ox,oz))*METRE for t in mesh]
-    skip = {MAT["ground"], MAT["edge"], MAT["ground_cover"]}
-    for corners, k, t in zip(flat, kind, mesh):
-        if k == MAT["building"]: roofs.polygon([tuple(c) for c in corners], fill=1)
-        elif k < names["records"]["wall"] and k not in skip and t[:,1].max() < .6: floors.polygon([tuple(c) for c in corners], fill=1)
-    house, built = np.asarray(house), np.asarray(built)
+tiles = json.loads((root/"tiles.json").read_text())
+SKIP = [MAT["ground"], MAT["edge"], MAT["ground_cover"]]
+meshes, photos = {}, {}
+def mesh(tile):
+    """The engine's triangles of one tile that matter here, as corners, material and height."""
+    at = tuple(tile["at"])
+    if at not in meshes:
+        out = subprocess.run(["node","--input-type=module","-e",DUMP,tile["data"],*map(str, at)], cwd=root, capture_output=True, check=True).stdout
+        all = np.frombuffer(out, "<f4").reshape(-1,3,4)
+        kind = all[:,0,3].astype(int)
+        flat = (kind < names["records"]["wall"]) & ~np.isin(kind, SKIP) & (all[:,:,1].max(1) < .6)
+        meshes[at] = all[(kind == MAT["building"]) | flat]
+    return meshes[at]
+def picture(tile):
+    at = tuple(tile["at"])
+    if at not in photos: photos[at] = np.asarray(Image.open(root/tile["photo"]).convert("RGB").resize((SIZE,SIZE)))
+    return photos[at]
 
-    photo = np.asarray(Image.open(root/tile["photo"]).convert("RGB").resize((SIZE,SIZE)), "f4")
+# Every tile is judged together with a strip of its neighbours, so that both sides of a border agree.
+STRIP = 300
+FULL = SIZE+2*STRIP
+for tile in tiles:
+    column, row = tile["at"]
+    if sys.argv[1:] and [column, row] != [*map(int, sys.argv[1:3])]: continue
+    ox, oz = column*TILE-TILE/2-STRIP/METRE, row*TILE-TILE/2-STRIP/METRE
+    house, built = Image.new("1", (FULL,FULL)), Image.new("1", (FULL,FULL))
+    roofs, floors = ImageDraw.Draw(house), ImageDraw.Draw(built)
+    photo, there = np.zeros((FULL,FULL,3), "u1"), np.zeros((FULL,FULL), bool)
+    for other in tiles:
+        across, down = other["at"][0]-column, other["at"][1]-row
+        if max(abs(across), abs(down)) > 1: continue
+        x, z = STRIP+across*SIZE, STRIP+down*SIZE
+        spot = np.s_[max(0,z):min(FULL,z+SIZE), max(0,x):min(FULL,x+SIZE)]
+        photo[spot] = picture(other)[max(0,-z):FULL-z, max(0,-x):FULL-x]
+        there[spot] = True
+        for t in mesh(other):
+            corners = (t[:,:3:2]-(ox,oz))*METRE
+            if corners.max() < 0 or corners.min() > FULL: continue
+            (roofs if int(t[0,3]) == MAT["building"] else floors).polygon([tuple(c) for c in corners], fill=1)
+    house, built = np.asarray(house), np.asarray(built)
+    # Beyond the edge of the map the last row of pixels goes on.
+    if not there.all(): photo = photo[tuple(nd.distance_transform_edt(~there, return_distances=False, return_indices=True))]
+    photo = photo.astype("f4")
     # Cars, clothes lines and single shadows are smaller than this.
     r, g, b = (nd.median_filter(photo[...,c], 5) for c in range(3))
     total = r+g+b+1
@@ -73,18 +102,25 @@ for tile in json.loads((root/"tiles.json").read_text()):
     lawn = lawn[tuple(nearest)]
     warm = smooth((r-b)/total, .8)[tuple(nearest)]
     bare = drop_small(~lawn & (warm > .075), 5)
+    # Far from houses large pale ground is a ploughed or mown field, green shoots included.
+    remote = nd.distance_transform_edt(~house)/METRE > 40 if house.any() else np.ones_like(house)
+    if built.any(): remote &= nd.distance_transform_edt(~built)/METRE > 1
+    field = ~drop_small(~drop_small(remote & (smooth(total, 1) > 415), 2000), 200)
+    lawn &= ~field
+    bare |= field
     # Small hard areas are terraces and garden paths, large ones yards and drives.
     hard = ~lawn & ~bare
     open_yard = nd.binary_opening(hard, iterations=int(1.6*METRE))
     open_yard = nd.binary_dilation(open_yard, iterations=int(1.8*METRE)) & hard
     slabs = drop_small(hard & ~open_yard, 8)
     # Houses stand in a strip of gravel that keeps rain off the plaster.
-    wall = nd.distance_transform_edt(~house)/METRE
+    wall = nd.distance_transform_edt(~house)/METRE if house.any() else np.full(house.shape, 99.)
     strip = (wall < .55) & lawn
     lawn &= ~strip; bare |= strip
-    z, x = np.mgrid[0:SIZE,0:SIZE]/METRE
+    z, x = np.mgrid[0:FULL,0:FULL]/METRE
     lawn &= ~built & ~house & ~paved_centre(x+ox, z+oz)
-    layers = [smooth(m, .11) for m in (lawn, bare, slabs)]
+    own = np.s_[STRIP:-STRIP, STRIP:-STRIP]
+    layers = [smooth(m, .11)[own] for m in (lawn, bare, slabs)]
     name = tile["ground"]
     Image.fromarray((np.dstack(layers)*255).round().astype("u1")).save(root/name, quality=70, method=6)
-    print(name, (root/name).stat().st_size//1024, "KB, lawn", round(100*lawn.mean()), "% bare", round(100*bare.mean()), "% slabs", round(100*slabs.mean()), "%")
+    print(name, (root/name).stat().st_size//1024, "KB, lawn", round(100*lawn[own].mean()), "% bare", round(100*bare[own].mean()), "% slabs", round(100*slabs[own].mean()), "%")

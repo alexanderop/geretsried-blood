@@ -96,9 +96,12 @@ fn guard_rail(mut dst:[f32],mut n:u64,pts:[f32],offset:f32) {
         last = here
     }
 }
-fn roadside(mut dst:[f32],mut n:u64) {
+fn rails(mut dst:[f32],mut n:u64) {
     guard_rail(mut dst,mut n,bundesstrasse(),-4.5)
     guard_rail(mut dst,mut n,bundesstrasse(),4.5)
+}
+fn roadside(mut dst:[f32],mut n:u64) {
+    rails(mut dst,mut n)
     guard_rail(mut dst,mut n,[-87.0f32,8.6,-76.0,14.0,-60.0,21.5,-40.0,32.0,-25.0,39.5,-17.5,42.9],-0.75)
     guard_rail(mut dst,mut n,[-88.0f32,20.0,-76.0,26.8,-60.0,35.7,-40.0,47.8,-25.0,57.0,-15.0,62.7,-6.0,67.9],0.75)
     guard_rail(mut dst,mut n,[30.0f32,69.9,40.0,76.2,50.0,83.2,56.0,87.3],-0.75)
@@ -271,13 +274,16 @@ fn bicycle(mut dst:[f32],mut n:u64) {
     }
 }
 
-// The mapped cycle route from the western edge, past the Rathaus and round the garage
-// ramp, and on along the B11 to the eastern edge.
-fn cycle_route() -> [f32; 76] {
-    [-240.0,-240.0,-197.7,-128.0,-186.7,-104.1,-173.4,-77.9,-159.6,-58.2,-133.9,-31.7,-113.0,-12.6,-89.3,3.3,-39.3,27.3,-29.8,31.8,
-     -8.2,42.0,-3.2,40.4,12.1,28.4,24.5,22.0,36.0,4.6,41.4,-3.8,45.6,-3.1,54.4,2.2,57.5,4.2,52.6,12.2,46.8,21.8,40.6,34.6,39.8,43.6,
-     43.0,53.2,59.5,64.1,65.4,75.0,74.2,78.9,99.4,91.1,177.8,124.6,215.0,141.8,236.0,151.5,
-     252.2,159.2,302.4,183.2,337.2,199.0,361.0,215.6,376.2,227.8,395.2,243.6,400.0,248.6]
+// The mapped cycle route beside the B11 from the northern edge, past the Rathaus and round the garage
+// ramp, and on along the B11 to the southern edge.
+fn cycle_route() -> [f32; 128] {
+    [-385.6,-687.2,-366.5,-660.3,-361.1,-642.1,-350.2,-614.2,-335.9,-565.4,-258.6,-289.5,-248.9,-264.1,-197.7,-128.0,-186.7,-104.1,-173.4,-77.9,
+     -159.6,-58.2,-133.9,-31.7,-113.0,-12.6,-89.3,3.3,-39.3,27.3,-29.8,31.8,-8.2,42.0,-3.2,40.4,12.1,28.4,24.5,22.0,
+     36.0,4.6,41.4,-3.8,45.6,-3.1,54.4,2.2,57.5,4.2,52.6,12.2,46.8,21.8,40.6,34.6,39.8,43.6,43.0,53.2,
+     59.5,64.1,65.4,75.0,74.2,78.9,99.4,91.1,177.8,124.6,215.0,141.8,236.0,151.5,252.2,159.2,302.4,183.2,337.2,199.0,
+     361.0,215.6,376.2,227.8,395.2,243.6,420.9,271.2,434.9,287.0,455.6,317.4,468.8,342.0,481.7,362.9,491.7,405.8,492.4,413.9,
+     493.3,429.7,492.2,437.2,487.3,450.0,474.3,464.8,459.5,478.4,448.3,487.7,433.1,504.3,431.2,510.5,421.8,542.1,414.2,567.1,
+     402.4,591.8,405.9,618.2,424.1,656.9,433.5,701.0]
 }
 // People on the paths. Rows go to the figures or, for riders, also to the bicycles.
 fn passers(mut dst:[f32],mut n:u64,seconds:f32,bikes:bool) {
@@ -286,9 +292,9 @@ fn passers(mut dst:[f32],mut n:u64,seconds:f32,bikes:bool) {
     let period = cycle_time()
     let base = (seconds/period).floor()
     // direction, entry second, speed. Speeds keep each kind from overtaking its own.
-    let plan = [1.0f32,8.0,4.4, 1.0,37.0,4.4, -1.0,20.0,4.6, -1.0,51.0,4.6, 1.0,3.0,1.30, -1.0,29.0,1.25]
-    for c in 0..18 {
-        let cycle = base+c.to_f32()-17.0
+    let plan = [1.0f32,20.7,4.4, 1.0,49.7,4.4, -1.0,28.1,4.6, -1.0,59.1,4.6, 1.0,59.8,1.3, -1.0,37.2,1.25]
+    for c in 0..32 {
+        let cycle = base+c.to_f32()-31.0
         for k in 0..6 {
             let rides = k < 4
             if bikes && !rides { continue }

@@ -33,6 +33,10 @@ data = bytearray()
 def emit(*values):
     data.extend(struct.pack("<10f", *values, *([0]*(10-len(values)))))
 
+def hang(kind, x, z, *rest):
+    """Emit something that is fixed to a wall, if it stands on this tile or reaches onto it."""
+    if away(x, z) < HALF+3: emit(kind, x, z, *rest)
+
 def local(x,y):
     return x-54, 253-y
 
@@ -52,6 +56,17 @@ def upright(face):
 
 def turned(a, b):
     return abs((a-b+math.pi/2) % math.pi - math.pi/2)
+
+def crosses(a, b, reach):
+    """Does a line come within reach of the tile centre, measured along the axes?"""
+    low, high = 0, 1
+    for start, step in ((a[0]-ox, b[0]-a[0]), (a[1]-oz, b[1]-a[1])):
+        if step == 0:
+            if abs(start) >= reach: return False
+        else:
+            enter, leave = sorted(((-reach-start)/step, (reach-start)/step))
+            low, high = max(low, enter), min(high, leave)
+    return low < high
 
 def tag(faces, seed):
     """Give near-parallel walls of one building the same direction, so window rows
@@ -76,7 +91,8 @@ def chimneys(faces, seed):
     if length < 5 or abs(a[1]-b[1]) > .5 or max(max(f[1::3])-min(f[1::3]) for f in slopes) < 1: return
     u, v = (b[0]-a[0])/length, (b[2]-a[2])/length
     for t in ((.3,.74) if length > 13 else (.32+.3*(seed%3)/2,)):
-        emit(R.chimney, a[0]+(b[0]-a[0])*t, max(a[1], b[1])-.15, a[2]+(b[2]-a[2])*t, u, v)
+        x, z = a[0]+(b[0]-a[0])*t, a[2]+(b[2]-a[2])*t
+        if away(x, z) < HALF+1: emit(R.chimney, x, max(a[1], b[1])-.15, z, u, v)
 
 def limit(axis, sign):
     """Distance from the tile centre to its edge. Neighbours meet exactly."""
@@ -90,6 +106,9 @@ def holds(x, z, margin=HALF-3):
     return all(sign*v < (HALF if limit(axis, sign) == HALF else margin) for axis, v in ((0,x-ox), (2,z-oz)) for sign in (1,-1))
 def tile_of(x, z):
     return round(x/TILE), round(z/TILE)
+def on_map(x, z):
+    """Is a point on any tile, clear of the outer edge of the map?"""
+    return all(tile_of(x+a, z+b) in TILES for a in (-3,3) for b in (-3,3))
 def clipped(face):
     """Cut one triangle at the edge of the tile. Yields the triangles that remain."""
     ring = [tuple(face[k:k+3]) for k in (0,3,6)]
@@ -149,6 +168,7 @@ def roof_edges(faces):
             # Survey blocks are split by internal walls: skip edges where roof continues.
             x, y, z = (a[0]+b[0])/2+u*.4, (a[1]+b[1])/2, (a[2]+b[2])/2+v*.4
             if any(covers(g, x, z) and max(p[1] for p in g) > y-.5 for g in slopes): continue
+            if not crosses((a[0], a[2]), (b[0], b[2]), HALF+1): continue
             emit(R.eave, *a, *b, u, v, -1 if level and pitch < .07 else pitch if level else 0)
 
 # Facades seen in Street View (September 2023) and satellite images. Ids are survey numbers.
@@ -198,8 +218,8 @@ def roof_at(x, z):
     return best
 
 def toward_road(x, z):
-    """Nearest point on a street as (distance, dx, dz, ux, uz, half width)."""
-    best = (1e9,)
+    """Nearest point on a street as (distance, dx, dz, ux, uz, half width). Without a street, no direction is better."""
+    best = 1e9, 0, 0, 0, 0, 0
     for (ax, az), (bx, bz), half in streets:
         length = math.dist((ax, az), (bx, bz))
         t = min(1, max(0, ((x-ax)*(bx-ax)+(z-az)*(bz-az))/length**2))
@@ -216,15 +236,16 @@ for column, row in TILES:
     corners = read("buildingVertices",3)
     indices = read("buildingIndices",1)
     houses = trees = roads = 0
-    standing, streets = [], []
+    standing, footprints, streets = [], [], []
     hall_found = False
     for i, ((nv,nt),(x,y,z)) in enumerate(zip(read("buildingCounts",2),read("buildingOrigins",3))):
         pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(corners) for _ in range(nv))]
-        # A building across a tile border is cut there and continues on the neighbour.
+        # A building across a tile border is cut there and continues on the neighbour. Both tiles
+        # look at the whole building, so that its windows, eaves, doors and balconies match.
         use = min(away(a,b) for a,b,_ in pts) < HALF-3 or any(holds(a,b) for a,b,_ in pts)
         cut = use and any(away(a,b) > HALF-.02 for a,b,_ in pts)
+        near = use or min(away(a,b) for a,b,_ in pts) < HALF+30
         owner = tile_of(sum(p[0] for p in pts)/nv, sum(p[1] for p in pts)/nv)
-        mine = owner == (column,row) or owner not in TILES
         low = min(p[2] for p in pts) + 2
         idx = 0
         houses += use
@@ -242,20 +263,22 @@ for column, row in TILES:
                 # Ground-floor wall edges, for hanging shop signs.
                 foot = [(face[j], face[j+2]) for j in (0,3,6) if face[j+1] < 0.3]
                 if len(foot) == 2 and math.dist(*foot) > 2 and max(face[1::3]) > 2.4: walls[i].append(foot)
-            if use: faces.extend(clipped(face) if cut else [face])
+            if near: faces.append(face)
         # Garages, sheds and ramp walls below 3.4 m stay plain (.96), houses use up to .95.
         height = max(p[2] for p in pts) - low
-        if home and height > 11 and sum(p[0] for p in pts) > 30*len(pts) and sum(p[1] for p in pts) < -185*len(pts): TONES[i] = 0
+        if home and use and height > 11 and sum(p[0] for p in pts) > 30*len(pts) and sum(p[1] for p in pts) < -185*len(pts): TONES[i] = 0
         seed = .99999 if i==hall["building"] else house_seed(i) if i in STYLES else .965 if height < 3.4 else house_seed(i)
+        if near: footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
+        if not use: continue
         for m, face in tag(faces, seed):
             # Joints between survey blocks show as slim walls on top of roofs: keep them plain.
             low_edge = min(face[1::3])
             if m >= R.wall and low_edge > 4 and max(face[1::3])-low_edge < .9 and i != hall["building"]: m = int(m)+int(.973*1024)/1024
-            emit(m, *face)
-        if faces and i != hall["building"] and height > 2.2: roof_edges(faces)
-        if cut: section(faces)
-        if faces: standing.append((i, faces, height, mine))
-        if faces and mine and 4.5 < height < 16 and seed < .70: chimneys(faces, i)
+            for piece in clipped(face) if cut else [face]: emit(m, *piece)
+        if i != hall["building"] and height > 2.2: roof_edges(faces)
+        if cut: section([piece for face in faces for piece in clipped(face)])
+        standing.append((i, faces, height, owner))
+        if 4.5 < height < 16 and seed < .70: chimneys(faces, i)
     # Karl-Lederer-Platz 7 was finished after the survey. The front block has the outline mapped in
     # OpenStreetMap, the one behind follows Google's satellite image. Heights are estimates.
     for i, height, ring in ((9001, 12.9, [(63.3,-63.4),(56.1,-50.7),(46.9,-56.0),(54.2,-68.7)]), (9002, 9.8, [(44.6,-70.2),(38.4,-59.4),(26.6,-66.2),(32.8,-77.0)])) if home else ():
@@ -266,7 +289,8 @@ for column, row in TILES:
         faces += [a+b+c, c+d+a]
         for m, face in tag(faces, house_seed(i)): emit(m, *face)
         roof_edges(faces)
-        standing.append((i, faces, height, True))
+        standing.append((i, faces, height, (0,0)))
+        footprints.append((i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]))
         houses += 1
     points = read("roadPoints",2)
     for i,(kind,width,n) in enumerate(read("roads",3)):
@@ -277,9 +301,10 @@ for column, row in TILES:
         start = 0
         for a,b in zip(path,path[1:]):
             length = math.dist(a,b)
-            if length > .1 and min(away(*p) for p in (a,b)) < 240:
+            # Houses near the border look at streets on both sides of it.
+            if length > .1 and kind&7 in (1,2) and crosses(a, b, HALF+100): streets.append((a, b, width/20))
+            if length > .1 and crosses(a, b, 240):
                 emit(R.road, *a,*b,width/20,kind&7,start,total,i)
-                if kind&7 == 2 or kind&7 == 1: streets.append((a, b, width/20))
                 roads += 1
             start += length
     # Foot and cycle paths. Surface 0 asphalt, 1 slabs or concrete, 2 gravel.
@@ -290,7 +315,7 @@ for column, row in TILES:
         if path["highway"] == "path" and path["surface"] == "ground": surface = 2
         half = 1.3 if path["bicycle"] == "designated" else 1.5 if path["highway"] == "track" else .95
         for a, b in zip(line, line[1:]):
-            if math.dist(a, b) > .2 and min(away(*p) for p in (a, b)) < HALF+5: emit(R.path, *a, *b, half, surface)
+            if math.dist(a, b) > .2 and crosses(a, b, HALF+5): emit(R.path, *a, *b, half, surface)
     forest = read("trees",4)
     for col,line,n in read("treeChunks",3):
         for _ in range(n):
@@ -311,13 +336,12 @@ for column, row in TILES:
         if all(math.dist((x, z), t) > 3 for t in planted) and roof_at(x, z) == 0: emit(R.tree, x, z, 6.5, 0); trees += 1
 
     # Doors, garage doors and balconies hang on the surveyed walls.
-    footprints = [(i, [[f[k:k+3] for k in (0,3,6)] for f in faces if not upright(f)]) for i, faces, *_ in standing]
     def free(x, z, own):
-        return holds(x, z) and not any(i != own and any(covers(f, x, z) for f in roof) for i, roof in footprints)
+        return on_map(x, z) and not any(i != own and any(covers(f, x, z) for f in roof) for i, roof in footprints)
     RAILS = {5400:0, 5401:0, 5402:0, 7971:0, 5735:0, 5736:0, 5738:0, 5740:0, 5737:0, 5739:0, 5741:0, 5505:1, 5486:1, 5672:0, 5673:0, 5398:2, 5397:2, 5641:2, 5645:2}
-    for i, faces, height, mine in standing:
+    for i, faces, height, owner in standing:
         walls_out = list(outline(faces))
-        if not mine or not walls_out or i == hall["building"] or i in STYLES and i != 6204: continue
+        if not walls_out or i == hall["building"] or i in STYLES and i != 6204: continue
         size = lambda w: math.dist(w[:2], w[2:4])
         middle = lambda w: ((w[0]+w[2])/2, (w[1]+w[3])/2)
         open_walls = [w for w in walls_out if size(w) > 2.4 and free(middle(w)[0]+w[4]*1.5, middle(w)[1]+w[5]*1.5, i)]
@@ -329,7 +353,7 @@ for column, row in TILES:
             doors = max(1, min(4, round(size(w)/3.1)))
             for k in range(doors):
                 t = (k+.5)/doors
-                emit(R.garage_door, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], min(2.5, size(w)/doors-.35), i%4)
+                hang(R.garage_door, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], min(2.5, size(w)/doors-.35), i%4)
             continue
         if height > 16: continue
         # The front door sits in the long wall that looks at the street.
@@ -341,10 +365,11 @@ for column, row in TILES:
         shift = round(s/3.15)*3.15-s
         x, z = x+ax[0]*shift, z+ax[1]*shift
         panels = TONES.get(i) == 6 and i < 5700
-        emit(R.front_door, x, z, w[4], w[5], 1 if panels else 0, i%5)
-        if panels: emit(R.balcony, x, z, w[4], w[5], 3.0, 3.35, 2)
-        # New tiles: blocks of flats get balconies by rule, not from photographs.
-        rails = RAILS.get(i, i%3 if not home and height > 8.5 and max(map(size, open_walls)) > 13 else None)
+        hang(R.front_door, x, z, w[4], w[5], 1 if panels else 0, i%5)
+        if panels: hang(R.balcony, x, z, w[4], w[5], 3.0, 3.35, 2)
+        # New tiles: blocks of flats get balconies by rule, not from photographs. Schools and halls cover more ground.
+        ground = sum(abs((f[3]-f[0])*(f[8]-f[2])-(f[5]-f[2])*(f[6]-f[0]))/2 for f in faces if not upright(f))
+        rails = RAILS.get(i, i%3 if owner != (0,0) and ground < 1000 and height > 8.5 and max(map(size, open_walls)) > 13 else None)
         if rails is not None:
             # Loggias and balconies are on the sunny side.
             sunny = [q for q in open_walls if size(q) > 6]
@@ -354,7 +379,7 @@ for column, row in TILES:
             for k in range(count):
                 t = (k+.5)/count
                 for floor in range(1, floors+1):
-                    if floor*3.12+2.2 < q[6]+.8: emit(R.balcony, q[0]+(q[2]-q[0])*t, q[1]+(q[3]-q[1])*t, q[4], q[5], 3.4, floor*3.12+.22, rails)
+                    if floor*3.12+2.2 < q[6]+.8: hang(R.balcony, q[0]+(q[2]-q[0])*t, q[1]+(q[3]-q[1])*t, q[4], q[5], 3.4, floor*3.12+.22, rails)
     # The gabled row on Egerlandstraße has blue balconies on every floor.
     for i, faces, height, _ in standing if home else ():
         c = [sum(f[k] for f in faces)/len(faces) for k in (0,2)]
@@ -365,7 +390,7 @@ for column, row in TILES:
             for k in range(n):
                 for floor in range(1, int((w[6]-1)/3.12)+1):
                     t = (k+.5)/n
-                    emit(R.balcony, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], 3.6, floor*3.12+.22, 3)
+                    hang(R.balcony, w[0]+(w[2]-w[0])*t, w[1]+(w[3]-w[1])*t, w[4], w[5], 3.6, floor*3.12+.22, 3)
 
     # Street furniture, parked cars and solar rows (geretsried-details.json).
     for item in details["street"] if home else ():
@@ -379,7 +404,7 @@ for column, row in TILES:
         if turn is None and d < 3.4: x, z = x-fx*(3.4-d), z-fz*(3.4-d)
         if turn is None and fx*uz-fz*ux > 0: ux, uz = -ux, -uz
         if turn is not None: ux, uz = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        if free(x, z, None): emit(R.parked_car, x, z, ux, uz, k*7+3, turn is None)
+        if holds(x, z) and free(x, z, None): emit(R.parked_car, x, z, ux, uz, k*7+3, turn is None)
     if not home:
         # Occupancy is invented: about every third plot has a car at the kerb, on one side of the street.
         drives = [struct.unpack_from("<3f", data, k)[1:] for k in range(0, len(data), 40) if struct.unpack_from("<f", data, k)[0] == R.garage_door]
@@ -399,7 +424,7 @@ for column, row in TILES:
                 o = r[4]+.75
                 x, z = r[0]+ux*t-uz*o*side, r[1]+uz*t+ux*o*side
                 others = [q for q in kerb if q[8] != r[8] and q[4] > 1]
-                if not free(x, z, None) or any(apart(x, z, q) < q[4]+6 for q in others) or any(apart(x, z, q) < 3 for q in ways): continue
+                if not holds(x, z) or not free(x, z, None) or any(apart(x, z, q) < q[4]+6 for q in others) or any(apart(x, z, q) < 3 for q in ways): continue
                 if any(math.dist((x, z), d) < 7 for d in drives): continue
                 emit(R.parked_car, x, z, ux*side*-1, uz*side*-1, k*7+int(r[8])*3, 1)
     for ax, ay, bx, by, count, half, turn in details["solar"] if home else ():
@@ -440,9 +465,10 @@ for column, row in TILES:
     colours = {"Pharmacy":"#b3151d", "Bank":"#c00d0d", "Bakery":"#6a3b1f", "Café":"#5a3524", "Supermarket":"#184a86", "Post office":"#d9a800",
                "Restaurant":"#5c2626", "Takeaway":"#22653a", "Ice cream":"#a83b6b", "Museum":"#46586a"}
     for p in shops:
-        if away(*local(p["x"], p["y"])) >= 215: continue
+        if away(*local(p["x"], p["y"])) >= HALF+10: continue
         spot = nearest(p)
-        if spot is None or spot[0] > 25 or len(cells) == 64: continue
+        if spot is None or spot[0] > 25 or not holds(*spot[1:3]): continue
+        if len(cells) == 64: raise ValueError("The sign atlas is full")
         k = len(cells)
         emit(R.shop, *spot[1:5], k, spot[5])
         name = p["name"]

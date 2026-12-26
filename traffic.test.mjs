@@ -1,5 +1,6 @@
 // Follows every car through the compiled engine. Cars may only enter or leave at the
 // edge of the model or below ground on the garage ramp, and must never overlap.
+// Riders and walkers may only enter or leave at the edge.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
@@ -35,13 +36,18 @@ for(let i=0;i<6000;i++){
 const close=new Map, riders=e.blood_alloc(size*4,16), walkers=e.blood_alloc(size*4,16)
 const people=(call,at,from,to,t)=>{
   const n=call(at,size,t), f=new Float32Array(e.memory.buffer,at,n*8), list=[]
-  for(let i=0;i<n*8;i+=8) if(f[i+6]>=from && f[i+6]<to) list.push({x:f[i],z:f[i+2]})
+  for(let i=0;i<n*8;i+=8) if(f[i+6]>=from && f[i+6]<to) list.push({x:f[i],z:f[i+2],seed:f[i+6]})
   return list
 }
-let passing=0
+const lost=new Map
+let passing=0, earlier=null
 for(let i=0;i<3600;i++){
   const t=i*.1, {cars}=span(t), all=[...people(e.bikes,riders,300,400,t),...people(e.people,walkers,60,99,t),...people(e.people,walkers,0,58,t)]
   passing=Math.max(passing,all.length)
+  // They too enter and leave only at the edge of the model.
+  if(earlier) for(const [from,to] of [[earlier,all],[all,earlier]]) for(const q of from)
+    if(inside(q) && !to.some(d=>d.seed===q.seed && Math.hypot(d.x-q.x,d.z-q.z)<.9)) note(lost,q,t)
+  earlier=all
   for(const q of all) for(const c of cars){
     const dx=q.x-c.x, dz=q.z-c.z
     if(c.y>-.5 && Math.abs(dx*c.u+dz*c.v)<2.5 && Math.abs(-dx*c.v+dz*c.u)<1.25) note(close,q,t)
@@ -65,6 +71,7 @@ console.log('Traffic: up to',most,'cars,',peak,'of',size,'floats')
 assert.deepEqual(list(jumps),[],'cars appear or vanish in view')
 assert.deepEqual(list(crashes),[],'cars overlap')
 console.log('Paths: up to',passing,'riders and walkers')
+assert.deepEqual(list(lost),[],'someone on a path appears or vanishes in view')
 assert.deepEqual(list(close),[],'someone on a path is run over')
 console.log('Parked:',still.length,'cars')
 assert.deepEqual(list(scraped),[],'a car drives through a parked one')

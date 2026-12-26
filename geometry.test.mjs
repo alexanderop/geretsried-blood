@@ -54,6 +54,16 @@ for(const {at:[column,row],data} of tiles){
     note(name+'view '+action,state,state[1])
   }
 }
+// The overview of the whole map, by day and with the low sun of dusk.
+const across=tiles.map(t=>t.at[0]*size), down=tiles.map(t=>t.at[1]*size)
+const sky=allocate((size*2)**2/4*(Math.max(...across)-Math.min(...across)+size)*(Math.max(...down)-Math.min(...down)+size)/size**2)
+const whole=view(state)
+for(const mode of [0,1]){
+  whole.fill(0)
+  whole[46]=Math.min(...across)-size/2;whole[47]=Math.min(...down)-size/2;whole[49]=Math.max(...across)+size/2;whole[50]=Math.max(...down)+size/2
+  e.view(...state,...bytes(sky),1.6,0,0,1,0,mode)
+  note('whole map view '+mode,state,state[1])
+}
 for(let kind=0;kind<=34;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows)*8)
 note('blooms',rows,e.blooms(...rows)*8)

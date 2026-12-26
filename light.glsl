@@ -62,7 +62,8 @@ float shadowed(vec3 light,vec3 n){
     float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     mat2 r=mat2(cos(a),sin(a),-sin(a),cos(a));
     float slope=1.-clamp(dot(n,sunward()),0.,1.);
-    float bias=reach*(1.7e-6+4.2e-6*slope)+.00006, wide=max(.00042,.085/reach), sum=0.;
+    // Same distance in metres however deep the shadow map is, see frame() in engine.blood.
+    float bias=(reach*(1.7e-6+4.2e-6*slope)+.00006)*600.*length(vec3(sun[0].z,sun[1].z,sun[2].z)), wide=max(.00042,.085/reach), sum=0.;
     for(int i=0;i<8;i++){
         float t=(float(i)+.5)*.125;
         vec2 o=r*vec2(cos(float(i)*2.39996),sin(float(i)*2.39996))*sqrt(t)*wide;

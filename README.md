@@ -25,9 +25,9 @@ motion starts paused and replaces flights and fades with cuts.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model consists of 440 m square tiles with flattened ground, the first centred near the Rathaus.
+- The model consists of nine 440 m square tiles with flattened ground, 1320 × 1320 m in all, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
-  Buildings that cross the edge are cut open there, like a section model. Facades, colors,
+  Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars follow closed
   routes and enter or leave only at the map edge or on the garage ramp.
   `traffic.test.mjs` checks that for ten simulated minutes, along with overlaps.
@@ -64,13 +64,22 @@ east and south. The town snapshot already covers all of Geretsried.
 |---|---|---|
 | 0,0 | Rathaus, Karl-Lederer-Platz, B11 junction | `district.bin`, `aerial.jpg` |
 | 1,0 | Homes around Böhmerwaldstraße, east of the centre | `tiles/1_0.bin`, `tiles/1_0.jpg` |
+| -1,-1 | B11 north of the centre, meadows, first houses of Gartenberg, forest | `tiles/-1_-1.*` |
+| 0,-1 | Homes and workshops along Graslitzer Straße and Egerlandstraße | `tiles/0_-1.*` |
+| 1,-1 | Homes, halls and the large blocks of flats in the north-east | `tiles/1_-1.*` |
+| -1,0 | Forest west of the B11, sports ground | `tiles/-1_0.*` |
+| -1,1 | Forest, one hut | `tiles/-1_1.*` |
+| 0,1 | Fields and meadows south of the car park, no houses | `tiles/0_1.*` |
+| 1,1 | Fields, the bend of the B11, homes and a school in the south-east | `tiles/1_1.*` |
 
-To add a tile, for example 1,1:
+Each tile also has a ground map, `tiles/ground_*.webp`. The nine tiles hold 1,953 surveyed buildings, counting those cut at the edge.
 
-1. `python3 tools/tile.py 1 1` downloads the aerial photo and the mapped paths.
-2. Add `[1, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
+To add a tile, for example 2,1:
+
+1. `python3 tools/tile.py 2 1` downloads the aerial photo and the mapped paths.
+2. Add `[2, 1]` to `tiles` in `names.json`, then run `python3 names.py && python3 crop.py`.
 3. `sh build.sh && uv run --with pillow --with numpy --with scipy python tools/ground.py` maps the ground,
-   then `python3 tools/gardens.py 1 1 && python3 crop.py` adds hedges, fences and what stands in the gardens.
+   then `python3 tools/gardens.py 2 1 && python3 crop.py` adds hedges, fences and what stands in the gardens.
 4. Extend the routes in `engine/traffic.blood` to the new edge, so that no car
    ends in view. `traffic.test.mjs` checks this.
 5. Run `sh build.sh && node geometry.test.mjs --update`, then `pnpm check`.
@@ -79,8 +88,19 @@ The website shows the centre first and then loads the other tiles listed in `til
 A tile that fails to load is left out. `Geretsried.html` contains the centre only.
 Ground is flat everywhere, although the survey includes heights.
 
+Neighbouring tiles must agree along their border. `crop.py` therefore looks at a whole house on
+both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
+strip of its neighbours. After adding a tile, also do the ground maps of the tiles beside it again.
+
 In tiles other than 0,0 the buildings, roofs, roads, trees and paths are surveyed or mapped.
-Plaster colours, windows, doors, balconies, fences, parked cars and traffic are invented by rule.
+Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
+street lamps and traffic are invented by rule. This also goes for the lamps along the B11 outside the town and for schools
+and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
+has, and the forest floor is drawn as grass.
+
+Cars and riders use only the routes that already led through the centre and Böhmerwaldstraße, now
+drawn on along mapped roads and the cycle path beside the B11 to the edge of the map. Speeds and
+entry times are invented. All other new streets have parked cars but no traffic yet.
 
 - `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
 - `tools/tile.py` downloads what a new tile needs.
@@ -110,6 +130,8 @@ From above the ground shows the aerial photo. Close up its 20 cm pixels are too 
 and shadows in it look wrong. There `city.frag` draws clean materials instead (`underfoot()`), and
 `ground.webp` says which: red lawn, green gravel or soil, blue slabs, black asphalt or concrete.
 `tools/ground.py` derives this map from the photo and cuts out everything the engine builds.
+Large pale areas far from houses count as fields. They are marked as loose ground, and `city.frag`
+gives them the colours of the photo.
 It can mistake one surface for another, mostly below trees. Run it again when roads or houses change.
 
 `grass.vert` spreads blades over the lawns near the camera. Trees within 70 m get finer foliage.
@@ -163,7 +185,7 @@ describes how the three water carriers are arranged. Their geometry and position
 are approximate. The [Rathaus reference photograph](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/rathaus-umbau-in-geretsried-mehr-arbeitsplaetze-und-ein-modernes-arbeitsumfeld-93660492.html)
 informed the custom tower drawing and shutters. The clock advances one simulated minute every two seconds from the selected lighting preset.
 
-The aerial ground and roof textures are 440 m crops of
+The aerial ground and roof textures of all nine tiles are 440 m crops of
 [Bavarian DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb),
 © Bayerische Vermessungsverwaltung, CC BY 4.0, 20 cm per pixel, converted to JPEG and
 relit in the shader. Shadows and vehicles in the photograph can be visible underneath
@@ -177,6 +199,7 @@ Pillow. The normal build does not.
 | File | Made by | Source |
 |---|---|---|
 | `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
+| `tiles/*.jpg` | `tools/tile.py` | DOP20 from the [map service](https://geoservices.bayern.de/od/wms/dop/v1/dop20) of the Bayerische Vermessungsverwaltung, read on 25 and 26 December 2026 |
 | `ground.webp`, `tiles/ground_*.webp` | `tools/ground.py` | Derived from the DOP20 photos and the engine's own mesh |
 | `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |
 | `sky.jpg` | `tools/materials.py` | Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), in `sky/` |
@@ -251,20 +274,20 @@ The photographs and plans are references only. None are bundled.
 
 ## Foot and cycle paths
 
-`src/data/towns/geretsried-paths.json` holds 63 foot and cycle paths, tracks and steps from
-OpenStreetMap, read on 25 December 2026. `crop.py` turns them into strips of asphalt,
+`src/data/towns/geretsried-paths.json` holds 143 foot and cycle paths, tracks and steps from
+OpenStreetMap, read on 25 and 26 December 2026. `crop.py` turns them into strips of asphalt,
 slabs or gravel. Underpasses are left out. Path widths are estimates.
 
 The path beside the B11 follows a
 [Street View image of September 2023](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87404,11.46440&heading=300&pitch=-5):
 pale asphalt between grass strips, a clipped hedge and fence, guard rails on both sides
-of the road and lamps behind the path. Slab pavements with granite kerbs follow
+of the road and lamps behind the path. Where the rails end in the north is a guess. Slab pavements with granite kerbs follow
 [Graslitzer Straße](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.87505,11.46405&heading=235&pitch=-4).
 These images are references only. No Google imagery is stored in this repository.
 
 Pavements on other streets, chimney positions, the painted bicycles, hedge lengths and
 all riders and walkers are invented. `traffic.test.mjs` checks that nobody on a path
-meets a car.
+meets a car, or appears or vanishes within the map.
 
 ## Details from Street View and satellite images
 

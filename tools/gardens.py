@@ -19,6 +19,9 @@ photo = Image.open(root/tile["photo"]).convert("RGB")
 scale = photo.width/TILE
 small = photo.resize((TILE, TILE), Image.BOX)
 
+def here(x, z):
+    """Is a point on this tile, and clear of the outer edge of the map?"""
+    return max(abs(x-ox), abs(z-oz)) <= TILE/2 and all([round((x+a)/TILE), round((z+b)/TILE)] in names["tiles"] for a in (-4,4) for b in (-4,4))
 def lush(x, z):
     r, g, b = small.getpixel((min(TILE-1, max(0, int(x-ox+TILE/2))), min(TILE-1, max(0, int(z-oz+TILE/2)))))
     return g > r*1.02 and g > b*1.06
@@ -52,7 +55,7 @@ for n, r in enumerate(r for r in rows if r[0] == R.road and r[6] == 2 and r[5] >
             if kind and step % 2: continue
             o = half+2.35
             p = (a[0]+u*t-v*o*side, a[1]+v*t+u*o*side)
-            if max(abs(p[0]-ox), abs(p[1]-oz)) > TILE/2-4 or sum(lush(p[0]-v*k*side, p[1]+u*k*side) for k in (1,2,3,4.5,6)) < 2: continue
+            if not here(*p) or sum(lush(p[0]-v*k*side, p[1]+u*k*side) for k in (1,2,3,4.5,6)) < 2: continue
             if any(gap(p, c, d) < w+1.5 for c, d, w in roads if w): continue
             if any(gap(p, c, d) < w+.8 for c, d, w in paths) or any(gap(p, *f) < 1.3 for f in feet): continue
             if any(gap(p, q, (q[0]+f[0]*9, q[1]+f[1]*9)) < 1.9 for q, f in walls) or any(math.dist(p, c) < 3 for c in cars): continue
