@@ -4,7 +4,7 @@ import {ROOF_CELLS} from './mason.js'
 import {extent} from './extent.js'
 
 // Camera state after the two matrices, as listed in engine/camera.blood.
-const SLOTS={heading:32,pitch:33,distance:34,targetX:35,targetZ:36,idle:37,flying:38,west:46,north:47,span:48,east:49,south:50,
+const SLOTS={heading:32,pitch:33,distance:34,targetX:35,targetZ:36,idle:37,flying:38,goalX:42,goalZ:43,goalY:44,west:46,north:47,span:48,east:49,south:50,
   eyeX:51,eyeY:52,eyeZ:53,lift:54,near:55,far:56,column:57,row:58,middleX:59,middleZ:60,across:61,deep:62}
 
 // Heading of the overview in engine/camera.blood.
@@ -20,7 +20,7 @@ export async function startEngine(module,heights){
   }
   // Everything is allocated up front: growing the Wasm memory later would detach the views.
   const relief=allocate(heights.byteLength/4)
-  const lenses=allocate(65536), state=allocate(64), rows=allocate(65536), plan=allocate(256*1024), mould=allocate(9*24000)
+  const lenses=allocate(65536), state=allocate(80), rows=allocate(65536), plan=allocate(256*1024), mould=allocate(9*24000)
   // Roof heights of nine tiles around the camera, however large the map is.
   const grid=allocate(9*ROOF_CELLS**2/4)
   const bytes=([ptr,length])=>[ptr,length*4]
@@ -34,6 +34,8 @@ export async function startEngine(module,heights){
   const camera={view:matrices.subarray(0,16),sun:matrices.subarray(16,32),
     look:(aspect,dt,action,x,y,mode)=>e.view(...eyes,aspect,dt,action,x,y,mode),
     touch:(aspect,kind,x,y,u,v,mode)=>e.touch(...eyes,aspect,kind,x,y,u,v,mode),
+    // Starts a flight: x, z and height of the target above the ground, then heading, pitch and distance.
+    visit:(aspect,...view)=>e.visit(...state,...relief,aspect,...view),
     // Where the eye will be when the flight under way has landed.
     goal(){
       const [turn,pitch,distance,x,z,y]=matrices.subarray(39,45), flat=distance*Math.cos(pitch)

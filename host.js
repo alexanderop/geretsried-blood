@@ -10,6 +10,7 @@ import {createStream,fetchNear} from './host/stream.js'
 import {createRenderer} from './host/renderer.js'
 import {createControls} from './host/controls.js'
 import {$,createPanel} from './host/panel.js'
+import {createSearch} from './host/search.js'
 
 async function start(){
   if(!gl) throw Error('This model requires WebGL 2.')
@@ -28,6 +29,8 @@ async function start(){
   const renderer=createRenderer(programs,world,camera), {aspect}=renderer
 
   let last=0, time=0, pending=0, ready=false, arriving=true
+  // Where a link leads.
+  let aim=null
   // Frames since sample, and how sharp the picture is drawn.
   let frames=0, sample=0, sharpness=1, slow=0, steady=0, restored=0
   function request(){if(ready) pending ||= requestAnimationFrame(render);else setTimeout(world.work)}
@@ -39,10 +42,17 @@ async function start(){
     camera.touch(aspect(),kind,x,y,u,v,scene.mode)
     request()
   }
-  const fly=action=>{controls.stop();look(action,calm?1:0);if(calm) look(4,1)}
+  // goal is a camera action or a result of the search. Reduced motion jumps there.
+  function fly(goal){
+    controls.stop()
+    if(goal.view) camera.visit(aspect(),...goal.view)
+    else{search.leave();look(goal,calm?1:0)}
+    if(calm) look(4,1);else request()
+  }
   const flying=()=>camera.flying>0
   const controls=createControls({look,touch,request,aspect,calm})
   const panel=createPanel({fly,request,restart(){frames=0;sample=performance.now()},calm}), {scene}=panel
+  const search=createSearch({fly,camera,calm})
 
   function resize(){
     renderer.resize(sharpness)
@@ -57,8 +67,9 @@ async function start(){
     panel.step(step)
     controls.step(step)
     look(4,calm?1:0,0,scene.running||flying()?Math.max(step,flying()?.001:0):0)
+    search.step()
     // As long as nobody moves the camera, the first view is content with the centre.
-    stream.attend(arriving && !panel.place && camera.idle>0)
+    stream.attend(arriving && !aim && camera.idle>0)
     const busy=world.update(time,step)
     stream.report()
     const moment={time,running:scene.running}
@@ -89,6 +100,7 @@ async function start(){
     sample=now
     frames=0
   }
+  aim=panel.placeOf(location.hash) ?? await search.linked(location.hash)
   // The first picture shows the centre in detail. Without an answer for some seconds it starts with the bare ground.
   await Promise.race([stream.first(centre,kept),new Promise(done=>setTimeout(done,4000))])
   ready=true
@@ -97,15 +109,21 @@ async function start(){
   engine.limit(tiles.slice(0,1))
   look(0)
   engine.limit(tiles)
-  if(panel.place) fly(panel.place)
+  const head=goal=>goal.view?search.visit(goal):fly(goal)
+  if(aim) head(aim)
+  onhashchange=async()=>{
+    const goal=panel.placeOf(location.hash) ?? await search.linked(location.hash)
+    if(goal) head(goal)
+  }
   panel.play(scene.running)
 
   // The rest of the map comes in small versions, those near the centre first.
   stream.open()
   await stream.all
   // Nobody has touched the camera yet: step back to show the larger model.
-  if(!alone && !panel.place && camera.idle>0){panel.overview();if(!calm) camera.idle=1}
+  if(!alone && !aim && camera.idle>0){panel.overview();if(!calm) camera.idle=1}
   arriving=false
+  search.get()
   const [left,top,right,bottom]=bounds
   panel.size(right-left,bottom-top)
   // Outside checks wait for this number: the tiles on screen, once each of them has been tried.

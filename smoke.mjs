@@ -97,6 +97,99 @@ for(const width of [1440,390]){
  assert.equal(errors.length,0)
  await page.close()
 }
+// The search works without a mouse, by touch and without a network, and only offers what the file contains.
+const index=async name=>JSON.parse(await readFile(new URL('./'+name,import.meta.url)))
+const everywhere=await index('places.json'), central=await index('places.centre.json')
+// The label of a result stands on its target, which a flight brings to the middle of the picture.
+const landed=async(page,name,byLink=false)=>{
+ await page.waitForFunction(()=>{
+  const at=new DOMMatrix(getComputedStyle(document.querySelector('#label')).transform)
+  return !document.querySelector('#label').hidden && Math.abs(at.e-innerWidth/2)<3 && Math.abs(at.f-innerHeight/2)<3
+ },null,{timeout:8000})
+ assert.equal(await page.locator('#label b').textContent(),name)
+ if(!byLink) assert.equal(await page.evaluate(()=>document.activeElement.tagName),'CANVAS','After a flight the keys belong to the model again')
+}
+for(const width of [1440,390]){
+ const phone=width===390, height=phone?844:900
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:phone?2:1,hasTouch:phone,isMobile:phone,reducedMotion:'reduce'}), page=await context.newPage(), errors=[]
+ page.on('pageerror',e=>errors.push(e))
+ await page.goto(file)
+ await page.waitForFunction(()=>/triangles/.test(document.querySelector('#stats').textContent),null,{timeout:20000})
+ await context.setOffline(true)
+ await arrived(page)
+ const field=page.getByRole('combobox'), options=page.getByRole('option'), open=page.locator('#search'), strip=()=>page.screenshot({clip:{x:0,y:height-370,width,height:200}})
+ const active=()=>page.evaluate(()=>document.getElementById(document.activeElement.getAttribute('aria-activedescendant'))?.textContent)
+ // Keyboard: open, browse, move, leave, come back.
+ const still=await strip()
+ await open.press('Enter')
+ assert.ok(await field.evaluate(el=>el===document.activeElement),'Opening the search should start typing')
+ await page.getByRole('group',{name:'Districts'}).getByRole('option',{name:'Gartenberg'}).waitFor()
+ await page.keyboard.press('ArrowDown')
+ assert.match(await active(),/Gartenberg/)
+ await page.keyboard.press('ArrowDown')
+ assert.doesNotMatch(await active(),/^Gartenberg/)
+ await page.keyboard.type('wasd+-')
+ for(const key of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']) await page.keyboard.press(key)
+ await page.waitForTimeout(400)
+ assert.equal(await options.count(),0)
+ assert.match(await page.locator('#nothing').textContent(),/Nothing on this map/)
+ assert.match(await page.locator('#status').textContent(),/Nothing on this map/)
+ await page.keyboard.press('Enter')
+ assert.ok(await field.isVisible(),'Enter without a result does nothing')
+ assert.equal(await field.getAttribute('aria-expanded'),'false')
+ assert.ok(still.equals(await strip()),'Typing must not move the model')
+ await page.keyboard.press('Escape')
+ assert.ok(await field.isHidden())
+ assert.ok(await open.evaluate(el=>el===document.activeElement),'Escape should return to the button')
+ // Only what is in the file.
+ const outside=everywhere.places.find(p=>!central.places.some(q=>q[2]===p[2]) && !central.places.some(q=>q[0]===p[0]))
+ await open.press('Enter')
+ if(outside){
+  await field.fill(outside[0])
+  assert.equal(await options.filter({hasText:outside[1]}).count(),0,`${outside[0]} is not in the single file`)
+ }
+ // By keyboard to a street.
+ await field.fill('egerlandstr')
+ assert.match(await active(),/^Egerlandstraße/)
+ assert.match(await page.locator('#status').textContent(),/\d+ results/)
+ await page.screenshot({path:'/tmp/isar-search-'+width+'.png'})
+ await page.keyboard.press('Enter')
+ await landed(page,'Egerlandstraße')
+ assert.ok(await field.isHidden())
+ assert.ok(!still.equals(await strip()),'Reduced motion should jump to the street')
+ assert.equal(await page.evaluate(()=>location.hash),'#street=egerlandstrasse')
+ // By touch or mouse to a place.
+ const tap=target=>phone?target.tap():target.click()
+ await tap(open)
+ await field.fill('edeka')
+ const box=await page.locator('#finder').boundingBox(), row=await options.first().boundingBox()
+ assert.ok(box.x>=0 && box.x+box.width<=width && box.y>=0)
+ assert.ok(row.height>=44)
+ if(phone){
+  await field.fill('a')
+  const full=await page.locator('#finder').boundingBox()
+  assert.ok(full.y+full.height<height-390,'The keyboard of a phone must not hide the results')
+  for(const one of ['#query','#close']) assert.ok((await page.locator(one).boundingBox()).height>=44)
+  await field.fill('edeka')
+ }
+ await tap(options.first())
+ await landed(page,'Edeka')
+ if(phone){const {width:w,height:h}=await open.boundingBox();assert.ok(w>=44 && h>=44)}
+ await page.screenshot({path:'/tmp/isar-found-'+width+'.png'})
+ // The buttons leave the result, and a link leads back to it.
+ await page.getByRole('button',{name:'Rathaus',exact:true}).click()
+ assert.equal(await page.evaluate(()=>location.hash),'')
+ assert.ok(await page.locator('#label').isHidden())
+ await page.goto(file+'#place=edeka')
+ await page.reload()
+ await landed(page,'Edeka',true)
+ await page.goto(file+'#place=nowhere')
+ await page.reload()
+ await page.waitForFunction(()=>/triangles/.test(document.querySelector('#stats').textContent),null,{timeout:20000})
+ assert.equal(errors.length,0)
+ await context.close()
+ console.log('Search',width)
+}
 // The website shows the whole map and loads detail where the camera is.
 if(!process.argv[2]){
  const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}, asked=[]
@@ -175,6 +268,22 @@ if(!process.argv[2]){
    await page.waitForTimeout(4200)
    await arrived(page)
    assert.ok(await triangles()>far*2,'Detail should return close up')
+   // A long flight to the far side of the map, by the search.
+   const corner=[...everywhere.places].sort((a,b)=>Math.hypot(b[3],b[4])-Math.hypot(a[3],a[4]))[0]
+   await page.locator('#search').click()
+   await page.getByRole('combobox').fill(corner[0])
+   await page.getByRole('option').filter({hasText:corner[1]}).first().waitFor()
+   await page.evaluate(()=>{slowest=0;window.drawn=0;const count=()=>{drawn++;requestAnimationFrame(count)};requestAnimationFrame(count)})
+   const start=Date.now()
+   await page.getByRole('option').filter({hasText:corner[1]}).first().click()
+   await landed(page,corner[0])
+   const lasted=(Date.now()-start)/1000, [frames,worst]=await page.evaluate(()=>[drawn,slowest])
+   console.log('Search',width,corner[0],'in',lasted.toFixed(1),'s,',Math.round(frames/lasted),'FPS, slowest frame',Math.round(worst),'ms')
+   assert.ok(lasted>1 && lasted<7,'A long flight should take a few seconds')
+   assert.ok(worst<120,`A frame of the flight took ${worst} ms`)
+   await arrived(page)
+   assert.ok(await triangles()>far,'The place should have its detail')
+   await page.screenshot({path:'/tmp/isar-far-'+width+'.png'})
    // Far away the detail is taken from memory again.
    await page.getByRole('button',{name:'Overview',exact:true}).click()
    await page.waitForTimeout(5200)

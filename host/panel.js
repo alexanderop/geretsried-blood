@@ -45,7 +45,7 @@ export function createPanel({fly,request,restart,calm}){
   $('#reset').onclick=()=>fly(OVERVIEW)
   $('.hint').textContent=coarse?'Drag to move · Pinch to zoom · Twist to turn':'Scroll to zoom · Drag to move · Right-drag to turn · Double-click to fly closer'
   return {
-    scene,play,place:PLACES[location.hash],
+    scene,play,placeOf:link=>PLACES[link],
     overview:()=>fly(OVERVIEW),
     // The day and night cycle changes the lighting every 26 seconds.
     step(seconds){if(cycling && scene.running && (since+=seconds)>26) setMode((scene.mode+1)%3)},

@@ -11,7 +11,8 @@ exhibitions. Scroll, pinch or use +/- to zoom towards the pointer, from the whol
 down to a single person. Drag or use W A S D to move. Drag with the right button, with
 Shift, or use the arrow keys to turn and tilt. Double-click to fly closer. On a touch
 screen, pinch to zoom, twist to turn and slide two fingers to tilt. The buttons fly to
-the Rathaus, the market and the B11 junction. The half-moon button runs a day and
+the Rathaus, the market and the B11 junction. The magnifying glass finds districts, streets
+and places (see [Search](#search)). The half-moon button runs a day and
 night cycle of 26 seconds per lighting. Pause freezes traffic and people. Reduced
 motion starts paused and replaces flights and fades with cuts.
 
@@ -49,7 +50,7 @@ pnpm check
 ```
 
 The check runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
-offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic and visits every flight, control and lighting at desktop and phone widths.
+offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic, tests the search and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 ## Growing the map
@@ -106,6 +107,7 @@ The survey saw the crowns of trees. Where that puts a trunk in the middle of a s
 moves it to the edge.
 
 - `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
+- `places.py` writes the search index for `crop.py`, see [Search](#search).
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
   `tools/roads.py` downloads the streets of the whole town.
 - `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
@@ -120,18 +122,46 @@ moves it to the edge.
 - `engine/details.blood` owns doors, balconies, street furniture, solar rows, dormers, the
   water basin and the paving bands of the new centre.
 - `engine/relief.blood` owns the ground heights and puts everything on them.
-- `engine/camera.blood` owns the camera, flights and clearance over roofs and slopes.
+- `engine/camera.blood` owns the camera, flights and clearance over roofs and slopes. A long flight rises, travels and descends;
+  over 6 km it takes five seconds. A short one stays low.
 - `laeden.svg` holds the shop names. `crop.py` generates it from the place index.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
 - `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `world.js` owns the
   tiles and everything on them, `levels.js` the detail for each distance, `renderer.js` the drawing passes, `controls.js`
-  mouse, touch and keys, and `panel.js` the buttons. `gpu.js` holds WebGL helpers.
+  mouse, touch and keys, `panel.js` the buttons, `search.js` the search field and `find.js` what matches. `gpu.js` holds WebGL helpers.
 - The page runs two copies of the engine. `engine.js` owns the one for camera and traffic, `mason.js` the one that builds
   tiles. `crew.js` runs the second in a worker, or on the page itself in `Geretsried.html`. `far.js` reads distant versions.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
   modules into one scope: use plain named imports, and give top-level names only once.
+
+## Search
+
+Type a street, a place, a kind of place or an address, or pick a district from the list. Upper and lower case, ä, ae or a,
+ß or ss, Straße or str., hyphens, spaces and small slips make no difference. Kinds are found in English and German. Arrow keys
+choose, Enter flies there, Escape closes. The address bar then holds a link to the result, such as
+[#street=fasanenweg](https://alexanderop.github.io/geretsried-blood/#street=fasanenweg), `#place=edeka` or `#district=gartenberg`.
+
+`crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
+A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
+three rivers. The nine tiles hold one of them, Gartenberg, with 35 streets and 115 places.
+
+| File | Contents | Size, compressed |
+|---|---|---|
+| `places.json` | The whole map, loaded after the first view | 5 KB, about 20 KB for the whole town |
+| `places.centre.json` | The centre alone, inside `Geretsried.html` | 2 KB |
+
+`places.py` also chooses the view of each result. It tries several directions and takes one where no house or tree stands in the
+way. A shop is seen from the wall with its sign, a church or school as a whole, a street along its length. In narrow yards a roof can still cover a part.
+
+- Street names come from `geretsried-roads.json`. Squares and tracks that are missing there, such as Johannisplatz and Am Forst, come from
+  labels of the town map. Only single points of them are known, so their middle is approximate.
+- Places, kinds and addresses are from OpenStreetMap, read on 23 December 2026. There are no single house numbers: with a number the
+  search finds the street and the places at that address.
+- Where two streets share a name, the nearest district name tells them apart. The data has no district borders.
+
+`find.test.mjs` tests matching, order and both files.
 
 ## Traffic
 

@@ -12,7 +12,7 @@ const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,cou
 const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
-const state=allocate(64), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
+const state=allocate(80), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const heights=readFileSync(at('heights.bin')), relief=allocate(heights.length/4)
 new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
 const now={}, seen=new Set
@@ -86,7 +86,9 @@ for(const {at:[column,row],data,far,distant,look} of tiles){
   for(const action of [0,5,6,7,11]){
     e.view(...state,...bytes(grid),...relief,1.6,0,action,1,0,0)
     e.view(...state,...bytes(grid),...relief,1.6,1,4,1,0,0)
-    note(name+'view '+action,state,state[1])
+    // The slots after these only say where a long flight began.
+    view(state)[63]=0
+    note(name+'view '+action,state,64)
   }
 }
 // The overview of the whole map, by day and with the low sun of dusk.
@@ -97,7 +99,7 @@ for(const mode of [0,1]){
   view(grid).fill(0)
   whole[46]=Math.min(...across)-size/2;whole[47]=Math.min(...down)-size/2;whole[49]=Math.max(...across)+size/2;whole[50]=Math.max(...down)+size/2
   e.view(...state,...bytes(grid),...relief,1.6,0,0,1,0,mode)
-  note('whole map view '+mode,state,state[1])
+  note('whole map view '+mode,state,64)
 }
 for(let kind=0;kind<=38;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows,...relief)*8)

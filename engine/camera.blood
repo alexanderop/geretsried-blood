@@ -5,7 +5,9 @@ namespace isar
 // 35, 36 and 45 target x, z and height as in relief.blood, 37 idle turn, 38 flying, 39..45 flight goal,
 // 46, 47, 49, 50 west, north, east and south edge of the loaded tiles, 48 shadow span, 51..53 eye x, y, z, 54 extra pitch over roofs, 55 near, 56 far,
 // 57 and 58 column and row of the tile in the middle of the roof grid, 59 and 60 middle of the overview, 61 and 62
-// width and depth of the tiles as seen from there, divided by those of one tile. Without them the overview shows the whole rectangle.
+// width and depth of the tiles as seen from there, divided by those of one tile. Without them the overview shows the whole rectangle,
+// 63 how much of a long flight is done, 64..70 where it began: heading, pitch, distance, target x, z and height.
+// 38 is 1 on a short flight and 2 on a long one.
 fn focal() -> f32 { 3.7320508 }
 fn area(mut s:[f32],west:f32,north:f32,east:f32,south:f32) {
     s[46] = west
@@ -159,8 +161,47 @@ fn fly(mut s:[f32],relief:[f32],heading:f32,pitch:f32,distance:f32,x:f32,z:f32,h
     s[42] = x
     s[43] = z
     s[44] = height(relief,x,z)+h
-    s[38] = 1.0
+    s[38] = if travel(s) > 1.5*(s[34]+distance) { 2.0 } else { 1.0 }
     s[37] = 0.0
+    s[63] = 0.0
+    for j in 0..5 { s[64+j] = s[32+j] }
+    s[69] = s[45]
+}
+// Metres of ground between the target and where the flight ends.
+fn travel(s:[f32]) -> f32 { ((s[42]-s[35])*(s[42]-s[35])+(s[43]-s[36])*(s[43]-s[36])).sqrt() }
+fn rising(x:f32) -> f32 { (x.exp()-(-x).exp())*0.5 }
+fn hanging(x:f32) -> f32 { (x.exp()+(-x).exp())*0.5 }
+// Where a zoom has to begin or end so that it fits the travel, see sweep().
+fn onset(b:f32) -> f32 {
+    let r = (b.abs()+(b*b+1.0).sqrt()).ln()
+    if b > 0.0 { -r } else { r }
+}
+// A flight that would go straight through the town at low height rises, travels and descends instead. The ground
+// passes at the same pace on the screen all the way (van Wijk and Nuij, Smooth and efficient zooming and panning).
+// It takes 3 seconds over 400 m and 5 over 6 km.
+fn sweep(mut s:[f32],dt:f32,skip:bool) {
+    let u = ((s[42]-s[67])*(s[42]-s[67])+(s[43]-s[68])*(s[43]-s[68])).sqrt()
+    let a = s[66]
+    let b = s[41]
+    let start = onset((b*b-a*a+u*u)/(2.0*a*u))
+    let length = onset((b*b-a*a-u*u)/(2.0*b*u))-start
+    s[63] += dt/(1.6+0.35*length)
+    if skip || s[63] >= 1.0 {
+        for j in 0..5 { s[32+j] = s[39+j] }
+        s[45] = s[44]
+        s[38] = 0.0
+        return
+    }
+    let t = s[63]*s[63]*(3.0-2.0*s[63])
+    let r = start+length*t
+    let along = (a*(hanging(start)*rising(r)/hanging(r)-rising(start))/u).max(0.0).min(1.0)
+    s[34] = a*hanging(start)/hanging(r)
+    s[32] = s[64]+(s[39]-s[64])*t
+    // Looks down more steeply on the way, where the houses are closest to the lens.
+    s[33] = s[65]+(s[40]-s[65])*t+1.2*t*(1.0-t)
+    s[35] = s[67]+(s[42]-s[67])*along
+    s[36] = s[68]+(s[43]-s[68])*along
+    s[45] = s[69]+(s[44]-s[69])*along
 }
 
 // 0 start, 1 turn by dx, dy, 4 advance by dt, 5 Rathaus, 6 market, 7 whole model,
@@ -188,7 +229,7 @@ pub fn view(mut s:[f32],grid:[u8],relief:[f32],aspect:f32,dt:f32,action:i32,dx:f
     if action == 6 { fly(mut s,relief,-0.69,0.40,68.0*narrow,80.0,-47.0,0.0) }
     if action == 7 { fly(mut s,relief,0.62,0.70,overview(s,aspect),if s[61] > 0.0 { s[59] } else { (s[46]+s[49])*0.5 },if s[61] > 0.0 { s[60] } else { (s[47]+s[50])*0.5 },0.0) }
     if action == 11 { fly(mut s,relief,-0.75,0.40,96.0*narrow,8.0,66.0,0.0) }
-    if s[38] > 0.0 && action >= 4 {
+    if s[38] > 1.0 && action >= 4 { sweep(mut s,dt,dx > 0.0) } else if s[38] > 0.0 && action >= 4 {
         let blend:f32 = if dx > 0.0 { 1.0 } else { (dt*2.6).min(1.0) }
         // Distance eases on a log scale, so near and far feel equally fast.
         s[34] = s[34]*(((s[41]/s[34]).ln()*blend).exp())
@@ -201,6 +242,12 @@ pub fn view(mut s:[f32],grid:[u8],relief:[f32],aspect:f32,dt:f32,action:i32,dx:f
     }
     if action == 4 { s[32] += dt*0.035*s[37] }
     settle(mut s,grid,relief,aspect,dt,mode)
+}
+// Flies to a place of the search: x, z and the height of the target above the ground, then the view of it.
+@export("visit")
+pub fn visit(mut s:[f32],relief:[f32],aspect:f32,x:f32,z:f32,h:f32,heading:f32,pitch:f32,distance:f32) {
+    let narrow = 1.0/aspect.min(1.0).max(0.5)
+    fly(mut s,relief,heading,pitch,(distance*narrow).max(nearest()).min(overview(s,aspect)),x.max(s[46]+5.0).min(s[49]-5.0),z.max(s[47]+5.0).min(s[50]-5.0),h)
 }
 // kind 0 drags the point under (x, y) to (u, v), 1 scales the distance by u around
 // the point under (x, y), 2 flies towards that point.
@@ -273,7 +320,7 @@ pub fn roofs(src:[f32],mut grid:[u8],relief:[f32],column:i32,row:i32) {
 fn plain() -> [f32; 10] { [-1000.0,-1000.0,2000.0,2.0,0.0,0.0,0.0,0.0,0.0,0.0] }
 test "zooming keeps the ground under the pointer and dragging follows it" {
     let grid = [0u8; 774400]
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
@@ -295,7 +342,7 @@ test "the camera rises over a roof in its way" {
     let n:u64 = 0
     quad(mut house,mut n,p(-60.0,20.0,-30.0),p(-8.0,20.0,-30.0),p(-8.0,20.0,30.0),p(-60.0,20.0,30.0),REC_ROOF+0.2)
     level(mut house,0,n,0.0)
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     roofs(house,mut grid,relief,0,0)
@@ -309,7 +356,7 @@ test "the camera rises over a roof in its way" {
 }
 test "a second tile widens the overview and the limits" {
     let grid = [0u8; 1]
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     let relief = plain()
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
     let one = overview(s,1.6)
@@ -330,7 +377,7 @@ test "the roof grid knows the tiles around the camera and no others" {
     let relief = plain()
     // Tile 4,0 takes the second of the nine places, like tile 1,0.
     roofs(house,mut grid[774400..1548800],relief,4,0)
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     s[57] = 3.0
     assert roof(grid,relief,s,1850.0,0.0) == 20.0 && roof(grid,relief,s,1800.0,0.0) == 0.0
     s[57] = 0.0
@@ -339,7 +386,7 @@ test "the roof grid knows the tiles around the camera and no others" {
 test "on a wide map everything stays in front of the far plane and the sun map covers the target" {
     let grid = [0u8; 1]
     let relief = plain()
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     area(mut s,-4620.0,-3300.0,4180.0,3740.0)
     view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
     for distance in [60.0f32,1000.0,4000.0,20000.0] {
@@ -353,7 +400,7 @@ test "on a wide map everything stays in front of the far plane and the sun map c
     }
 }
 test "the overview is closer when the corners of the map are empty" {
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     let relief = plain()
     area(mut s,-660.0,-660.0,660.0,660.0)
     let whole = overview(s,1.6)
@@ -367,7 +414,7 @@ test "the overview is closer when the corners of the map are empty" {
 }
 test "a slope stays under the pointer while zooming and dragging" {
     let grid = [0u8; 774400]
-    let s = [0.0f32; 64]
+    let s = [0.0f32; 80]
     // Rises to the east by a quarter, 110 m from edge to edge.
     let relief:[f32; 10] = [-400.0,-400.0,800.0,2.0,-100.0,100.0,-100.0,100.0,-100.0,100.0]
     area(mut s,-HALF_TILE,-HALF_TILE,HALF_TILE,HALF_TILE)
@@ -394,4 +441,41 @@ test "a slope stays under the pointer while zooming and dragging" {
         view(mut s,grid,relief,1.6,1.0,4,1.0,0.0,0)
         assert (s[45]-height(relief,s[35],s[36])).abs() < 0.1
     }
+}
+test "a long flight rises over the town and lands exactly, a short one stays low" {
+    let grid = [0u8; 1]
+    let relief = plain()
+    let s = [0.0f32; 80]
+    area(mut s,-4620.0,-3300.0,4180.0,3740.0)
+    view(mut s,grid,relief,1.6,0.0,0,0.0,0.0,0)
+    visit(mut s,relief,1.6,-3000.0,2000.0,3.0,0.4,0.42,64.0)
+    view(mut s,grid,relief,1.6,0.0,4,1.0,0.0,0)
+    assert s[38] == 0.0 && (s[34]-64.0).abs() < 0.01
+    for goal in [-2500.0f32,3000.0] {
+        let from = s[35]
+        visit(mut s,relief,1.6,goal,1500.0,3.0,0.9,0.42,64.0)
+        assert s[38] == 2.0
+        let highest:f32 = 0.0
+        let frames:u64 = 0
+        let x = s[35]
+        while s[38] > 0.0 && frames < 1000 {
+            let old = s[34]
+            view(mut s,grid,relief,1.6,0.0166667,4,0.0,0.0,0)
+            highest = highest.max(s[34])
+            // Never faster over the ground than fits the height, and never back.
+            assert (s[35]-x).abs() < (s[34]+old)*0.12+0.1 && (goal-x)*(goal-from) >= -0.1
+            x = s[35]
+            frames += 1
+        }
+        assert s[35] == goal && s[36] == 1500.0 && s[34] == 64.0 && s[33] == 0.42
+        assert highest > (goal-from).abs()*0.4 && highest < (goal-from).abs()*0.8
+        assert frames > 150 && frames < 330
+    }
+    visit(mut s,relief,1.6,3080.0,1540.0,0.0,0.9,0.42,64.0)
+    assert s[38] == 1.0
+    for k in 0..300 {
+        view(mut s,grid,relief,1.6,0.0166667,4,0.0,0.0,0)
+        assert s[34] < 70.0
+    }
+    assert s[38] == 0.0
 }
