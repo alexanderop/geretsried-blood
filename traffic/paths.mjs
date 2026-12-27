@@ -167,7 +167,7 @@ export function footpaths(stands){
     return way && {steps:way,returns:true}
   }
   function track({steps,returns,stays},rides,speed){
-    const lines=[], one=list=>{
+    const one=list=>{
       const points=[], offsets=[]
       for(const [e,forward] of list){
         const d=keep(e,forward,rides)

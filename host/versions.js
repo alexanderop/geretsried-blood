@@ -3,7 +3,7 @@
 import {gl,store,plain,raster,decoded,upload} from './gpu.js'
 import {Pile} from './levels.js'
 import {discard} from './tiles.js'
-import {photoLevel} from './photos.js'
+import {photoLevel} from './sharpness.js'
 
 const make=makers=>makers.map(one=>one())
 const ofKind=(rows,kind)=>{

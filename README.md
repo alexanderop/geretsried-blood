@@ -40,7 +40,7 @@ The repository includes its own Geretsried town snapshot and place index in
 `src/data/towns/`. No other checkout, network service or API key is needed
 to run the bundled map. The initial data came from isartal-3d at 3b28d17.
 
-Use Python 3, pnpm, Blood 0.0.25 and an LLVM-compatible wasm-ld (tested with
+Use Python 3, [uv](https://docs.astral.sh/uv/), pnpm, Blood 0.0.25 and an LLVM-compatible wasm-ld (tested with
 LLD 22.1.8 and 23.1.8). Set BLOOD_WASM_LD to the absolute linker path if needed.
 
 ```sh
@@ -49,9 +49,20 @@ pnpm exec playwright install chromium
 pnpm check
 ```
 
-The check runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
+The check lints the code, runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
 offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic, tests the search and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
+
+`pnpm lint` alone takes a few seconds. It fails on mistakes, on code that nothing uses, and on functions that are too large:
+
+| Language | Linter | Limit per function |
+|---|---|---|
+| JavaScript | oxlint, `.oxlintrc.json` | complexity 20, 80 lines |
+| Python | ruff, `ruff.toml`, and vulture for unused functions | complexity 10, 30 statements |
+| Blood | `blood lint`, every note counts | |
+
+Some older files have a higher limit of their own in the first two files. Lower it when one is split. `tools/lint.mjs` checks
+the notes of Blood, and that every export is imported somewhere. The first run downloads ruff and vulture.
 
 ## Growing the map
 
@@ -154,7 +165,7 @@ moves it to the edge.
   detail for each distance, `renderer.js` the drawing passes, `controls.js` mouse, touch and keys, `panel.js` the buttons,
   `search.js` the search field and `find.js` what matches. `gpu.js` holds WebGL helpers.
 - `world.js` puts together everything on the tiles. `tiles.js` holds the list of tiles and dissolves one version into the next, `versions.js` builds
-  the versions from their files, `photos.js` picks how sharp a photo is, `light.js` the light on the ground, `chores.js` spreads uploads over the
+  the versions from their files, `sharpness.js` picks how sharp a photo is, `light.js` the light on the ground, `chores.js` spreads uploads over the
   frames and `roofs.js` keeps the camera out of the houses. `meshes.js` lists the meshes that are drawn many times, `figures.js` reads the
   people, `still.js` sorts plants, parked cars and market goods by distance, and `moving.js` cars, people, bicycles and signals.
 - The versions of a tree are listed once, in `TREES` in `levels.js`. `meshes.js` says which mesh each species has for them.

@@ -3,10 +3,10 @@
 # Plaster tones: 0 white, 1 cream, 2 ochre, 3 pale green, 4 orange-yellow, 5 yellow, 6 beige panels.
 TONES = {5400:4, 5401:4, 5402:4, 7971:4, 7966:5, 5396:0, 5407:1, 5742:0, 5743:0, 5744:0, 5388:0, 5389:0, 6182:0, 5398:0, 5397:0,
          5735:6, 5736:6, 5738:6, 5740:6, 5737:1, 5739:1, 5741:1, 5641:2, 5483:0, 5505:1, 5486:1, 4678:0, 5672:0, 5673:0}
-TONES |= {i:6 for i in (5448,5449,5451,5453,5454,5455,5456,5457,5482)}
+TONES |= dict.fromkeys((5448,5449,5451,5453,5454,5455,5456,5457,5482), 6)
 # The gabled row on Egerlandstraße. centre.py gives it balconies.
 GABLED = 5461, 5655, 5656
-TONES |= {i:0 for i in GABLED}
+TONES |= dict.fromkeys(GABLED, 0)
 # Own patterns in city.frag: 0 PulsG, 1 C&A block, 2 Aldi block, 3 Sparkasse, 4 its side wing,
 # 5 red panels, 6 coloured strips, 7 corrugated metal, 8 the new block at Karl-Lederer-Platz 7.
 STYLES = {8148:0, 8149:0, 5439:1, 8152:2, 8150:3, 8178:4, 7582:5, 5753:6, 6204:7, 9001:8, 9002:8}

@@ -19,7 +19,7 @@ def survey_buildings(lines):
 
 def all_buildings():
     points, indices = read("buildingVertices",3), read("buildingIndices",1)
-    for number, ((nv,nt), (x,y,z)) in enumerate(zip(read("buildingCounts",2), read("buildingOrigins",3))):
+    for number, ((nv,nt), (x,y,_)) in enumerate(zip(read("buildingCounts",2), read("buildingOrigins",3))):
         pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(points) for _ in range(nv))]
         yield Building(number, pts, list(accumulate(next(indices)[0] for _ in range(nt*3))), [f(p[k] for p in pts) for k in (0,1) for f in (min,max)])
 

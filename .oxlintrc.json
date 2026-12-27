@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {"correctness": "error", "suspicious": "error"},
+  "plugins": ["eslint", "oxc", "unicorn", "import"],
+  "rules": {
+    "complexity": ["error", {"max": 20}],
+    "max-lines-per-function": ["error", {"max": 80}],
+    // These only fight the style of the code: short names are used again in small functions, and lists are sorted in place.
+    "no-shadow": "off",
+    "no-underscore-dangle": "off",
+    "consistent-function-scoping": "off",
+    "prefer-add-event-listener": "off",
+    "no-array-sort": "off",
+    "no-array-reverse": "off",
+    // A worker has no target origin.
+    "require-post-message-target-origin": "off"
+  },
+  // Older code that is larger. Lower these numbers when a file is split, never raise them.
+  "overrides": [
+    {"files": ["traffic/roads.mjs"], "rules": {"complexity": ["error", {"max": 96}], "max-lines-per-function": ["error", {"max": 260}]}},
+    {"files": ["traffic/paths.mjs"], "rules": {"max-lines-per-function": ["error", {"max": 200}]}},
+    {"files": ["traffic/homes.mjs"], "rules": {"complexity": ["error", {"max": 29}]}},
+    {"files": ["traffic/timetable.mjs"], "rules": {"complexity": ["error", {"max": 33}]}},
+    {"files": ["host/renderer.js"], "rules": {"max-lines-per-function": ["error", {"max": 260}]}},
+    {"files": ["host/search.js"], "rules": {"max-lines-per-function": ["error", {"max": 140}]}},
+    {"files": ["host/stream.js"], "rules": {"complexity": ["error", {"max": 24}]}},
+    {"files": ["host.js"], "rules": {"max-lines-per-function": ["error", {"max": 120}]}},
+    {"files": ["traffic.test.mjs"], "rules": {"complexity": ["error", {"max": 52}]}}
+  ]
+}

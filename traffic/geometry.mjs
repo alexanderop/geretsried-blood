@@ -1,5 +1,5 @@
 // Lines, curves and boxes on the plan. x points east, z south, so the right of a heading (u, v) is (-v, u).
-export const mix=(a,b,t)=>a+(b-a)*t
+const mix=(a,b,t)=>a+(b-a)*t
 export const far=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 export const clamp=(v,low,high)=>Math.min(high,Math.max(low,v))
 
@@ -49,7 +49,7 @@ export class Line{
     return best
   }
 }
-export function curve(a,b,c,d,count){
+function curve(a,b,c,d,count){
   const list=[]
   for(let i=0;i<=count;i++){
     const t=i/count, r=1-t, w=[r**3,3*r*r*t,3*r*t*t,t**3]

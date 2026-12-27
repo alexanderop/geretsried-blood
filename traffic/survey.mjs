@@ -4,14 +4,16 @@ import {readFileSync} from 'node:fs'
 import {Line,Shelf,far} from './geometry.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url))
 export const json=name=>JSON.parse(read(name))
-export const names=json('names.json'), tiles=json('tiles.json'), TILE=names.tile, R=names.records, HALF=TILE/2
+export const names=json('names.json'), tiles=json('tiles.json'), TILE=names.tile, HALF=TILE/2
+const R=names.records
 const own=new Set(tiles.map(t=>t.at.join()))
 export const tileOf=(x,z)=>[Math.floor((x+HALF)/TILE),Math.floor((z+HALF)/TILE)]
 // Is a point on the map, or within a few metres of it?
 export const onMap=(x,z,margin=0)=>(margin?[[-1,-1],[-1,1],[1,-1],[1,1]]:[[0,0]]).some(([a,b])=>own.has(tileOf(x+a*margin,z+b*margin).join()))
 export const local=([x,y])=>[x-54,253-y]
 
-export const drawn=[], posts=[], garages=[], paths=[]
+export const posts=[], garages=[], paths=[]
+const drawn=[]
 // Boxes: x, z, direction, half length, half width.
 export const solid=new Shelf
 const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))

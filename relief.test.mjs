@@ -8,7 +8,7 @@ e.__wasm_call_ctors?.()
 const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
 const fill=(block,bytes)=>{new Uint8Array(e.memory.buffer,block[0],bytes.length).set(bytes);return [block[0],bytes.length/4]}
-const names=JSON.parse(read('names.json')), {tile:size,materials:M,records:R}=names, tiles=JSON.parse(read('tiles.json'))
+const names=JSON.parse(read('names.json')), {tile:size,materials:M}=names, tiles=JSON.parse(read('tiles.json'))
 const file=read('heights.bin'), relief=fill(allocate(file.length/4),file)
 const ground=(x,z)=>e.altitude(...relief,x,z)
 

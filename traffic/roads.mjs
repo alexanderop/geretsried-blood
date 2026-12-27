@@ -1,7 +1,7 @@
 // The street network: lanes with a direction, and the turns between them. Streets, one-way rules,
 // speed limits, signs and turn restrictions come from OpenStreetMap (geretsried-roads.json), widths
 // from the drawn streets, and the lanes of the B11 junction from geretsried-lanes.json.
-import {Line,bend,shifted,rounded,far,clamp,touch} from './geometry.mjs'
+import {Line,bend,shifted,rounded,far,clamp} from './geometry.mjs'
 import {json,local,onMap,street,outside,solid,posts,dodged} from './survey.mjs'
 
 export const CAR=[2.08,.88], AXLES=1.3
@@ -110,8 +110,8 @@ export function network(){
     if(!s.once && Math.min(...halves)<1.9) continue
     const link=links++, middle=new Line(points)
     for(const [from,to] of pieces(middle,p=>onMap(...p,14),25<middle.length?25:.5)){
-      const whole=[from<.5,to>middle.length-.5], pick=middle.part(from,to), spans=new Line(pick)
-      const near=pick.map((p,i)=>{let k=0;points.forEach((q,j)=>{if(far(p,q)<far(p,points[k])) k=j});return k})
+      const whole=[from<.5,to>middle.length-.5], pick=middle.part(from,to)
+      const near=pick.map(p=>{let k=0;points.forEach((q,j)=>{if(far(p,q)<far(p,points[k])) k=j});return k})
       const pair=[]
       for(const way of s.once?[1]:[1,-1]){
         const line=way>0?pick:[...pick].reverse(), at=way>0?near:[...near].reverse()
@@ -136,7 +136,7 @@ export function network(){
           pair.push([lane,way,a,b,track.length])
         }
       }
-      for(const [lane,way,a,b,l] of pair) lane.twin=pair.find(([o,w,c,d])=>w!==way && Math.abs(l-d-a)<14 && Math.abs(l-c-b)<14)?.[0]
+      for(const [lane,way,a,b,l] of pair) lane.twin=pair.find(([,w,c,d])=>w!==way && Math.abs(l-d-a)<14 && Math.abs(l-c-b)<14)?.[0]
     }
   }
   // ---- The hand-made junction ----
@@ -156,7 +156,6 @@ export function network(){
     if(lane.from && only(arrivals,lane.from)){const p=over(line.at(0),[-u,-v]);if(p){lane.line=new Line([p,...lane.line.points]);lane.entry=true;lane.hits=lane.hits.map(h=>h+far(p,line.points[0]))}}
   }
   const joins=lanes.filter(l=>l.joins), leaves=lanes.filter(l=>l.leaves)
-  let knot=0
   for(const a of joins) for(const b of leaves){
     if(!a.hand && !b.hand) continue
     const p=a.line.at(a.line.length), q=b.line.at(0), u=a.line.way(a.line.length), v=b.line.way(0), ahead=(q[0]-p[0])*u[0]+(q[1]-p[1])*u[1], side=Math.abs((q[0]-p[0])*u[1]-(q[1]-p[1])*u[0])
@@ -194,7 +193,7 @@ export function network(){
   // between lists lanes too short to have a shape of their own.
   function turn(a,b,between=[]){
     const key=[a.id,...between.map(l=>l.id),b.id].join()
-    if(!cache.has(key)) cache.set(key,shape(a,b,between))
+    if(!cache.has(key)) cache.set(key,shape(a,b))
     return cache.get(key)
   }
   // How far the wheels leave the carriageway, summed up along a line.
@@ -208,7 +207,7 @@ export function network(){
     }
     return sum
   }
-  function shape(a,b,between){
+  function shape(a,b){
     const la=a.line.length, lb=b.line.length, most=[a.leaves||a.entry?la-1:la*.49,b.joins||b.exit?lb-1:lb*.49]
     const u=a.line.way(la), v=b.line.way(0), p=a.line.at(la), q=b.line.at(0), cross=u[0]*v[1]-u[1]*v[0], dot=u[0]*v[0]+u[1]*v[1], angle=Math.atan2(cross,dot), slight=Math.abs(angle)<.22
     let best=null

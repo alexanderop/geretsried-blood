@@ -28,7 +28,7 @@ def board(ahead,sub,left,right,bend):
     o+=f'<path d="M0 270V-60" stroke="{K}" stroke-width="42" fill="none"/><path d="M0-130L-58-50H58Z" fill="{K}"/>'
     o+=f'<path d="M-20 160H-150" stroke="{K}" stroke-width="{34 if bend<0 else 22}"/><path d="M-215 160L-140 {110}V210Z" fill="{K}"/>'
     o+=f'<path d="M20 160H150" stroke="{K}" stroke-width="{34 if bend>0 else 22}"/><path d="M215 160L140 110V210Z" fill="{K}"/>'
-    o+=T(ahead,0,-218,88,K)+T(sub,40,-150 if False else -138,70,K,'dx="110"')
+    o+=T(ahead,0,-218,88,K)+T(sub,40,-138,70,K,'dx="110"')
     o+=f'<rect x="-330" y="-190" width="150" height="80" rx="10" fill="{Y}" stroke="{K}" stroke-width="8"/>'+T('B 11',-255,-128,60,K)
     for x,t in((-312,left),(312,right)):
         o+=(f'<rect x="{x-52}" y="0" width="104" height="104" rx="10" fill="{B}" stroke="#fff" stroke-width="6"/>'+T('P',x,84,92,Wh)) if t=='P' else (f'<rect x="{x-112}" y="14" width="224" height="78" rx="8" fill="#fff" stroke="{K}" stroke-width="5"/>'+T(t,x,73,58,K))

@@ -1,7 +1,7 @@
 // Writes one timetable per tile. Each holds the parts of all journeys that touch the tile, so that a
 // tile needs no other one. The format is read by engine/traffic.blood.
 import {writeFileSync} from 'node:fs'
-import {Line,far} from './geometry.mjs'
+import {far} from './geometry.mjs'
 import {PERIOD,rows,keys} from './timetable.mjs'
 import {tiles,TILE,HALF,posts,tileOf} from './survey.mjs'
 

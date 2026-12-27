@@ -2,7 +2,6 @@
 uv run --with numpy --with tifffile --with imagecodecs python tools/rim.py
 Writes src/data/towns/geretsried-rim.json. Needed once for the whole town, about 80 MB. The heights come from the DGM1 of the
 Bayerische Vermessungsverwaltung, the terrain model that the snapshot was made from, at the same 20 m spacing."""
-from itertools import accumulate
 import gzip, io, json, math, urllib.request
 import numpy as np, tifffile
 from town import source, AGENT

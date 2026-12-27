@@ -1,0 +1,14 @@
+# The version is pinned here and in package.json.
+required-version = "==0.17.8"
+target-version = "py39"
+
+[lint]
+# Mistakes, what is not used, and the size of functions. Nothing about the look of the code.
+select = ["E9", "F", "B", "C4", "PLE", "C901", "PLR0915"]
+mccabe.max-complexity = 10
+pylint.max-statements = 30
+
+[lint.per-file-ignores]
+# Run once inside Blender, and only when the figures or materials are made again.
+"tools/people.py" = ["B023", "C901", "PLR0915"]
+"tools/materials.py" = ["B023"]

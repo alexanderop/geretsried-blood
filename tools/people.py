@@ -61,7 +61,7 @@ def decimated(v, quads, count):
     ob = bpy.data.objects.new("part", mesh)
     bpy.context.scene.collection.objects.link(ob)
     bpy.context.view_layer.objects.active = ob
-    tri = ob.modifiers.new("t", "TRIANGULATE")
+    ob.modifiers.new("t", "TRIANGULATE")
     total = sum(len(q)-2 for q in quads)
     if total > count:
         d = ob.modifiers.new("d", "DECIMATE"); d.ratio = count/total

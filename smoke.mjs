@@ -2,7 +2,6 @@ import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {TILE} from './host/names.js'
 import {extent} from './host/extent.js'
 // Waits until everything for the present view is there (see report() in host/stream.js).
 const arrived=(page,timeout=30000)=>page.waitForFunction(()=>document.body.dataset.loading==='0',null,{timeout})
@@ -251,7 +250,7 @@ if(!process.argv[2]){
    await page.evaluate(()=>{
     window.slowest=0
     let last=0
-    const watch=now=>{if(last) slowest=Math.max(slowest,now-last);last=now;requestAnimationFrame(watch)}
+    const watch=now=>{if(last) window.slowest=Math.max(window.slowest,now-last);last=now;requestAnimationFrame(watch)}
     requestAnimationFrame(watch)
    })
    await page.mouse.dblclick(width*.64,width===390?452:560)
@@ -259,7 +258,7 @@ if(!process.argv[2]){
    await page.mouse.dblclick(width*.5,width===390?452:500)
    await page.waitForTimeout(3000)
    await arrived(page)
-   const slowest=await page.evaluate(()=>slowest)
+   const slowest=await page.evaluate(()=>window.slowest)
    assert.ok(slowest<120,`A frame of the flight took ${slowest} ms`)
    assert.ok(await data(page,'detail')>1)
    await page.screenshot({path:'/tmp/isar-east-'+width+'.png'})
@@ -273,11 +272,11 @@ if(!process.argv[2]){
    await page.locator('#search').click()
    await page.getByRole('combobox').fill(corner[0])
    await page.getByRole('option').filter({hasText:corner[1]}).first().waitFor()
-   await page.evaluate(()=>{slowest=0;window.drawn=0;const count=()=>{drawn++;requestAnimationFrame(count)};requestAnimationFrame(count)})
+   await page.evaluate(()=>{window.slowest=0;window.drawn=0;const count=()=>{drawn++;requestAnimationFrame(count)};requestAnimationFrame(count)})
    const start=Date.now()
    await page.getByRole('option').filter({hasText:corner[1]}).first().click()
    await landed(page,corner[0])
-   const lasted=(Date.now()-start)/1000, [frames,worst]=await page.evaluate(()=>[drawn,slowest])
+   const lasted=(Date.now()-start)/1000, [frames,worst]=await page.evaluate(()=>[drawn,window.slowest])
    console.log('Search',width,corner[0],'in',lasted.toFixed(1),'s,',Math.round(frames/lasted),'FPS, slowest frame',Math.round(worst),'ms')
    assert.ok(lasted>1 && lasted<7,'A long flight should take a few seconds')
    assert.ok(worst<120,`A frame of the flight took ${worst} ms`)
@@ -293,7 +292,7 @@ if(!process.argv[2]){
   }
 
   // What the model looks like when everything arrives. Reduced motion holds the picture still.
-  const calm={reducedMotion:'reduce'}, press=(page,name)=>page.getByRole('button',{name,exact:true}).click({force:true})
+  const calm={reducedMotion:'reduce'}
   const good=await visit(1440,calm)
   await all(good)
   await arrived(good)

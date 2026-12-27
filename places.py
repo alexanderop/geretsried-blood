@@ -135,61 +135,78 @@ def ahead(a, b):
     across = "east" if a[0]-b[0] > abs(a[1]-b[1])*.4 else "west" if b[0]-a[0] > abs(a[1]-b[1])*.4 else ""
     return side+"-"+across if side and across else side or across
 
-def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
-    """atlas is the town snapshot, ways the streets and labels its street names. houses are the walls by building number,
-    signs the place and direction of shop signs by the id of the shop."""
-    here = lambda x, z: tile_of(x, z) in tiles
-    towns = [(d["name"], local(d["x"], d["y"])) for d in atlas["districts"] if d["size"] != "water"]
-    district = lambda p: min(towns, key=lambda t: math.dist(t[1], p))[0]
-
-    districts = []
+def index_districts(atlas, local, here):
+    found = []
     for d in atlas["districts"]:
         x, z = local(d["x"], d["y"])
         kind, distance = DISTRICTS[d["size"]]
-        if here(x, z): districts.append([d["name"], kind, slug(d["name"]), round(x, 1), round(z, 1), 0, .62, .8, distance])
+        if here(x, z): found.append([d["name"], kind, slug(d["name"]), round(x, 1), round(z, 1), 0, .62, .8, distance])
+    return found
 
+def named_lines(ways, labels, local):
+    """The parts of every street by its name."""
     lines = defaultdict(list)
     for way in ways:
         # The only main road without a name is the B11.
         name = way.get("name") or ("B11" if way["highway"] == "primary" else None)
         if name: lines[name].append([local(*p) for p in way["points"]])
     # The snapshot spells some of them with fewer double letters.
-    known = {re.sub(r"(.)\1", r"\1", slug(name)) for name in lines}
+    plain = lambda name: re.sub(r"(.)\1", r"\1", slug(name))
+    known = {plain(name) for name in lines}
     # Squares and tracks are not among the streets with traffic. The snapshot knows single points and directions of them.
     for name, x, y, dx, dy in labels:
-        if re.sub(r"(.)\1", r"\1", slug(name)) not in known and not name.startswith(NO_STREET): lines[name].append([local(x-dx*20, y-dy*20), local(x+dx*20, y+dy*20)])
-    streets = []
+        if plain(name) not in known and not name.startswith(NO_STREET): lines[name].append([local(x-dx*20, y-dy*20), local(x+dx*20, y+dy*20)])
+    return lines
+
+def spread(lines):
+    """Points along some lines, about 5 m apart."""
+    points = []
+    for line in lines:
+        for a, b in zip(line, line[1:]):
+            n = max(1, round(math.dist(a, b)/5))
+            points += [(a[0]+(b[0]-a[0])*(k+.5)/n, a[1]+(b[1]-a[1])*(k+.5)/n) for k in range(n)]
+    return points
+
+def index_streets(lines, scene, here, district):
+    found = []
     for name in sorted(lines):
         # Streets of the same name in two districts are two results.
         parts = {}
         for part in [lines[name]] if name == "B11" else groups(lines[name], lambda line: line, 400): parts.setdefault(district(part[len(part)//2][0]), []).extend(part)
         for town, part in parts.items():
-            points = []
-            for line in part:
-                for a, b in zip(line, line[1:]):
-                    n = max(1, round(math.dist(a, b)/5))
-                    points += [(a[0]+(b[0]-a[0])*(k+.5)/n, a[1]+(b[1]-a[1])*(k+.5)/n) for k in range(n)]
+            points = spread(part)
             seen = [p for p in points if here(*p)]
             # A street that only touches the map is not worth a flight.
             if len(seen) < min(6, len(points)): continue
-            if len(parts) == 1: town = None
-            streets.append([name, f"Street in {town}" if town else "Main road" if name == "B11" else "Street", slug(name)+("-"+slug(town) if town else ""), *view_street(scene, seen)])
+            if len(parts) == 1: note, name_of = "Main road" if name == "B11" else "Street", slug(name)
+            else: note, name_of = f"Street in {town}", slug(name)+"-"+slug(town)
+            found.append([name, note, name_of, *view_street(scene, seen)])
+    return found
 
+def index_places(atlas, local, here, scene, houses, signs):
     spots = defaultdict(list)
     for p in atlas["places"]: spots[p["name"], p.get("address") or p.get("near")].append(p)
-    places = []
+    at = lambda p: local(p["x"], p["y"])
+    found = []
     for (name, where), same in spots.items():
-        at = lambda p: local(p["x"], p["y"])
         # Neighbouring pitches of one ground are one result.
         parts = groups(same, lambda p: [at(p)], 100) if "unnamed" in same[0] else [[p] for p in same]
         centre = [sum(at(p)[k] for p in same)/len(same) for k in (0,1)]
-        for part in parts:
-            p = part[0]
+        for p, *_ in parts:
             if not here(*at(p)): continue
             note = [p["kind"]] if p["kind"] != name else []
             if where: note.append(where+(", "+ahead(at(p), centre) if len(parts) > 1 else ""))
-            places.append([name, " · ".join(note) or p["kind"], p["id"], *view_place(scene, p, *at(p), houses.get(p.get("building")), signs.get(p["id"]))])
-    return {"districts":districts, "streets":streets, "places":sorted(places, key=lambda p: slug(p[0]))}
+            found.append([name, " · ".join(note) or p["kind"], p["id"], *view_place(scene, p, *at(p), houses.get(p.get("building")), signs.get(p["id"]))])
+    return sorted(found, key=lambda p: slug(p[0]))
+
+def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
+    """atlas is the town snapshot, ways the streets and labels its street names. houses are the walls by building number,
+    signs the place and direction of shop signs by the id of the shop."""
+    here = lambda x, z: tile_of(x, z) in tiles
+    towns = [(d["name"], local(d["x"], d["y"])) for d in atlas["districts"] if d["size"] != "water"]
+    district = lambda p: min(towns, key=lambda t: math.dist(t[1], p))[0]
+    return {"districts":index_districts(atlas, local, here), "streets":index_streets(named_lines(ways, labels, local), scene, here, district),
+            "places":index_places(atlas, local, here, scene, houses, signs)}
 
 def write(path, found):
     lines = [f'"{kind}":[\n'+",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in entries)+"\n]" for kind, entries in found.items()]

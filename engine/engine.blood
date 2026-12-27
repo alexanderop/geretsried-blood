@@ -310,9 +310,9 @@ fn paint(mut field:[u8],s:[f32],x:f32,z:f32,r:f32,channel:u64) {
         for i in left..right {
             let dx = i.to_f32()+0.5-cx
             let dy = j.to_f32()+0.5-cy
-            let s = (1.0-(dx*dx+dy*dy)/(r*r)).max(0.0)
+            let near = (1.0-(dx*dx+dy*dy)/(r*r)).max(0.0)
             let idx = (j*columns+i)*2+channel
-            let value = (255.0*s*s*s).to_u8()
+            let value = (255.0*near*near*near).to_u8()
             if value > field[idx] { field[idx] = value }
         }
     }

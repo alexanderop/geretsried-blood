@@ -1,7 +1,7 @@
 // Cars that live here: they stand in front of their garage, back out into the street, drive away
 // and come home again. This also gives streets with a dead end their traffic.
-import {Line,bend,far} from './geometry.mjs'
-import {garages,solid,onMap,outside,TILE} from './survey.mjs'
+import {Line,bend} from './geometry.mjs'
+import {garages,solid,onMap,outside} from './survey.mjs'
 import {CAR,AXLES} from './roads.mjs'
 
 export function homes(net){
@@ -21,7 +21,7 @@ export function homes(net){
     for(const i of [-1,0,1]) for(const j of [-1,0,1]) for(const l of near.get([Math.floor(at[0]/size)+i,Math.floor(at[1]/size)+j].join())??[]) found.add(l)
     const ins=[], outs=[]
     for(const l of found){
-      const [gap,s]=l.line.nearest(at), q=l.line.at(s), u=l.line.way(s)
+      const [gap,s]=l.line.nearest(at), q=l.line.at(s)
       // The street lies in front of the door, and the car stands clear of the pavement.
       if(gap<4.6+l.half*.5 || gap>17 || ((q[0]-at[0])*g.u+(q[1]-at[1])*g.v)/gap<.85) continue
       for(const t of [4.6,5.6,7]){

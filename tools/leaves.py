@@ -3,9 +3,9 @@
 blender -b --factory-startup -P tools/leaves.py -- <folder-with-models> leaves.png
 Cells of 512 px, 4 x 2: broadleaf twigs above, fir branches below.
 """
-import bpy, math, random, sys
+import bpy, random, sys
 from pathlib import Path
-from mathutils import Vector, Matrix
+from mathutils import Vector
 import numpy as np
 source, target = map(Path, sys.argv[sys.argv.index("--")+1:])
 scene = bpy.context.scene

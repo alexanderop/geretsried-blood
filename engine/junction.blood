@@ -42,7 +42,7 @@ fn disc(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,r:f32,m:f32) {
 }
 
 // Three-lens head with visors. The lit lens is drawn per frame by lamps().
-fn signal(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,arrow:bool,board:bool) {
+priv fn signal(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,fx:f32,fz:f32,arrow:bool,board:bool) {
     body(mut dst,mut n,x,z,fz,-fx,0.17,0.11,y-0.5,y+0.5,MAT_BLACK)
     if board {
         let bx = x-fx*0.09
