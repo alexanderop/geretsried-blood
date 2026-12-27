@@ -47,11 +47,11 @@ export function createWorld({engine,crew,programs,figures,terrain,manifest,bound
   const prototype=kind=>shape(kind)(), make=makers=>makers.map(one=>one())
 
   // Meshes per tree species for close by, further away and far away. Conifers have fewer. The distant version of
-  // a tile only has the last two. From the middle on the last one throws the shadows.
-  const species=[[22,0,20,25,35],[23,1,21,26,36],[2,2,27,37],[10,10,28,38]].map(kinds=>{
-    const crown=form(kinds.at(-1))
-    return kinds.map((kind,k)=>shape(kind,k>=kinds.length-3?crown:null))
-  }), distant=species.map(makers=>makers.slice(-2))
+  // a tile only has the last three. From the middle on a closed crown throws the shadows.
+  const species=[[22,0,20,25,35,39],[23,1,21,26,36,40],[2,2,27,37,41],[10,10,28,38,42]].map(kinds=>{
+    const crown=form(kinds.at(-2)), last=kinds.length-1
+    return kinds.map((kind,k)=>shape(kind,k>=last-3 && k<last?crown:null))
+  }), distant=species.map(makers=>makers.slice(-3))
   const clipped=[8,29].map(kind=>shape(kind)), tuft=prototype(24)
   const crates=[7,34].map(prototype), beds=[7,34].map(prototype), wheels=[prototype(9)]
   const produce=engine.rows('produce'), blooms=engine.rows('blooms')
@@ -282,10 +282,10 @@ export function createWorld({engine,crew,programs,figures,terrain,manifest,bound
     const at=[...eye,canvas.height*1e3]
     if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<SLACK) return
     seen=at
-    const {TREES,HEDGES,BUSHES,SMALL,FRUIT,WOODS,FOREST}=FADES, trees=metres(TREES), hedges=[metres(HEDGES),NEVER], bushes=[metres(BUSHES)], woods=[metres(WOODS),metres(FOREST)]
+    const {TREES,HEDGES,BUSHES,SMALL,FRUIT,WOODS,GROVES,FOREST}=FADES, trees=metres(TREES), hedges=[metres(HEDGES),NEVER], bushes=[metres(BUSHES)], woods=[metres(WOODS),metres(GROVES),metres(FOREST)]
     for(const tile of tiles) for(const version of [tile.current,tile.former]){
       if(!version) continue
-      for(const {rows,levels} of version.plants) shareTile(levels,version.timetable?[...[[70,70],[170,170]].slice(5-levels.length),trees,...woods]:woods,eye,rows,tile,HALF)
+      for(const {rows,levels} of version.plants) shareTile(levels,version.timetable?[...[[70,70],[170,170]].slice(6-levels.length),trees,...woods]:woods,eye,rows,tile,HALF)
       if(!version.timetable) continue
       shareTile(version.greens,hedges,eye,version.clipped,tile,HALF)
       shareTile(version.bushes,bushes,eye,version.shrubs,tile,HALF)

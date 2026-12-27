@@ -52,6 +52,11 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if kind == 36 { crown(mut dst,mut n,[0.16,0.08, 0.38,0.21, 0.66,0.24, 0.86,0.14, 0.95,0.0]) }
     if kind == 37 { crown(mut dst,mut n,[0.04,0.10, 0.12,0.17, 0.40,0.115, 0.70,0.06, 0.98,0.0]) }
     if kind == 38 { crown(mut dst,mut n,[0.0,0.018, 0.46,0.018, 0.56,0.17, 0.84,0.13, 0.97,0.0]) }
+    // The same with half the triangles, for the overview of a large map.
+    if kind == 39 { crown(mut dst,mut n,[0.16,0.12, 0.52,0.32, 0.95,0.0]) }
+    if kind == 40 { crown(mut dst,mut n,[0.16,0.10, 0.52,0.25, 0.95,0.0]) }
+    if kind == 41 { crown(mut dst,mut n,[0.04,0.10, 0.16,0.18, 0.98,0.0]) }
+    if kind == 42 { crown(mut dst,mut n,[0.40,0.03, 0.62,0.18, 0.97,0.0]) }
     if kind == 34 { ball(mut dst,mut n,2) }
     if kind >= 30 && kind < 34 { car_body(mut dst,mut n,(kind-30).to_u64(),0) }
     (n/9).to_u32()

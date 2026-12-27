@@ -101,7 +101,7 @@ for(const mode of [0,1]){
   e.view(...state,...bytes(grid),...relief,1.6,0,0,1,0,mode)
   note('whole map view '+mode,state,64)
 }
-for(let kind=0;kind<=38;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+for(let kind=0;kind<=42;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows,...relief)*8)
 note('blooms',rows,e.blooms(...rows,...relief)*8)
 const plan=allocate(256*1024)

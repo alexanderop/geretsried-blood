@@ -5,9 +5,10 @@ import {canvas,coarse} from './gpu.js'
 export const FOCAL=3.7320508
 // Each part fades out while a pixel grows from the first to the second size in metres.
 // TRIM is everything thinner than 20 cm, PARTS are eaves, chimneys and lamps (see sorted() in engine.blood).
-// TRAFFIC and CROWD are the last of the cars and people, WOODS trees with leaves, FOREST all trees.
+// TRAFFIC and CROWD are the last of the cars and people, WOODS trees with leaves,
+// GROVES those with a rounded crown, FOREST all trees.
 export const FADES={TRIM:[.2,.4],PARTS:[1,1.7],SMALL:[.18,.3],TREES:[.3,.45],CARS:[.2,.3],PEOPLE:[.06,.09],FRUIT:[.02,.03],HEDGES:[.2,.3],BUSHES:[.2,.3],
-  TRAFFIC:[.75,1],CROWD:[.6,.9],WOODS:[.45,.65],FOREST:[5,8]}
+  TRAFFIC:[.75,1],CROWD:[.6,.9],WOODS:[.45,.65],GROVES:[1.8,2.4],FOREST:[5,8]}
 // A tile is loaded in detail once a pixel covers less than the first size there, and removed beyond the second.
 export const DETAIL=[1,1.25]
 // But never more tiles than this, the nearest first. Another few may stay until they are in the way.
@@ -37,7 +38,7 @@ export class Pile{
   }
   get list(){return this.data.subarray(0,this.size)}
 }
-const piles=Array.from({length:5},()=>new Pile)
+const piles=Array.from({length:6},()=>new Pile)
 // Several versions of one mesh, finest first. ends says where each hands over to the next.
 // Around that distance a copy is in both lists, and the shaders dissolve one into the other.
 // put(sort) receives a function that sorts one row by its distance. slack is how far the camera may move before that is done again.
