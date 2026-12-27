@@ -45,4 +45,4 @@ if __name__ == "__main__":
                                  *(f"const {k}: u64 = {v}" for k, v in items.items()), *plan])
     write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in numbers.items())])
     (root/"host").mkdir(exist_ok=True)
-    write("host/names.js", [f"export const TILE={names['tile']}"])
+    write("host/names.js", [f"export const TILE={names['tile']}, HALF=TILE/2"])

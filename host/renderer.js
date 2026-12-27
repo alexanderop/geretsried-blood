@@ -104,11 +104,11 @@ export function createRenderer(programs,world,camera){
       copies(version.bushes,model.at)
     }
     gl.uniform2f(model.at('shown'),0,1)
-    copies(world.crates,model.at)
-    copies(world.beds,model.at)
+    copies(world.meshes.crates,model.at)
+    copies(world.meshes.beds,model.at)
     gl.uniform1i(model.at('vehicle'),1)
-    copies(world.wheels,model.at)
-    world.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.parked[style],model.at,shadow)})
+    copies(world.meshes.wheels,model.at)
+    world.meshes.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.meshes.parked[style],model.at,shadow)})
     gl.useProgram(body.program)
     gl.uniform2f(body.at('shown'),0,1)
     for(const levels of world.people){gl.uniform1i(body.at('first'),levels[0].first);copies(levels,body.at)}
@@ -118,7 +118,7 @@ export function createRenderer(programs,world,camera){
   const across=coarse?110:240, spacing=coarse?.36:.22
   function meadow(){
     if(camera.distance>130) return
-    const {grass}=programs, {tuft}=world, x=camera.targetX, z=camera.targetZ, reach=across*spacing/2+TILE/2
+    const {grass}=programs, {tuft}=world.meshes, x=camera.targetX, z=camera.targetZ, reach=across*spacing/2+TILE/2
     gl.useProgram(grass.program)
     gl.uniform2f(grass.at('middle'),x,z)
     gl.uniform1i(grass.at('across'),across)

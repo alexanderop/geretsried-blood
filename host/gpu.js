@@ -87,6 +87,19 @@ export function paper(name,wide,deep){
   return texture
 }
 
+// A small texture without mipmaps, from raw bytes.
+export const raster=(unit,format,type,wide,deep,data)=>{
+  const made=gl.createTexture()
+  show(unit,made)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+  gl.texImage2D(gl.TEXTURE_2D,0,format,wide,deep,0,type,gl.UNSIGNED_BYTE,data)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)
+  for(const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.activeTexture(gl.TEXTURE0)
+  return made
+}
+
 export function store(data,usage=gl.STATIC_DRAW){
   const buffer=gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)

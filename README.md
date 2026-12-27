@@ -150,9 +150,14 @@ moves it to the edge.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
-- `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `world.js` owns the
-  tiles and everything on them, `levels.js` the detail for each distance, `renderer.js` the drawing passes, `controls.js`
-  mouse, touch and keys, `panel.js` the buttons, `search.js` the search field and `find.js` what matches. `gpu.js` holds WebGL helpers.
+- `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `levels.js` holds the
+  detail for each distance, `renderer.js` the drawing passes, `controls.js` mouse, touch and keys, `panel.js` the buttons,
+  `search.js` the search field and `find.js` what matches. `gpu.js` holds WebGL helpers.
+- `world.js` puts together everything on the tiles. `tiles.js` holds the list of tiles and dissolves one version into the next, `versions.js` builds
+  the versions from their files, `photos.js` picks how sharp a photo is, `light.js` the light on the ground, `chores.js` spreads uploads over the
+  frames and `roofs.js` keeps the camera out of the houses. `meshes.js` lists the meshes that are drawn many times, `figures.js` reads the
+  people, `still.js` sorts plants, parked cars and market goods by distance, and `moving.js` cars, people, bicycles and signals.
+- The versions of a tree are listed once, in `TREES` in `levels.js`. `meshes.js` says which mesh each species has for them.
 - The page runs two copies of the engine. `engine.js` owns the one for camera and traffic, `mason.js` the one that builds
   tiles. `crew.js` runs the second in a worker, or on the page itself in `Geretsried.html`. `far.js` reads distant versions.
 - `host/assets.js` lists every file the page loads. `bundle.mjs` embeds the same list. It joins the
