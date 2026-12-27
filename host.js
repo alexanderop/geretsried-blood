@@ -45,6 +45,7 @@ async function start(){
   // goal is a camera action or a result of the search. Reduced motion jumps there.
   function fly(goal){
     controls.stop()
+    if(goal.seconds!==undefined){time=goal.seconds;panel.day()}
     if(goal.view) camera.visit(aspect(),...goal.view)
     else{search.leave();look(goal,calm?1:0)}
     if(calm) look(4,1);else request()
@@ -70,7 +71,7 @@ async function start(){
     search.step()
     // As long as nobody moves the camera, the first view is content with the centre.
     stream.attend(arriving && !aim && camera.idle>0)
-    const busy=world.update(time,step)
+    const busy=world.update(step)
     stream.report()
     const moment={time,running:scene.running}
     if(scene.fade>0){
@@ -109,7 +110,7 @@ async function start(){
   engine.limit(tiles.slice(0,1))
   look(0)
   engine.limit(tiles)
-  const head=goal=>goal.view?search.visit(goal):fly(goal)
+  const head=goal=>goal.view && goal.seconds===undefined?search.visit(goal):fly(goal)
   if(aim) head(aim)
   onhashchange=async()=>{
     const goal=panel.placeOf(location.hash) ?? await search.linked(location.hash)

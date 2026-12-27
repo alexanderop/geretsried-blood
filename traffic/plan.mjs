@@ -4,8 +4,9 @@ import {Line,Shelf,dice,far} from './geometry.mjs'
 import {network,CAR,AXLES} from './roads.mjs'
 import {router} from './routes.mjs'
 import {homes} from './homes.mjs'
-import {PERIOD,TICK,pace,fit,occupy,inTheWay,states} from './timetable.mjs'
+import {PERIOD,TICK,pace,fit,occupy,states} from './timetable.mjs'
 import {tileOf,posts,names} from './survey.mjs'
+import {planPerson} from './people.mjs'
 import {footpaths} from './paths.mjs'
 import {DRIVER,REVERSE,WALKER,CYCLIST,SIDE_STREETS,RESIDENTS,PATH_USERS,wanted} from './tuning.mjs'
 import {report} from './report.mjs'
@@ -260,60 +261,39 @@ function sideStreets(){
 // ---- Riders and walkers ----
 // They are planned last and wait at the kerb until the street is free.
 const seenBy=[new Map,new Map], onFoot=[]
-function stroll(walks,edge,rides,speed){
-  const way=walks.through(edge,rides,random)
-  if(!way || way.stays && rides) return false
-  const kind=rides?CYCLIST:WALKER, t=walks.track(way,rides,speed)
-  if(!t || t.blocked || way.stays && t.line.length<50) return false
+function stroll(walks,edge,rides,speed,failures){
+  const way=walks.through(edge,rides,random,failures)
+  if(!way) return false
+  const length=way.steps.reduce((d,[e])=>d+e.line.length,0)*(way.returns?2:1)
+  if(length>speed*PERIOD || way.stays && length<(rides?75:30)) return false
+  const kind=rides?CYCLIST:WALKER, t=walks.track(way,rides,speed,(random()-.5)*.16)
+  if(!t || t.blocked || t.line.length>speed*PERIOD) return false
   t.pace=pace(t,kind)
-  const name='w'+onFoot.length, drives=way.stays?rounds(t,kind,name):[calmest(t,kind,name)].filter(Boolean)
-  if(!drives?.length) return false
-  for(const [e] of way.steps) seenBy[+rides].set(e,(seenBy[+rides].get(e)??0)+1)
+  const drives=planPerson(t,kind,random()*PERIOD,way.stays)
+  if(!drives) return false
+  for(const [part] of way.steps){
+    const e=part.source??part
+    seenBy[+rides].set(e,(seenBy[+rides].get(e)??0)+1)
+  }
   const seed=rides?300+onFoot.length%100:60+onFoot.length%39
-  drives.forEach((drive,k)=>{
-    occupy(name,states(t.pace,drive),kind.half,kind.wide)
-    onFoot.push({track:t,drive,kind:rides?1:2,seed,parked:way.stays && !k?Math.max(0,drive.start+PERIOD-drives.at(-1).end):0})
-  })
+  for(const drive of drives) onFoot.push({track:t,drive,kind:rides?1:2,seed})
   return true
-}
-function calmest(t,kind,name){
-  let best=null
-  for(let i=0;i<25;i++){
-    const drive=fit(t,t.pace,random()*PERIOD,kind,name,null)
-    if(drive && (!best || drive.wait<best.wait)) best=drive
-    if(best?.wait<5) break
-  }
-  return best
-}
-// The same round again and again, so that the last one ends where and when the first began.
-function rounds(t,kind,name){
-  const once=fit(t,t.pace,0,{...kind,gaps:[]},name,.3)
-  const n=once && Math.floor(PERIOD/(once.end*1.03+4))
-  if(!n) return null
-  for(let k=0;k<20;k++){
-    const start=random()*PERIOD, list=[]
-    for(let i=0,at=start;i<n;i++){
-      const drive=fit(t,t.pace,at,kind,name,start+i*PERIOD/n-at+.3)
-      if(!drive || drive.end>start+(i+1)*PERIOD/n) break
-      list.push(drive);at=drive.end
-    }
-    if(list.length===n && !inTheWay(t.pace,0,list.at(-1).end,start+PERIOD,kind,name)) return list
-  }
-  return null
 }
 // Always the path with the fewest first.
 function pathUsers(){
   const walks=footpaths(stands), mapped=walks.edges.filter(e=>e.path && e.line.length>8), major=e=>e.half===1.3
   const lists={'cycle paths':mapped.filter(major),'shared paths':mapped.filter(e=>e.bikes && !major(e)),paths:mapped,
-    pavements:walks.edges.filter((e,k)=>e.pavement && e.line.length>40 && k%4===0)}
+    pavements:walks.edges.filter((e,k)=>e.pavement && e.line.length>40 && k%3===0)}
   for(const {on,rides,goal,speed} of PATH_USERS){
     const amount=e=>seenBy[+rides].get(e)??0, missed=new Map
-    for(let open;(open=lists[on].filter(e=>amount(e)<goal && (missed.get(e)??0)<8)).length;){
-      const e=open.reduce((a,b)=>amount(b)<amount(a)?b:a)
-      if(!stroll(walks,e,rides,speed*(.96+.08*random()))) missed.set(e,(missed.get(e)??0)+1)
+    for(let level=0;level<goal;level++) for(const e of lists[on]){
+      while(amount(e)===level && (missed.get(e)??0)<12){
+        const failures=missed.get(e)??0
+        if(!stroll(walks,e,rides,speed*(.96+.08*random()),failures)) missed.set(e,failures+1)
+      }
     }
   }
-  report.paths(onFoot,mapped.length,mapped.filter(e=>!seenBy.some(map=>map.get(e))))
+  report.paths([...new Map(onFoot.map(p=>[p.track,p])).values()],mapped.length,mapped.filter(e=>!seenBy.some(map=>map.get(e))))
 }
 
 // Everyone's journeys in the form that write.mjs needs.

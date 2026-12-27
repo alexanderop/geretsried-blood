@@ -8,6 +8,13 @@ export const PERSON=[.25,.25], RIDER=[.9,.3]
 // The market keeps to itself: its visitors walk in loops of their own, see people.blood.
 const market=[81,-48,-.64,.768,42,5.4]
 
+// Half a circle between the two sides at the end of a circuit.
+const about=(one,b)=>{
+  const a=one.at(-1), [u,v]=new Line(one).way(1e9), r=Math.max(.3,far(a,b)/2), turn=[]
+  for(let k=1;k<8;k++){const t=k/8*Math.PI;turn.push([(a[0]+b[0])/2+(a[0]-b[0])/2*Math.cos(t)+u*r*Math.sin(t),(a[1]+b[1])/2+(a[1]-b[1])/2*Math.cos(t)+v*r*Math.sin(t)])}
+  return turn
+}
+
 export function footpaths(stands){
   const edges=[], around=new Map
   const link=(a,b,points,more)=>{
@@ -111,13 +118,13 @@ export function footpaths(stands){
     const k=(rides?'r':'w')+(forward?1:0)
     if(e[k]!==undefined) return e[k]
     if(rides && !e.bikes || !rides && e.riders) return e[k]=null
-    const points=forward?e.line.points:[...e.line.points].reverse(), right=e.street?Math.min(1.9,e.half-.6):rides?Math.min(.34,e.half-.4):Math.min(1.1,e.half-.2)
+    const points=forward?e.line.points:[...e.line.points].reverse(), right=e.street?Math.min(1.9,e.half-.6):rides?Math.min(.34,e.half-.4):Math.min(.52,e.half-.25)
     for(const d of [right,right/2,right+.3,0,-right/2,-right,-right-.3]) if(!free(new Line(shifted(points,points.map(()=>d),1)),...(rides?RIDER:PERSON))) return e[k]=d
     return e[k]=null
   }
   // ---- Ways through the network ----
-  // Cheapest ways from one end of an edge to everywhere, as node -> [cost, from node, edge].
-  function spread(from,rides,random,avoid){
+  // Cheapest ways within a local budget, as node -> [cost, from node, edge].
+  function spread(from,rides,random,avoid,limit){
     const best=new Map([[from,[0,null,null]]]), open=new Heap, done=new Set
     open.push([0,from])
     while(open.size){
@@ -126,22 +133,28 @@ export function footpaths(stands){
       done.add(n)
       for(const [m,e] of around.get(n)??[]){
         if(avoid.has(e) || keep(e,e.a===n,rides)===null) continue
-        const d=c+e.cost*(e.luck??=.7+random()*.8)*(e.crossing?3:1)*(e.pavement?1.3:1)*(e.street?3:1)
+        const d=c+e.cost*(.7+random()*.8)*(e.crossing?3:1)*(e.pavement?1.3:1)*(e.street?3:1)
         const id=m??'out'+e.id
-        if(d<(best.get(id)?.[0]??1e9)){best.set(id,[d,n,e]);if(m) open.push([d,m])}
+        if(d<=limit && d<(best.get(id)?.[0]??1e9)){best.set(id,[d,n,e]);if(m) open.push([d,m])}
       }
     }
     return best
   }
   const chain=(best,id)=>{const list=[];for(let at=id;best.get(at)[1]!==null;at=best.get(at)[1]) list.push([best.get(at)[2],best.get(at)[1]]);return list}
   // From edge to edge of the map by way of one edge. steps: [edge, forward].
-  function through(e,rides,random){
-    for(const f of edges) f.luck=undefined
+  function through(e,rides,random,failures){
+    // If neither junction is usable, turn back a few metres before it.
+    if(failures>=10 && e.path && e.line.length>20){
+      const cut=Math.min(e.line.length*.2,2+random()*6)
+      const part={line:new Line(e.line.part(cut,e.line.length-cut)),half:e.half,bikes:e.bikes,source:e}
+      return {steps:[[part,true]],returns:true,stays:true}
+    }
+    const local=failures>=4
     if(keep(e,true,rides)===null) return null
     const ends=[e.a,e.b], used=new Set([e]), halves=[]
-    for(const n of ends){
+    for(const n of local?[]:ends){
       if(!n){halves.push([]);continue}
-      const best=spread(n,rides,random,used), outs=[...best.keys()].filter(k=>k.startsWith('out'))
+      const best=spread(n,rides,random,used,rides?650:285), outs=[...best.keys()].filter(k=>k.startsWith('out'))
       if(!outs.length){halves.push(null);continue}
       outs.sort((a,b)=>best.get(a)[0]-best.get(b)[0])
       const list=chain(best,outs[Math.floor(random()**2*Math.min(4,outs.length))]).reverse()
@@ -149,12 +162,12 @@ export function footpaths(stands){
       halves.push(list.map(([f,from])=>[f,f.a===from]))
     }
     const long=list=>list.reduce((sum,[f])=>sum+f.line.length,0)
-    if(halves.includes(null) && !halves.some(h=>h && (rides || long(h)<300))){
+    if(local || halves.includes(null) && !halves.some(h=>h && (rides || long(h)<300))){
       // The edge of the map is out of reach or far away. Then people go for a short walk, to and fro.
       used.clear();used.add(e)
       const sides=ends.map(n=>{
         if(!n) return []
-        const best=spread(n,rides,random,used), far=[...best.keys()].filter(k=>best.get(k)[0]<130).sort((a,b)=>best.get(b)[0]-best.get(a)[0])[0], list=chain(best,far).reverse()
+        const best=spread(n,rides,random,used,local?random()*85:110), far=[...best.keys()].sort((a,b)=>best.get(b)[0]-best.get(a)[0])[0], list=chain(best,far).reverse()
         for(const [f] of list) used.add(f)
         return list.map(([f,from])=>[f,f.a===from])
       })
@@ -166,7 +179,7 @@ export function footpaths(stands){
     const way=a?[...back(a),[e,true]]:b?[...back(b),[e,false]]:null
     return way && {steps:way,returns:true}
   }
-  function track({steps,returns,stays},rides,speed){
+  function track({steps,returns,stays},rides,speed,offset){
     const one=list=>{
       const points=[], offsets=[]
       for(const [e,forward] of list){
@@ -174,7 +187,7 @@ export function footpaths(stands){
         if(d===null) return null
         for(const p of forward?e.line.points:[...e.line.points].reverse()){
           if(points.length && far(points.at(-1),p)<.4){offsets[offsets.length-1]=(offsets.at(-1)+d)/2;continue}
-          points.push(p);offsets.push(d)
+          points.push(p);offsets.push(d+offset)
         }
       }
       return points.length>1?shifted(points,offsets,rides?3.2:1.3):null
@@ -185,12 +198,6 @@ export function footpaths(stands){
     if(returns){
       const home=one([...steps].reverse().map(([e,f])=>[e,!f]))
       if(!home) return null
-      points=[...there,...home]
-      const about=(one,b)=>{
-        const a=one.at(-1), [u,v]=new Line(one).way(1e9), r=Math.max(.3,far(a,b)/2), turn=[]
-        for(let k=1;k<8;k++){const t=k/8*Math.PI;turn.push([(a[0]+b[0])/2+(a[0]-b[0])/2*Math.cos(t)+u*r*Math.sin(t),(a[1]+b[1])/2+(a[1]-b[1])/2*Math.cos(t)+v*r*Math.sin(t)])}
-        return turn
-      }
       points=[...there,...about(there,home[0]),...home,...stays?[...about(home,there[0]),there[0]]:[]]
     }
     // Where one piece meets the next a corner may still be in the way.
@@ -199,7 +206,8 @@ export function footpaths(stands){
     let on=true
     for(let s=0;s<=line.length;s+=.4){
       const [gap,,half]=street(...line.at(s)), now=gap<half+.1
-      if(now && !on && s>3) spots.push({line:s-.1,kind:'yield',left:false,group:null})
+      if(now && !on && s>3) spots.push({line:s-.1,exit:line.length})
+      if(!now && on && spots.length) spots.at(-1).exit=s
       on=now
     }
     return {line,spots,limits:[[0,()=>speed]],ramps:[],halt:stays,blocked:free(line,...box) || stays && far(line.at(0),line.at(line.length))>.2 || stays && [0,line.length/2].some(s=>{const [gap,,half]=street(...line.at(s));return gap<half+.4})}

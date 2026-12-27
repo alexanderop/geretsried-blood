@@ -1,5 +1,5 @@
 // The meshes of which many copies are drawn. Several versions of one thing are listed from fine to coarse.
-import {FORMS} from './names.js'
+import {FORMS,SHUTTLE} from './names.js'
 import {gl,store,layout,batch} from './gpu.js'
 import {TREES} from './levels.js'
 
@@ -12,7 +12,7 @@ const SPECIES=[
 ]
 // Body style by seed: mostly hatchbacks and estates, some SUVs and vans.
 const STYLES=[0,1,0,2,1,0,2,3,1,0,2]
-export const styleOf=(rows,i)=>STYLES[Math.floor(rows[i+6])%STYLES.length]
+export const styleOf=(rows,i)=>rows[i+6]===SHUTTLE?3:STYLES[Math.floor(rows[i+6])%STYLES.length]
 
 export function createMeshes(engine){
   // Returns a maker, so that every tile can have its own copies of one shared mesh.
@@ -34,6 +34,7 @@ export function createMeshes(engine){
     // Makers for the copies of one tile. Tiles without detail only have the last versions of each tree.
     species,distant:species.map(versions=>versions.filter(({level})=>level.distant)),hedges,bushes:hedges.slice(0,1),
     // Shared by the whole map.
+    props:Array.from({length:FORMS.entrance-FORMS.bag+1},(_,i)=>[prototype(FORMS.bag+i)]),
     tuft:prototype(FORMS.tuft),crates:fruit(),beds:fruit(),wheels:[prototype(FORMS.bicycle)],cars:bodies.map(make),parked:bodies.map(make)
   }
 }

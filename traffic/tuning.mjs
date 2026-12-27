@@ -7,7 +7,7 @@ export const DRIVER={half:CAR[0],wide:CAR[1],axles:AXLES,sideways:2.4,brake:1.9,
 // Backing out of a drive.
 export const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}
 // Whoever is soft waits at the kerb until the street is free.
-export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,slots:1,patience:90,budget:80,soft:true}
+export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,patience:40,soft:true}
 export const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1.7,brake:1.6,pull:.9,nose:1.1}
 
 // Cars per timetable in each lane. The B11 carries about 37,000 a day, the rest is invented.
@@ -19,8 +19,8 @@ export const RESIDENTS={tile:7,deadEnd:2}
 // Riders and walkers on each path, and how fast they are. Cycle paths are busier than the rest.
 export const PATH_USERS=[
   {on:'cycle paths',rides:true,goal:10,speed:4.4},
-  {on:'shared paths',rides:true,goal:1,speed:4},
+  {on:'shared paths',rides:true,goal:2,speed:4},
   {on:'cycle paths',rides:false,goal:4,speed:1.3},
-  {on:'paths',rides:false,goal:1,speed:1.25},
-  {on:'pavements',rides:false,goal:1,speed:1.3}
+  {on:'paths',rides:false,goal:3,speed:1.25},
+  {on:'pavements',rides:false,goal:2,speed:1.3}
 ]

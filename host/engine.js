@@ -67,6 +67,7 @@ export async function startEngine(module,heights){
       floats(plan).set(data)
       timetable=[plan[0],data.length]
     },
+    life:(time,mode,at)=>list('life',...rows,...relief,time,mode,...at),
     moving:(name,open,time)=>list(name,...timetable,...rows,...relief,time,open),
     lit:time=>floats(lenses,e.signals(...timetable,...lenses,...relief,time)*5)
   }

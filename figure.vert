@@ -18,21 +18,72 @@ vec3 facing(int w){
     if(n.y<0.) n.xz=(1.-abs(n.zx))*vec2(n.x>=0.?1.:-1.,n.z>=0.?1.:-1.);
     return normalize(n);
 }
+mat2 swivel(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+ivec4 frameAt(int k){return texelFetch(poses,ivec2(gl_VertexID,first+k),0);}
 void main(){
-    // Seeds from 300 ride bicycles, the rest walk.
-    bool rides=rowB.z>=300.;
-    int from=rides?first+24:first, count=rides?12:24;
+    int code=int(rowB.w), action=code/3, shape=code%3;
+    bool regular=rowB.z>=300. && rowB.z<400.;
+    bool rides=regular || action==ACT_RIDE || action==ACT_MOUNT;
+    bool statue=rowB.z>=200. && rowB.z<300.;
+    float t=clock+rowB.z*2.39;
+    int count=rides?12:24, start=rides?24:0;
     float beat=fract(rowB.y)*float(count);
     int f=int(beat);
-    ivec4 a=texelFetch(poses,ivec2(gl_VertexID,from+f%count),0), b=texelFetch(poses,ivec2(gl_VertexID,from+(f+1)%count),0);
+    ivec4 a=frameAt(start+f%count), b=frameAt(start+(f+1)%count);
     vec3 v=mix(vec3(a.xyz),vec3(b.xyz),fract(beat))*.001;
     vec3 n=normalize(mix(facing(a.w),facing(b.w),fract(beat)));
-    float size=rowB.z>199.?(rides?1.:1.12):.95+.1*fract(rowB.z*.37);
+    local=rest.xyz*.001;
+    int still=action>=ACT_STAND?action:ACT_STAND;
+    float hold=action>=ACT_STAND || action==ACT_CHILD || action==ACT_CHECK && !rides || action==ACT_GROOM?1.:0.;
+    if(action==ACT_TEEN || action==ACT_GROOM || action==ACT_TALK){
+        still=ACT_TALK;
+        hold=.48+.45*sin(t*2.4);
+    }
+    if(action==ACT_BRIDE){still=ACT_CARRY;hold=1.;}
+    if(action==ACT_STROLL || action==ACT_DELIVER){
+        still=action==ACT_STROLL?ACT_PUSH:ACT_CARRY;
+        hold=smoothstep(.86,1.04,local.y);
+    }
+    if(action==ACT_REPAIR || action==ACT_BEND){still=ACT_BEND;hold=rowB.y;}
+    if(action==ACT_MOUNT || action==ACT_SIT) hold=rowB.y;
+    if(action==ACT_WAVE) hold=.89+.11*sin(t*8.);
+    if(rowB.z>=100. && rowB.z<112.){still=ACT_TALK;hold=.5+.46*sin(t*1.86);}
+    if(hold>0. || action==ACT_REPAIR || action==ACT_BEND || action==ACT_SIT){
+        ivec4 p=frameAt(still);
+        if(still==ACT_BEND || still==ACT_SIT){
+            ivec4 base=frameAt(ACT_STAND);
+            v=vec3(base.xyz)*.001;n=facing(base.w);
+        }
+        v=mix(v,vec3(p.xyz)*.001,hold);
+        n=normalize(mix(n,facing(p.w),hold));
+    }
+    if(!statue){
+        float head=smoothstep(shape==0?1.31:1.43,shape==0?1.45:1.57,local.y);
+        float glance=.14*sin(t*1.6)+.09*sin(.67*t);
+        if(action==ACT_CHECK) glance=.85*sin(t*2.9);
+        if(action==ACT_LOOK) glance=.63*sin(t*.71);
+        mat2 yaw=swivel(head*glance);
+        v.xz=yaw*v.xz;n.xz=yaw*n.xz;
+        if(action==ACT_HOUND || action==ACT_CHECK && !rides){
+            float pitch=(action==ACT_HOUND?.38:.08)*head;
+            v.yz=vec2(1.38,0.)+swivel(pitch)*(v.yz-vec2(1.38,0.));
+        }
+        float weight=smoothstep(.1,.94,local.y);
+        v.x+=.021*weight*sin(1.74*t)*hold;
+        v.y+=.006*weight*sin(t*2.88);
+        if(action==ACT_PLAY && local.x<-.2) v.y+=.066*sin(clock*12.)*smoothstep(.2,.48,abs(local.x));
+        if(action==ACT_RUN || action==ACT_PUPIL){
+            v.z+=.14*weight;
+            v.y+=.065*abs(sin(beat*6.2831853/24.));
+        }
+    }
+    float size=statue?1.12:rides || rowB.z>=500.?1.:.95+.1*fract(rowB.z*.37);
+    if(action==ACT_CHILD || action==ACT_PUPIL) size=.67;
+    if(action==ACT_TEEN) size=.9;
     v*=size;
     part=10+int(rest.w+.5);
-    local=rest.xyz*.001;
-    uv=vec2(0.);
-    tag=rowB.zw;
+    uv=vec2(float(action),0.);
+    tag=vec2(rowB.z,float(shape)+fract(rowB.w));
     away=length(eye-rowA.xyz);
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(ahead.y,-ahead.x);
     lift=ground(rowA.xz);

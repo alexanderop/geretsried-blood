@@ -104,6 +104,10 @@ for(const mode of [0,1]){
 // Numbers without a form are empty, so a new one shows here as well.
 const last=Math.max(...Object.values(forms).map(v=>[v,1].flat()).map(([first,count])=>first+count-1))
 for(let kind=0;kind<=last;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+for(const [time,mode] of [[0,0],[32,0],[65,0],[315,0],[81,1],[81,2]]){
+  note('life '+time+' mode '+mode,rows,e.life(...rows,...relief,time,mode,0,0)*8)
+}
+note('school run',rows,e.life(...rows,...relief,3,0,1,1)*8)
 note('produce',rows,e.produce(...rows,...relief)*8)
 note('blooms',rows,e.blooms(...rows,...relief)*8)
 const plan=allocate(256*1024)

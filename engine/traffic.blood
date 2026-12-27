@@ -41,7 +41,7 @@ const RUNS: u64 = 8
 const RUN: u64 = 14
 
 @derive(Copy)
-struct Moment { at:f32, state:f32 }
+struct Moment { at:f32, state:f32, waiting:bool }
 // Keys hold time, position, speed and state: 0 driving, 1 braking or waiting, 2 parked. Between two of them runs a cubic.
 fn moment(data:[f32],keys:u64,count:u64,t:f32) -> Moment {
     let k = keys
@@ -50,7 +50,7 @@ fn moment(data:[f32],keys:u64,count:u64,t:f32) -> Moment {
     let f = ((t-data[k])/span).max(0.0).min(1.0)
     let s = f*f*(3.0-2.0*f)
     let at = data[k+1]+(data[k+5]-data[k+1])*s+span*f*(1.0-f)*((1.0-f)*data[k+2]-f*data[k+6])
-    Moment { at, state: data[k+3] }
+    Moment { at, state: data[k+3], waiting: data[k+1] == data[k+5] }
 }
 // Is this journey on its tile now? The tile next to it takes over at exactly the time leave.
 fn present(now:f32,enter:f32,leave:f32) -> bool {
@@ -91,7 +91,7 @@ fn movers(data:[f32],mut dst:[f32],mut n:u64,kind:f32,seconds:f32,open:u64) {
         // Under the square the ramp falls one metre in eight.
         let depth = if data[i+13] == 0.0 { 0.0 } else { ((m.at-data[i+12])*data[i+13]).max(0.0) }
         let seed = data[i+1]
-        let last = if kind == 0.0 { m.state } else { wrap(seed,3.0).floor() }
+        let last = if kind == 0.0 { m.state } else { wrap(seed,3.0).floor()+if m.waiting { 3.0*ACT_CHECK } else { 0.0 } }
         row(mut dst,mut n,x,lift-depth*0.125,z,dx/len,dz/len,(m.at+data[i+10])*data[i+11]/stride,seed,last)
     }
 }

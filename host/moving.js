@@ -1,5 +1,5 @@
 // Cars, people, bicycles and lit signals at a point in time.
-import {HALF} from './names.js'
+import {HALF,FORMS} from './names.js'
 import {gl,plain} from './gpu.js'
 import {FADES,Pile,metres,share,everyRow,distanceTo,carEnds} from './levels.js'
 import {styleOf} from './meshes.js'
@@ -13,16 +13,16 @@ function distribute(rows,tile,part,sides,into){
     const u=rows[i]-tile.x, v=rows[i+2]-tile.z, gaps=[u+HALF,v+HALF,HALF-u,HALF-v]
     let there=part
     for(let k=0;k<4;k++) if(sides[k]<1 && gaps[k]<VERGE) there=Math.min(there,sides[k]+(1-sides[k])*Math.max(0,gaps[k]/VERGE))
-    if(there>0) into(rows,i).add(rows,i,there)
+    if(there>0) into(rows,i)?.add(rows,i,there)
   }
 }
 
 export function createMoving({engine,tiles,meshes,people}){
-  const {cars,wheels}=meshes, driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
+  const {cars,wheels,props}=meshes, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}, glass=new Float32Array(65536)
   // Only tiles with detail count, not the whole town.
-  function drive(time,eye){
-    for(const pile of [...driving,...walking,riding]) pile.size=0
+  function drive(time,eye,mode){
+    for(const pile of [...driving,...walking,...objects,riding]) pile.size=0
     const limit=metres(FADES.TRAFFIC)[1], crowd=metres(FADES.CROWD)[1], small=metres(FADES.SMALL)[1]
     let count=0
     for(const tile of tiles){
@@ -31,7 +31,22 @@ export function createMoving({engine,tiles,meshes,people}){
       const sides=tile.beside.map(other=>other?presence(other):1)
       engine.timetable((tile.current.timetable?tile.current:tile.former).timetable)
       distribute(engine.moving('cars',tile.open,time),tile,part,sides,(rows,i)=>driving[styleOf(rows,i)])
-      if(away<crowd) distribute(engine.moving('people',tile.open,time),tile,part,sides,(rows,i)=>walking[rows[i+7]])
+      if(away<crowd) distribute(engine.moving('people',tile.open,time),tile,part,sides,(rows,i)=>{
+        const id=rows[i+6]
+        // The simulated market winds down at dusk. Keep the stone carriers.
+        if(id<58 && id%[1,2,6][mode] || mode===2 && id>=100 && id<112) return null
+        return walking[rows[i+7]%3]
+      })
+      if(away<crowd){
+        distribute(engine.life(time,mode,tile.at),tile,part,sides,(rows,i)=>{
+          const code=rows[i+7]
+          if(code>=0) return walking[code%3]
+          rows[i+7]=0
+          if(-code===FORMS.bicycle) return riding
+          if(-code===FORMS.car+3) return driving[3]
+          return objects[-code-FORMS.bag]
+        })
+      }
       if(away<small) distribute(engine.moving('bikes',tile.open,time),tile,part,sides,()=>riding)
       if(part<.5) continue
       const lit=engine.lit(time)
@@ -45,6 +60,7 @@ export function createMoving({engine,tiles,meshes,people}){
     const all=pile=>everyRow(pile.data,pile.size)
     cars.forEach((levels,style)=>share(levels,carEnds(),eye,all(driving[style]),0))
     people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),metres(FADES.CROWD)],eye,all(walking[kind]),0))
+    props.forEach((levels,i)=>share(levels,[metres(FADES.CROWD)],eye,all(objects[i]),0))
     share(wheels,[metres(FADES.SMALL)],eye,all(riding),0)
   }
   return {drive,lenses}

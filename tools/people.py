@@ -2,16 +2,17 @@
 
 blender -b --factory-startup -P tools/people.py -- <makehuman-data-dir> people.bin
 
-Each figure becomes a small mesh plus 24 posed frames. Layout, little endian:
+Each figure becomes a small mesh plus animated and stationary poses. Layout, little endian:
 u32 figures, then per figure u32 vertices, u32 indices, i16 rest[4*v] (mm, part in w),
-u16 index[], i16 frames[36][v][4] (mm, packed octahedral normal in w): 24 poses of
-walking, then 12 of cycling with the origin on the ground between the wheels.
+u16 index[], i16 frames[poses][v][4] (mm, packed octahedral normal in w): 24 poses of
+walking, 12 of cycling, then the actions in names.json.
 """
 import bpy, json, math, struct, sys
 from pathlib import Path
 import numpy as np
 
 source, target = map(Path, sys.argv[sys.argv.index("--")+1:])
+actions = json.loads((Path(__file__).resolve().parents[1]/"names.json").read_text())["poses"]
 FRAMES, STROKES = 24, 12
 groups, verts, faces, group = {}, [], [], None
 for line in (source/"base.obj").read_text().splitlines():
@@ -216,18 +217,80 @@ def figure(shape, top_length, long_hair, budget):
         centre = (moved["root"]@np.append(hips,1))[:3]
         posed += seat-centre
         frames.append((posed, normals(posed, tris)))
+    # Rotate the upper arm to the elbow, then the forearm to the prop.
+    # An outward elbow pole picks the natural one of the possible bends.
+    def align(source, target):
+        a, b = source/np.linalg.norm(source), target/np.linalg.norm(target)
+        x, y, z = np.cross(a, b)
+        k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+        return np.eye(3)+k+k@k/max(1e-6, 1+a@b)
+
+    def hands(action, local, moved, lift):
+        for side, s in (("L", 1), ("R", -1)):
+            target = {
+                "stand": (.25*s, .81, .08), "sit": (.21*s, .66, .32),
+                "read": (.15*s, .94, .39), "push": (.225*s, 1.0, .46),
+                "carry": (.205*s, 1.065, .38), "bend": (.23*s, .31, .34),
+                "phone": (.16, 1.29, .34), "eat": (.13, 1.08, .22),
+                "play": (.48, 1.18, .27) if s == 1 else (-.09, 1.04, .35),
+            }.get(action)
+            if target is None or s < 0 and action in ("phone", "eat"): continue
+            upper, lower = "upperarm01."+side, "lowerarm01."+side
+            parent = moved[bones[upper]["parent"]]
+            goal = parent[:3,:3].T@(np.array(target)-[0, lift, 0]-parent[:3,3])
+            a, b = head(upper), head(lower)
+            palm = rest[(part == 0) & (rest[:,0]*s > .36)].mean(axis=0)
+            far, near = np.linalg.norm(palm-b), np.linalg.norm(b-a)
+            direction = (goal-a)/np.linalg.norm(goal-a)
+            reach = np.clip(np.linalg.norm(goal-a), abs(near-far)+.001, near+far-.001)
+            length = (near**2-far**2+reach**2)/(2*reach)
+            pole = np.array([s*.45, -1., -.34])
+            pole -= direction*(direction@pole)
+            elbow = a+length*direction+math.sqrt(max(0, near**2-length**2))*pole/np.linalg.norm(pole)
+            local[upper] = align(b-a, elbow-a)
+            local[lower] = align(palm-b, local[upper].T@(a+direction*reach-elbow))
+
+    # Poses after the stride and pedal cycles. Keep both feet planted unless seated.
+    for action in actions:
+        local = {b: np.eye(3) for b in order}
+        seated = action in ("sit", "read", "eat")
+        if action in ("read", "phone", "eat", "bend"):
+            local["neck01"] = turn("x", 22)
+        if action == "bend":
+            local["spine03"] = turn("x", 52)
+        for side, sign in (("L", 1), ("R", -1)):
+            upper, fore, spread = -4, -5, 38
+            if seated:
+                local["upperleg01."+side] = turn("x", -89)
+                local["lowerleg01."+side] = turn("x", 88)
+                upper, fore = -25, -36
+            if action == "bend":
+                local["upperleg01."+side] = turn("x", -53)
+                local["lowerleg01."+side] = turn("x", 78)
+                local["foot."+side] = turn("x", -25)
+                upper, fore = 44, -3
+            if action == "wave" and sign == 1: upper, fore, spread = -75, -75, 22
+            if action == "talk" and sign == 1: upper, fore = -22, -68
+            local["upperarm01."+side] = turn("x", upper) @ turn("z", -sign*spread)
+            local["lowerarm01."+side] = turn("x", fore)
+        posed, moved = pose(local)
+        lift = .49-posed[(part == 3) & (posed[:,2]<.1),1].min() if seated else -posed[part == 4,1].min()
+        hands(action, local, moved, lift)
+        posed, moved = pose(local)
+        posed[:,1] += lift
+        frames.append((posed, normals(posed, tris)))
     print("FIGURE", len(rest), len(tris), "height", round(rest[:,1].max(),2))
     return rest, part, tris, frames
 
 def octahedral(n):
-    n = n/np.abs(n).sum(axis=1, keepdims=True)
+    n = n/np.maximum(np.abs(n).sum(axis=1, keepdims=True), 1e-9)
     x, y = n[:,0].copy(), n[:,2].copy()
     low = n[:,1] < 0
     x[low], y[low] = ((1-np.abs(n[:,2]))*np.where(n[:,0] >= 0, 1, -1))[low], ((1-np.abs(n[:,0]))*np.where(n[:,2] >= 0, 1, -1))[low]
     a, b = (np.clip(np.round((c*.5+.5)*255), 0, 255).astype(int) for c in (x, y))
     return (a*256+b-32768).astype("<i2")
 
-budget = (1500, 500, 1300, 1000, 380, 420)
+budget = (1450, 475, 1250, 950, 380, 420)
 people = [
     figure([("caucasian-female-young",1),("universal-female-young-averagemuscle-averageweight",1)], .07, True, budget),
     figure([("caucasian-male-young",1),("universal-male-young-averagemuscle-averageweight",1)], -.02, False, budget),

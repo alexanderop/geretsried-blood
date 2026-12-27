@@ -14,6 +14,16 @@ function lookout(m){
   }
 }
 
+function lightScene(programs,camera,lighting,time){
+  programs.each(at=>{
+    gl.uniformMatrix4fv(at('sun'),false,camera.sun)
+    gl.uniform1i(at('mode'),lighting)
+    gl.uniform1f(at('clock'),time)
+    gl.uniform1f(at('reach'),camera.span)
+    gl.uniform3f(at('eye'),camera.eyeX,camera.eyeY,camera.eyeZ)
+  })
+}
+
 export function createRenderer(programs,world,camera){
   const aspect=()=>canvas.width/canvas.height
   let triangles=0
@@ -108,6 +118,7 @@ export function createRenderer(programs,world,camera){
     copies(world.meshes.beds,model.at)
     gl.uniform1i(model.at('vehicle'),1)
     copies(world.meshes.wheels,model.at)
+    for(const prop of world.meshes.props) copies(prop,model.at)
     world.meshes.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.meshes.parked[style],model.at,shadow)})
     gl.useProgram(body.program)
     gl.uniform2f(body.at('shown'),0,1)
@@ -203,13 +214,9 @@ export function createRenderer(programs,world,camera){
   // Draws the world in one lighting into one of the two shots.
   function photograph(lighting,shot,{time,running}){
     const {sun}=camera, {raw,done,resolve,shade}=shots[shot], {sky,contact}=programs
-    programs.each(at=>{
-      gl.uniformMatrix4fv(at('sun'),false,sun)
-      gl.uniform1i(at('mode'),lighting)
-      gl.uniform1f(at('clock'),time)
-      gl.uniform1f(at('reach'),camera.span)
-      gl.uniform3f(at('eye'),camera.eyeX,camera.eyeY,camera.eyeZ)
-    })
+    // During a lighting transition each exposure has its own crowd.
+    world.drive(time,[camera.eyeX,camera.eyeY,camera.eyeZ],lighting)
+    lightScene(programs,camera,lighting,time)
     // With a resting camera, moving shadows at half the frame rate look the same.
     const key=lighting+':'+sun.join()
     if(!running || key!==shaded || (skipped=!skipped)===false){

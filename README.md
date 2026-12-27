@@ -16,6 +16,35 @@ and places (see [Search](#search)). The half-moon button runs a day and
 night cycle of 26 seconds per lighting. Pause freezes traffic and people. Reduced
 motion starts paused and replaces flights and fades with cuts.
 
+## Street life
+
+Jump to a [wedding photo](Geretsried.html#life=wedding), a [street musician](Geretsried.html#life=music),
+a [reader](Geretsried.html#life=reader), a [dog chasing a pigeon](Geretsried.html#life=dog),
+the [bakery](Geretsried.html#life=bakery), [cyclists at Aldi](Geretsried.html#life=cycling),
+a [missed shuttle](Geretsried.html#life=shuttle), a [family walk](Geretsried.html#life=family)
+or the [café](Geretsried.html#life=cafe). The same fragments work on the development server.
+Each link sets the camera, daylight and simulation time. Press Play if paused.
+
+The ten-minute traffic loop doubles as a miniature day. During the first five minutes
+in Day mode, look for a bakery queue, a delivery and children with school bags.
+The Gymnasium courtyard is on the extended map. In the second half a family takes
+a stroller across the square, a neighbour joins the reader and the café fills up.
+Dusk keeps the diners and walking companions. Night thins the market crowd.
+
+All scenes are fictional simulations. The locations use the local place index
+(`places.centre.json` and `places.json`) and the [square references](#references-for-the-square).
+The shop entrances, props and timings are artistic approximations. The shuttle is
+one vehicle on the existing B11 timetable dressed for the scene. It passes the
+stop without boarding passengers.
+
+`engine/life.blood` computes routines from the clock and tile coordinates.
+`engine/props.blood` builds the objects. The last field of each instance is the
+negative form number for a prop or three times the action number plus the body index
+for a person. The poses in `names.json` follow the walk and pedal frames in
+`people.bin`. The rig in `tools/people.py` positions hands for each activity and
+`figure.vert` blends the poses. `life.test.mjs` samples the centre every quarter
+second to check clearances against the survey, other people and passing traffic.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -204,9 +233,8 @@ way. A shop is seen from the wall with its sign, a church or school as a whole, 
 ## Traffic
 
 `node traffic/build.mjs` plans every journey in advance and writes one timetable per tile. `sh build.sh` runs it
-after the engine is compiled, and it skips the work when nothing has changed. For 51 tiles it takes about
-six minutes, nearly all of it for riders and walkers. The engine then only looks up where everyone is at a given second. So a moment always looks the
-same, and nothing is simulated while you watch.
+after the engine is compiled, and it skips the work when nothing has changed. The engine only looks up where everyone is at a given
+second. The same moment always looks the same, and nothing is simulated while you watch.
 
 1. `roads.mjs` builds lanes and turns from the streets in `src/data/towns/geretsried-roads.json`. One-way streets, speed
    limits, turn restrictions, stop and give-way signs come from OpenStreetMap, the widths from the drawn
@@ -221,9 +249,21 @@ same, and nothing is simulated while you watch.
    On the main roads a drive is repeated every minute, like the signals. So only a few have to be found, however
    long the way is. Some minutes are left out, so that no two look the same. The signals along the B11 follow
    the junction in the centre with a delay that lets most of the cars through in one go (`waves()`).
-4. Riders and walkers come after the cars (`paths.mjs`). They use the mapped paths and, between them, the
-   pavements and quiet streets. At a street they wait at the kerb until it is free.
-5. `write.mjs` cuts all journeys at the borders of the tiles.
+4. Riders and walkers come after the cars. `paths.mjs` looks for nearby exits along mapped paths,
+   pavements and quiet streets. Where the edge is too far away, people take shorter circuits and turn
+   round. The planner discards routes too long for ten minutes before working out speeds and waits.
+5. `people.mjs` chooses one departure. At each kerb it looks up the first gap long enough to reach the
+   other side, allowing for the time to get moving. It builds the ten-minute calendar from the fixed car
+   positions the first time someone needs that crossing, separately for bicycles and pedestrians.
+   If a gap would take more than 40 seconds to arrive, the planner tries another route.
+6. Walkers keep about half a metre right of the middle, with up to 8 cm of variation where space allows.
+   The planner indexes stretches of up to four metres and stationary waits by place and time. Only people
+   nearby at the same time need checking against one another. Two can wait side by side, but a second
+   person cannot take the same spot. Shared lanes and driveways also get a check against nearby cars.
+7. Each step has a position along the path, a start time, a duration and a pose. Moving steps follow a
+   speed curve. Waiting steps hold the same position at zero speed. Blood holds the stride or
+   pedals and cues a glance at the crossing without adding a field to the timetable. `write.mjs` cuts the
+   journeys at tile borders as it does for cars.
 
 `tuning.mjs` holds the numbers: how cars, riders and walkers move, and how many there are. `report.mjs` prints the progress.
 The order of the steps is at the end of `plan.mjs`. Whoever has the fewest options is planned first.
@@ -251,6 +291,26 @@ drive and therefore no cars. A few mapped paths stay empty because a surveyed wa
 `traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may
 appear, vanish or jump. Cars may not touch each other, parked cars, walls, trees or furniture, or
 pass a red light, and nobody on a path may be run over.
+
+`people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
+side-by-side waits and overtaking on a shared path.
+
+### Planning time
+
+With Node 26.15.1 on 27 December 2026, a fresh plan for 51 tiles took 45 seconds including writing
+the files. The cars took the first 30 seconds. Limiting only the length of walks took 85 seconds
+for the same map. The original planner took about eight minutes in [issue #20](https://github.com/alexanderop/geretsried-blood/issues/20).
+
+The new plan has 562 riders and 743 walkers, counting a person who makes several laps once.
+Of 999 mapped sections longer than eight metres, 46 see nobody. To time a fresh run even when the
+files are up to date, use `time node traffic/plan.mjs`.
+
+A separate trial took 94 seconds for 110 tiles, including 71 seconds for the cars. It used the 51
+current tiles and all 59 tiles listed under South and West above. In a separate copy, I added those
+coordinates to `names.json`, fetched the extra paths with `paths()` in `tools/tile.py` (333 new
+OpenStreetMap ways) and ran `python3 crop.py` before timing the planner. The trial had 920 riders,
+1,211 walkers and 77 empty sections out of 1,444. It used the existing garden survey and skipped
+new aerial photos and garden generation. Adding those details may change the routes and the timing.
 
 ## Hills and slopes
 

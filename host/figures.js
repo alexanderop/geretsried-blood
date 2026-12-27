@@ -1,4 +1,5 @@
 // Baked figures of people (see tools/people.py), each in a fine and a coarse version.
+import {POSE_COUNT} from './names.js'
 import {gl,show,store,layout,batch} from './gpu.js'
 
 // The same figure with far fewer triangles: corners within a hand's width become one.
@@ -17,7 +18,7 @@ function coarser(rest,order){
 }
 // The file holds a static rest pose per figure, followed by its poses, which become one texture.
 export function readFigures(file){
-  const header=new DataView(file), people=[], poseRows=[], widest=4096, poseCount=36
+  const header=new DataView(file), people=[], poseRows=[], widest=4096, poseCount=POSE_COUNT
   for(let i=0,at=4,first=0;i<header.getUint32(0,true);i++){
     const vertices=header.getUint32(at,true), indices=header.getUint32(at+4,true)
     at+=8

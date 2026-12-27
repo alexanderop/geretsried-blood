@@ -128,6 +128,11 @@ void car(vec3 n,vec3 v,float shade){
             dark=mix(dark,1.,glass);
         }
     }
+    // A compact community shuttle on an existing scheduled van run.
+    if(shape==3 && seed==float(SHUTTLE) && part==2){
+        c=y>.84 && y<1.46?vec3(.014,.04,.055):y<.73?vec3(.01,.27,.39):vec3(.86,.82,.71);
+        if(y>1.5 && abs(x)>1.7) glow=vec3(1.,.52,.04);
+    }
     // Shade towards the road and under the sills.
     float occlusion=smoothstep(-.1,.75,y)*.55+.45;
     color=finish(lit(c*dark,n,pos,shade,occlusion*dark,gloss,f0)+glow,pos);
@@ -208,6 +213,10 @@ void person(vec3 n,float shade){
         c*=smoothstep(.0020,.0028,r)*.96+.04;
         gloss=.8;
     }
+    if(p==2 || p==3){
+        if(int(uv.x)==ACT_BRIDE) c=vec3(.94,.91,.84);
+        if(int(uv.x)==ACT_GROOM) c=vec3(.015,.021,.036);
+    }
     // Creases in cloth.
     if(top>0.) n=normalize(n+.16*vec3(grain(local.zy*vec2(16.,9.))-.5,.6*(grain(local.xy*vec2(13.,21.))-.5),grain(local.xy*vec2(18.,8.))-.5));
     float occlusion=.62+.38*smoothstep(0.,.9,local.y);
@@ -269,6 +278,23 @@ void main(){
     // Hide foliage cards seen edge-on, where the photo smears into blades.
     if(part==0 && abs(dot(normalize(cross(dFdx(pos),dFdy(pos))),v))<.20+.12*fract(uv.x*173.+uv.y*91.)) discard;
     float shade=shadowed(light,n);
+    if(part>=PART_IRON){
+        vec3 c=vec3(.022,.026,.032);
+        if(part==PART_OAK) c=vec3(.37,.145,.041)*(.83+.24*grain(local.xz*vec2(99.,10.)));
+        if(part==PART_LEATHER) c=vec3(.11,.04,.014);
+        if(part==PART_PAPER || part==PART_IVORY) c=vec3(.93,.88,.79);
+        if(part==PART_TEAL) c=vec3(.018,.21,.23);
+        if(part==PART_RED) c=vec3(.58,.018,.026);
+        if(part==PART_GOLD) c=vec3(.67,.35,.095);
+        if(part==PART_BLUE) c=vec3(.11,.15,.25);
+        if(part==PART_WING) c=vec3(.29,.32,.38);
+        if(part==PART_LEAF) c=vec3(.04,.24,.055);
+        if(part==PART_ROSE) c=vec3(.77,.045,.15);
+        if(part==PART_FUR || part==PART_TAIL || part==PART_PAW) c=vec3(.46,.19,.038);
+        if(part==PART_HEAD && local.x<.46 && !(local.y>.54 && local.x>.34 && abs(local.z)>.06)) c=abs(local.z)>.116?vec3(.18,.05,.01):vec3(.49,.21,.045);
+        color=finish(part==PART_SCREEN?vec3(.23,.66,.85):lit(c,n,pos,shade,.84,.21,.04),pos);
+        return;
+    }
     if(part>=30){bicycle(n,shade);return;}
     if(part>=10){person(n,shade);return;}
     if(part==7){

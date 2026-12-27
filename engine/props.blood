@@ -1,0 +1,137 @@
+namespace isar
+
+// Local x points forward, z to the right. Every prop is built once.
+priv fn slat(mut dst:[f32],mut n:u64,c:P,r:P,m:f32) {
+    for axis in 0..3 {
+        for face in 0..2 {
+            let sign = face.to_f32()*2.0-1.0
+            let a = [-1.0f32,1.0,1.0,1.0,-1.0,-1.0]
+            let b = [-1.0f32,-1.0,1.0,1.0,1.0,-1.0]
+            let normal = if axis == 0 { p(sign,0.0,0.0) } else if axis == 1 { p(0.0,sign,0.0) } else { p(0.0,0.0,sign) }
+            for j in 0..6 {
+                let v = if axis == 0 { p(sign,a[j],b[j]) } else if axis == 1 { p(b[j],sign,a[j]) } else { p(a[j],b[j],sign) }
+                point(mut dst,mut n,p(c.x+v.x*r.x,c.y+v.y*r.y,c.z+v.z*r.z),normal,a[j],b[j],m)
+            }
+        }
+    }
+}
+priv fn oval(mut dst:[f32],mut n:u64,c:P,r:P,m:f32) {
+    let a = [0u64,1,1,1,0,0]
+    let b = [0u64,0,1,1,1,0]
+    for i in 0..10 {
+        for k in 0..6 {
+            for j in 0..6 {
+                let t = (i+a[j]).to_f32()*0.62831853
+                let h = (k+b[j]).to_f32()*0.52359878-1.57079633
+                let d = p(t.cos()*h.cos(),h.sin(),t.sin()*h.cos())
+                point(mut dst,mut n,p(c.x+r.x*d.x,c.y+r.y*d.y,c.z+r.z*d.z),unit(p(d.x/r.x,d.y/r.y,d.z/r.z)),0.0,0.0,m)
+            }
+        }
+    }
+}
+priv fn terrier(mut dst:[f32],mut n:u64) {
+    oval(mut dst,mut n,p(0.0,0.34,0.0),p(0.32,0.15,0.13),PART_FUR)
+    oval(mut dst,mut n,p(0.26,0.51,0.0),p(0.14,0.145,0.13),PART_HEAD)
+    oval(mut dst,mut n,p(0.39,0.47,0.0),p(0.1,0.066,0.075),PART_HEAD)
+    oval(mut dst,mut n,p(0.48,0.49,0.0),p(0.025,0.022,0.03),PART_HEAD)
+    bough(mut dst,mut n,p(-0.25,0.38,0.0),p(-0.49,0.61,0.0),0.045,0.02,8,PART_TAIL)
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        oval(mut dst,mut n,p(0.21,0.5,s*0.12),p(0.064,0.116,0.036),PART_HEAD)
+        oval(mut dst,mut n,p(0.355,0.56,s*0.074),p(0.018,0.019,0.018),PART_HEAD)
+        for j in 0..2 {
+            let x = j.to_f32()*0.38-0.19
+            bough(mut dst,mut n,p(x,0.34,s*0.08),p(x,0.045,s*0.08),0.057,0.033,8,PART_PAW)
+            oval(mut dst,mut n,p(x+0.02,0.04,s*0.08),p(0.065,0.04,0.042),PART_PAW)
+        }
+    }
+}
+priv fn carriage(mut dst:[f32],mut n:u64) {
+    oval(mut dst,mut n,p(0.0,0.59,0.0),p(0.44,0.22,0.285),PART_TEAL)
+    oval(mut dst,mut n,p(0.22,0.75,0.0),p(0.23,0.28,0.28),PART_TEAL)
+    oval(mut dst,mut n,p(0.07,0.79,0.0),p(0.105,0.105,0.105),PART_GOLD)
+    for k in 0..2 {
+        let z = k.to_f32()*0.53-0.265
+        bough(mut dst,mut n,p(-0.68,1.0,z),p(0.32,0.13,z),0.017,0.017,8,PART_IRON)
+        bough(mut dst,mut n,p(0.23,0.66,z),p(-0.31,0.13,z),0.017,0.017,8,PART_IRON)
+        for j in 0..2 { oval(mut dst,mut n,p(j.to_f32()*0.63-0.31,0.13,z),p(0.13,0.13,0.036),PART_IRON) }
+    }
+    slat(mut dst,mut n,p(-0.68,1.0,0.0),p(0.022,0.022,0.28),PART_IRON)
+}
+fn prop_mesh(mut dst:[f32],mut n:u64,kind:i32) {
+    let origin = p(0.0,0.0,0.0)
+    if kind == FORM_BENCH {
+        for k in 0..4 {
+            slat(mut dst,mut n,p(k.to_f32()*0.115-0.17,0.455,0.0),p(0.05,0.024,0.98),PART_OAK)
+        }
+        for k in 0..2 {
+            let z = k.to_f32()*1.56-0.78
+            slat(mut dst,mut n,p(-0.22,0.46,z),p(0.027,0.46,0.025),PART_IRON)
+            slat(mut dst,mut n,p(0.16,0.225,z),p(0.027,0.225,0.025),PART_IRON)
+            slat(mut dst,mut n,p(-0.21,0.69+k.to_f32()*0.15,0.0),p(0.026,0.064,0.98),PART_OAK)
+        }
+    } else if kind == FORM_ENTRANCE {
+        for k in 0..2 {
+            slat(mut dst,mut n,p(0.0,1.14,k.to_f32()*1.34-0.67),p(0.09,1.14,0.038),PART_IRON)
+        }
+        slat(mut dst,mut n,p(0.16,2.29,0.0),p(0.37,0.05,0.79),PART_OAK)
+        slat(mut dst,mut n,p(0.05,0.035,0.0),p(0.39,0.035,0.66),PART_IRON)
+    } else if kind == FORM_CAFE {
+        slat(mut dst,mut n,p(0.0,0.76,0.0),p(0.4,0.028,0.4),PART_PAPER)
+        slat(mut dst,mut n,p(0.0,0.38,0.0),p(0.045,0.38,0.045),PART_IRON)
+        for k in 0..2 {
+            let s = k.to_f32()*2.0-1.0
+            slat(mut dst,mut n,p(s*0.77,0.46,0.0),p(0.24,0.03,0.24),PART_TEAL)
+            slat(mut dst,mut n,p(s*0.98,0.7,0.0),p(0.024,0.24,0.24),PART_TEAL)
+            for j in 0..2 {
+                slat(mut dst,mut n,p(s*0.76,0.22,j.to_f32()*0.38-0.19),p(0.17,0.22,0.022),PART_IRON)
+            }
+        }
+    } else if kind == FORM_BAG {
+        slat(mut dst,mut n,origin,p(0.16,0.16,0.075),PART_GOLD)
+        for j in 0..2 {
+            let s = j.to_f32()*0.18-0.09
+            bough(mut dst,mut n,p(s,0.16,0.0),p(0.0,0.275,0.0),0.009,0.009,6,PART_LEATHER)
+        }
+    } else if kind == FORM_DOG { terrier(mut dst,mut n) }
+    else if kind == FORM_PRAM { carriage(mut dst,mut n) }
+    else if kind == FORM_PIGEON {
+        oval(mut dst,mut n,p(0.0,0.12,0.0),p(0.17,0.1,0.082),PART_BLUE)
+        oval(mut dst,mut n,p(0.115,0.235,0.0),p(0.063,0.07,0.06),PART_TEAL)
+        bough(mut dst,mut n,p(0.15,0.23,0.0),p(0.22,0.22,0.0),0.025,0.002,6,PART_GOLD)
+        for j in 0..2 { oval(mut dst,mut n,p(-0.052,0.16,j.to_f32()*0.24-0.12),p(0.15,0.035,0.111),PART_WING) }
+    } else if kind == FORM_BOOK {
+        slat(mut dst,mut n,origin,p(0.1,0.019,0.17),PART_RED)
+        slat(mut dst,mut n,p(0.0,0.023,0.0),p(0.095,0.012,0.16),PART_PAPER)
+    } else if kind == FORM_PHONE {
+        slat(mut dst,mut n,origin,p(0.013,0.078,0.042),PART_IRON)
+        slat(mut dst,mut n,p(-0.014,0.0,0.0),p(0.002,0.068,0.036),PART_SCREEN)
+    } else if kind == FORM_GUITAR {
+        oval(mut dst,mut n,origin,p(0.078,0.207,0.2),PART_OAK)
+        oval(mut dst,mut n,p(0.0,0.045,-0.23),p(0.07,0.155,0.16),PART_OAK)
+        oval(mut dst,mut n,p(0.078,0.02,-0.065),p(0.008,0.06,0.06),PART_IRON)
+        bough(mut dst,mut n,p(0.0,0.05,-0.23),p(0.0,0.26,-0.91),0.043,0.034,8,PART_LEATHER)
+    } else if kind == FORM_PARCEL {
+        slat(mut dst,mut n,origin,p(0.16,0.135,0.205),PART_GOLD)
+        slat(mut dst,mut n,origin,p(0.162,0.136,0.023),PART_PAPER)
+    } else if kind == FORM_CASHPOINT {
+        slat(mut dst,mut n,p(0.0,0.81,0.0),p(0.15,0.81,0.38),PART_RED)
+        slat(mut dst,mut n,p(0.16,1.26,0.0),p(0.02,0.16,0.23),PART_SCREEN)
+        slat(mut dst,mut n,p(0.21,0.99,0.0),p(0.1,0.04,0.31),PART_IRON)
+    } else if kind == FORM_BOUQUET {
+        for k in 0..9 {
+            let a = k.to_f32()*2.4
+            let tip = p(a.sin()*0.083,0.16+0.04*a.cos(),a.cos()*0.083)
+            bough(mut dst,mut n,origin,tip,0.008,0.01,6,PART_LEAF)
+            oval(mut dst,mut n,tip,p(0.048,0.054,0.048),if k%2 == 0 { PART_ROSE } else { PART_PAPER })
+        }
+    } else if kind == FORM_VEIL {
+        bough(mut dst,mut n,p(0.0,0.07,0.0),p(0.0,0.99,0.0),0.37,0.155,20,PART_IVORY)
+        oval(mut dst,mut n,p(-0.12,1.385,0.0),p(0.094,0.255,0.15),PART_IVORY)
+    } else if kind == FORM_COFFEE {
+        bough(mut dst,mut n,origin,p(0.0,0.12,0.0),0.037,0.05,10,PART_PAPER)
+    } else {
+        slat(mut dst,mut n,origin,p(0.083,0.18,0.145),if kind == FORM_CASE { PART_LEATHER } else { PART_RED })
+        slat(mut dst,mut n,p(0.0,0.05,0.0),p(0.086,0.017,0.15),PART_GOLD)
+    }
+}

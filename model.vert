@@ -19,6 +19,17 @@ void main(){
     local=vertex;
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(-ahead.y,ahead.x);
     vec3 v=vertex, n=normal;
+    if(part==PART_PAW){
+        float stride=sin(max(0.,rowB.y)*6.2831853)*sign(v.z*v.x);
+        v.x+=stride*.115*(1.-smoothstep(.04,.32,v.y));
+        v.y+=max(0.,stride)*.046;
+    }
+    if(part==PART_TAIL) v.z+=.13*sin(clock*11.)*smoothstep(.24,.5,-v.x);
+    if(part==PART_HEAD && rowB.y<0.){
+        float angle=rowB.y*1.27;
+        v.xy=vec2(.13,.33)+mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(v.xy-vec2(.13,.33));
+    }
+    if(part==PART_WING) v.y+=abs(v.z)*sin(clock*27.)*rowB.y;
     if(vehicle){
         if(part==33){
             float a=rowB.y*5./.34;

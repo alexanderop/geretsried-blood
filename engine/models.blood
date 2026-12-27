@@ -58,6 +58,7 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if kind == FORM_TUFT { tuft(mut dst,mut n) }
     if kind == FORM_FRUIT { ball(mut dst,mut n,1) }
     if kind == FORM_FRUIT_FAR { ball(mut dst,mut n,2) }
+    if kind >= FORM_BAG && kind <= FORM_ENTRANCE { prop_mesh(mut dst,mut n,kind) }
     if kind == FORM_BICYCLE { bicycle(mut dst,mut n) }
     // One car of each body style. Further away with a quarter of the triangles, and as a few boxes.
     if within(kind,FORM_CAR,FORM_CAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR).to_u64(),2) }

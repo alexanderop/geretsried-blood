@@ -56,7 +56,7 @@ export function pace(track,kind){
 // The drive from one stop to the next, or to the end of the line: seconds since it began and speed per half metre.
 // Without from it begins at full speed, without to it does not stop again. calm lists stretches that are driven
 // slower: [first step, last step, speed].
-function run(p,kind,from,to,calm=[]){
+export function run(p,kind,from,to,calm=[]){
   const k=from+':'+to+calm, known=p.runs.get(k)
   if(known) return known
   const first=from??0, last=to??p.n, t=new Float64Array(last-first+1), v=new Float64Array(last-first+1)
@@ -93,7 +93,7 @@ function travel(p,r,t0,from,to,visit){
   return null
 }
 // The first other mover that comes too close.
-function meets(tick,x,z,u,v,speed,kind,id){
+export function meets(tick,x,z,u,v,speed,kind,id){
   const square=around(x,z)
   if(!square) return null
   const me=[x,z,u,v,kind.half,kind.wide]
@@ -102,19 +102,16 @@ function meets(tick,x,z,u,v,speed,kind,id){
     for(let n=square[((tick+shift)%TICKS+TICKS)%TICKS];n;n=chain[n]){
       const o=n*FIELDS, other=bodies[o+4], reach=kind.half+other+2
       if(Math.abs(bodies[o]-x)>reach || Math.abs(bodies[o+1]-z)>reach) continue
-      // People on foot or on a bicycle only have to miss each other.
-      if(bodies[o+7]===id || kind.soft && other<1.5 && near) continue
+      if(bodies[o+7]===id) continue
       const dot=u*bodies[o+2]+v*bodies[o+3]
       // Long gaps are for crossing paths. In a line of cars a second is enough.
       if(near>kind.follow && (Math.abs(dot)>.8 || speed<.3 && bodies[o+6]<.3)) continue
-      if(touch(me,bodies.subarray(o,o+6),near && !kind.soft?0:kind.long,near && !kind.soft?0:kind.soft && other<1.5?.03:kind.side)) return {dot,cross:u*bodies[o+3]-v*bodies[o+2],tick}
+      if(touch(me,bodies.subarray(o,o+6),near && !kind.soft?0:kind.long,near && !kind.soft?0:kind.side)) return {dot,cross:u*bodies[o+3]-v*bodies[o+2],tick}
     }
   }
   return null
 }
 const clash=(p,r,t0,from,to,kind,id)=>travel(p,r,t0,from,to,(tick,x,z,u,v,speed)=>meets(tick,x,z,u,v,speed,kind,id))
-// Someone who needs the place of one that stands still.
-export const inTheWay=(p,at,from,to,kind,id)=>stands(p,at,from,to,kind,numberOf(id))
 function stands(p,at,from,to,kind,id){
   const [x,z,u,v]=p.poses[at]
   for(let tick=Math.ceil(from/TICK-1e-6);tick*TICK<=to+1e-6;tick++){const b=meets(tick,x,z,u,v,0,kind,id);if(b) return b}
@@ -210,7 +207,19 @@ export function states(p,{parts,start,first}){
   return list
 }
 // Time, position and speed at every half metre.
-export function rows(p,{parts,start,first}){
+export function rows(p,{parts,start,first,steps}){
+  if(steps){
+    const rows=[]
+    for(const {pose,at,t0,duration,r} of steps){
+      if(pose==='wait'){
+        // Keep tile cuts possible during a long pause at the end of a circuit.
+        for(let t=60;t<duration;t+=60) rows.push([t0+t,at*p.step,0])
+        rows.push([t0+duration,at*p.step,0])
+      }
+      else for(let i=rows.length?1:0;i<r.t.length;i++) rows.push([t0+r.t[i],(at+i)*p.step,r.v[i]])
+    }
+    return rows
+  }
   const list=first?[[start,0,0]]:[]
   for(const {r,t0} of parts) for(let i=0;i<r.t.length;i++) list.push([t0+r.t[i],(r.first+i)*p.step,r.v[i]])
   return list
@@ -238,3 +247,25 @@ export function keys(rows,origin){
   add(rows.at(-1),0)
   return list
 }
+
+// Cars have finished planning. A crossing calendar marks ticks when any part of
+// the crossing is occupied, including a margin either side of a moving car.
+export function calendar(poses,kind){
+  const busy=new Uint8Array(TICKS), margin=Math.max(...kind.gaps)
+  for(const [x,z,u,v] of poses){
+    const square=around(x,z)
+    if(!square) continue
+    const box=[x,z,u,v,kind.half,kind.wide]
+    for(let k=0;k<TICKS;k++){
+      for(let n=square[k];n;n=chain[n]){
+        const i=n*FIELDS
+        if(Math.abs(x-bodies[i])>5 || Math.abs(z-bodies[i+1])>5) continue
+        if(!touch(box,bodies.subarray(i,i+6),kind.long+.3,kind.side)) continue
+        for(let j=-margin;j<=margin;j++) busy[(k+j+TICKS)%TICKS]=1
+        break
+      }
+    }
+  }
+  return busy
+}
+export const nearCars=(x,z)=>around(x,z)!==undefined

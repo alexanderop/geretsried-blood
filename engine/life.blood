@@ -1,0 +1,282 @@
+namespace isar
+
+// Staged routines, separate from the survey. A location carries a heading
+// in radians. A prop is attached in metres forward, up and to the right.
+@derive(Copy)
+struct Mark { x:f32, z:f32, a:f32 }
+fn mark(x:f32,z:f32,a:f32) -> Mark { Mark { x, z, a } }
+fn relative(c:Mark,d:f32,s:f32) -> Mark {
+    mark(c.x+c.a.cos()*d-c.a.sin()*s,c.z+c.a.sin()*d+c.a.cos()*s,c.a)
+}
+fn face_to(c:Mark,a:f32) -> Mark { mark(c.x,c.z,a) }
+fn court(d:f32,s:f32,a:f32) -> Mark {
+    let c = front(d,s,0.0)
+    mark(c.x,c.z,a)
+}
+// Each person uses one of three bodies. Its action selects a pose in
+// people.bin or a blend in figure.vert. Negative codes select prop meshes.
+fn actor(mut dst:[f32],mut n:u64,c:Mark,id:f32,body:f32,action:f32,phase:f32) {
+    row(mut dst,mut n,c.x,0.09,c.z,c.a.cos(),c.a.sin(),phase,id,body+3.0*action)
+}
+fn prop(mut dst:[f32],mut n:u64,c:Mark,kind:i32,h:f32,phase:f32) {
+    row(mut dst,mut n,c.x,h,c.z,c.a.cos(),c.a.sin(),phase,500.0+kind.to_f32(),-kind.to_f32())
+}
+fn object_at(mut dst:[f32],mut n:u64,c:Mark,kind:i32,x:f32,y:f32,z:f32) {
+    prop(mut dst,mut n,relative(c,x,z),kind,y,0.0)
+}
+// A there-and-back trip, with a pause to turn before setting off again.
+@derive(Copy)
+struct Outing { here:Mark, stride:f32, stopped:bool }
+fn outing(start:Mark,d:f32,t:f32,duration:f32,pause:f32) -> Outing {
+    let half = duration+pause
+    let time = wrap(t,half*2.0)
+    let back = time >= half
+    let leg = if back { time-half } else { time }
+    let distance = d*(leg/duration).min(1.0)
+    let turn = ease(half-0.8,half,leg)
+    let c = relative(start,if back { d-distance } else { distance },0.0)
+    let angle = start.a+3.14159265*(if back { 1.0-turn } else { turn })
+    Outing { here:face_to(c,angle), stride:distance/1.3, stopped:leg >= duration }
+}
+
+priv fn reader(mut dst:[f32],mut n:u64,t:f32,company:bool) {
+    let seat = court(-13.8,4.0,0.541)
+    prop(mut dst,mut n,seat,FORM_BENCH,0.085,0.0)
+    let s = wrap(t+16.0,100.0)
+    let sit = ease(6.0,7.4,s)-ease(70.0,71.5,s)
+    let away = (1.0-ease(0.0,6.0,s)+ease(72.0,78.0,s))*5.0
+    let c = relative(seat,away+0.38*(1.0-sit),0.0)
+    let a = seat.a+3.14159265*(1.0-ease(4.8,6.0,s)+ease(94.0,95.0,s))
+    if company {
+        let friend = face_to(relative(seat,0.0,-0.67),seat.a+0.44)
+        actor(mut dst,mut n,friend,511.0,2.0,ACT_SIT,1.0)
+    }
+    let reading = s>8.0 && s<48.0 && !company
+    let pose = if reading { ACT_READ } else if s>50.0 && s<69.0 { ACT_EAT } else { ACT_SIT }
+    if s>=6.0 && s<72.0 { actor(mut dst,mut n,face_to(c,if company { c.a-0.44*sit } else { c.a }),510.0,2.0,pose,sit) }
+    else { actor(mut dst,mut n,face_to(c,a),510.0,2.0,if s>=78.0 { ACT_STAND } else { ACT_WALK },away/1.3) }
+    if reading { object_at(mut dst,mut n,c,FORM_BOOK,0.4,1.02,0.0) }
+    else { object_at(mut dst,mut n,seat,FORM_BOOK,0.0,0.60,0.58) }
+    if pose == ACT_EAT { object_at(mut dst,mut n,c,FORM_COFFEE,0.22,1.12,-0.13) }
+    else { object_at(mut dst,mut n,seat,FORM_COFFEE,0.02,0.57,if company { 0.3 } else { -0.5 }) }
+}
+priv fn wedding(mut dst:[f32],mut n:u64,t:f32) {
+    // At first the guests are chatting. They gather for a photograph,
+    // wave to the couple, then spread out again.
+    let gather = ease(18.0,26.0,t)-ease(61.0,69.0,t)
+    let bride = court(-6.8,3.8,0.54)
+    actor(mut dst,mut n,bride,520.0,0.0,ACT_BRIDE,0.0)
+    prop(mut dst,mut n,bride,FORM_VEIL,0.09,0.0)
+    object_at(mut dst,mut n,bride,FORM_BOUQUET,0.35,1.0,0.0)
+    actor(mut dst,mut n,court(-5.96,3.8,0.54),521.0,1.0,ACT_GROOM,0.0)
+    for k in 0..6 {
+        let side:f32 = if k<3 { -1.0 } else { 1.0 }
+        let j = (k%3).to_f32()
+        let x = -6.4+side*(1.3+j*0.84+0.74*(1.0-gather))
+        let c = court(x,4.48+0.34*j,0.54+side*(1.0-gather))
+        actor(mut dst,mut n,c,522.0+k.to_f32(),(k%2).to_f32(),if t>31.0+j && t<36.0+j { ACT_WAVE } else { ACT_TALK },1.0)
+    }
+    actor(mut dst,mut n,court(-6.4,7.8,3.68),529.0,1.0,ACT_PHONE,1.0)
+    object_at(mut dst,mut n,court(-6.4,7.8,3.68),FORM_PHONE,0.34,1.38,-0.16)
+}
+priv fn busker(mut dst:[f32],mut n:u64,t:f32) {
+    let c = court(4.0,3.96,0.54)
+    actor(mut dst,mut n,c,530.0,1.0,ACT_PLAY,1.0)
+    object_at(mut dst,mut n,c,FORM_GUITAR,0.265,1.12,0.145)
+    object_at(mut dst,mut n,c,FORM_CASE,0.8,0.27,-0.35)
+    for k in 0..4 {
+        let j = k.to_f32()
+        let s = wrap(t+j*2.2,60.0)
+        let d = (1.0-ease(0.0,5.0,s)+ease(36.0,41.0,s))*3.25
+        let a = c.a+(j-1.5)*0.46
+        let listener = relative(face_to(c,a),2.1+d,0.0)
+        let dir = a+3.14159*(1.0-ease(35.0,36.0,s)+ease(59.0,60.0,s))
+        let moving = s<5.0 || s>36.0 && s<41.0
+        actor(mut dst,mut n,face_to(listener,dir),531.0+j,(k%3).to_f32(),if moving { ACT_WALK } else if s<36.0 { ACT_TALK } else { ACT_STAND },d/1.3)
+    }
+}
+priv fn companions(mut dst:[f32],mut n:u64,t:f32) {
+    let s = wrap(t,50.0)
+    let trip = outing(court(11.0,5.35,-1.03),14.0,s,13.0,12.0)
+    let pose = if !trip.stopped { ACT_LOOK } else if wrap(s,25.0)<16.0 { ACT_WAVE } else { ACT_TALK }
+    for k in 0..2 {
+        let j = k.to_f32()
+        let c = relative(face_to(trip.here,-1.03),0.0,j*0.76)
+        let a = trip.here.a+(1.0-2.0*j)*1.57
+        let person = face_to(c,if trip.stopped { a } else { trip.here.a })
+        actor(mut dst,mut n,person,540.0+j,j,pose,trip.stride+j*0.38)
+    }
+}
+priv fn puppy(mut dst:[f32],mut n:u64,t:f32) {
+    let s = wrap(t,60.0)
+    let walk = outing(court(8.8,10.23,-1.03),12.2,s,14.0,16.0)
+    let leg = wrap(s,30.0)
+    let sniff = ease(21.0,22.0,leg)-ease(25.0,26.0,leg)
+    let chase = ease(15.0,16.5,s)-ease(18.0,21.0,s)
+    let turn = ease(17.2,18.0,s)-ease(21.0,22.0,s)
+    let ahead = relative(walk.here,0.75+chase*2.3-sniff*0.21,0.0)
+    let dog = relative(face_to(ahead,-1.03),0.0,0.64)
+    actor(mut dst,mut n,walk.here,550.0,0.0,if walk.stopped { ACT_STAND } else { ACT_HOUND },walk.stride)
+    prop(mut dst,mut n,face_to(dog,walk.here.a+turn*3.14159),FORM_DOG,0.09,if sniff>0.6 { -sniff } else { walk.stride+chase*3.0 })
+    let fly = ease(15.1,17.4,s)-ease(26.0,31.0,s)
+    let bird = court(22.9+fly*3.0,11.1-fly*7.0,-2.16)
+    prop(mut dst,mut n,bird,FORM_PIGEON,0.10+fly*3.0,fly)
+}
+
+// On the side of the pedestrian street away from the market stalls.
+priv fn family(mut dst:[f32],mut n:u64,t:f32,school:bool) {
+    let a = plaza(19.0,4.0)
+    let start = mark(a.x,a.z,2.266)
+    let parent = outing(start,15.0,t,16.0,4.0)
+    let child = outing(relative(start,0.0,0.99),15.0,t,9.0,11.0)
+    let pose = if !school { if parent.stopped { ACT_PUSH } else { ACT_STROLL } } else if parent.stopped { ACT_STAND } else { ACT_WALK }
+    actor(mut dst,mut n,parent.here,560.0,0.0,pose,parent.stride)
+    if !school { prop(mut dst,mut n,relative(parent.here,1.14,0.0),FORM_PRAM,0.09,parent.stride) }
+    actor(mut dst,mut n,child.here,561.0,1.0,if child.stopped { ACT_CHILD } else { ACT_PUPIL },child.stride*1.45)
+    if school { object_at(mut dst,mut n,child.here,FORM_SATCHEL,-0.145,0.85,0.0) }
+}
+priv fn friends(mut dst:[f32],mut n:u64,t:f32) {
+    for k in 0..4 {
+        let a = k.to_f32()*1.571
+        let c = relative(mark(134.0,-187.0,a),1.0,0.0)
+        actor(mut dst,mut n,face_to(c,a+3.14159),565.0+k.to_f32(),(k%2).to_f32(),ACT_TEEN,t+a)
+    }
+}
+priv fn bakery(mut dst:[f32],mut n:u64,t:f32,morning:bool) {
+    let door = mark(103.13,-20.68,-2.476)
+    prop(mut dst,mut n,relative(door,0.1,0.0),FORM_ENTRANCE,0.07,0.0)
+    let s = wrap(t+6.0,60.0)
+    // The last part of the walk is behind the shop front.
+    let d = 8.0-6.9*ease(0.0,8.0,s)-2.0*ease(12.0,14.0,s)+8.9*ease(30.0,40.0,s)
+    let seat = face_to(relative(door,8.48,0.0),door.a+3.14159)
+    prop(mut dst,mut n,seat,FORM_BENCH,0.085,0.0)
+    let rest = ease(47.0,48.4,s)-ease(56.0,57.4,s)
+    let c = face_to(relative(door,d+0.48*rest,0.0),door.a+3.14159*(1.0-ease(18.0,19.0,s)+ease(46.0,47.0,s)))
+    let stopped = s>=8.0 && s<12.0 || s>=14.0 && s<30.0 || s>=40.0
+    let drop = ease(41.0,41.45,s)-ease(44.0,45.0,s)
+    let pose = if rest>0.0 { if rest==1.0 { ACT_EAT } else { ACT_SIT } } else if s>43.0 && s<46.0 { ACT_BEND } else if stopped { ACT_STAND } else { ACT_WALK }
+    let phase = if rest>0.0 { rest } else if pose==ACT_BEND { ease(43.0,44.0,s)-ease(44.0,46.0,s) } else { d/1.3 }
+    actor(mut dst,mut n,c,570.0,0.0,pose,phase)
+    if s>=20.0 && s<47.0 { object_at(mut dst,mut n,c,FORM_BAG,0.08+drop*0.23,0.625-drop*0.375,0.25) }
+    else if s<10.0 || s>=47.0 { object_at(mut dst,mut n,seat,FORM_BAG,0.02,0.73,0.46) }
+    if rest==1.0 { object_at(mut dst,mut n,c,FORM_COFFEE,0.22,1.12,-0.13) }
+    if morning {
+        for j in 0..3 {
+            let at = relative(door,1.3+j.to_f32()*0.92,1.27)
+            actor(mut dst,mut n,face_to(at,0.666),571.0+j.to_f32(),(j%3).to_f32(),if j==1 { ACT_PHONE } else { ACT_STAND },1.0)
+            if j==1 { object_at(mut dst,mut n,face_to(at,0.666),FORM_PHONE,0.34,1.38,-0.16) }
+        }
+    }
+}
+priv fn banking(mut dst:[f32],mut n:u64,t:f32) {
+    let wall = mark(140.61,-102.64,-0.9)
+    prop(mut dst,mut n,relative(wall,0.24,0.0),FORM_CASHPOINT,0.08,0.0)
+    let trip = outing(mark(137.22,-106.64,0.67),5.1,t,5.0,15.0)
+    let c = trip.here
+    let atm = trip.stopped && wrap(t,40.0)<20.0
+    actor(mut dst,mut n,if atm { face_to(c,2.24) } else { c },580.0,1.0,if atm { ACT_TALK } else if trip.stopped { ACT_STAND } else { ACT_LOOK },trip.stride)
+}
+priv fn cyclists(mut dst:[f32],mut n:u64,t:f32) {
+    let start = mark(130.52,-137.88,-0.9)
+    let s = wrap(t,50.0)
+    let dismount = ease(3.0,4.4,s)-ease(44.0,45.4,s)
+    let d = 2.3*ease(0.0,3.0,s)+0.86*ease(4.5,7.0,s)-0.86*ease(41.0,43.5,s)-2.3*ease(46.0,49.0,s)
+    let bike = face_to(relative(start,d,0.0),start.a+3.14159*(ease(39.0,40.5,s)-ease(49.0,50.0,s)))
+    prop(mut dst,mut n,bike,FORM_BICYCLE,0.085,d/5.0)
+    let c = relative(bike,0.0,0.59*dismount)
+    let repair = ease(9.0,10.0,s)-ease(20.0,21.0,s)
+    let pose = if dismount==0.0 { ACT_RIDE } else if dismount<1.0 { ACT_MOUNT } else if repair>0.0 { ACT_REPAIR } else if s<7.0 || s>=41.0 { ACT_WALK } else { ACT_STAND }
+    let phase = if pose==ACT_RIDE { d/5.0 } else if pose==ACT_MOUNT { dismount } else if pose==ACT_REPAIR { repair } else { d/1.3 }
+    actor(mut dst,mut n,face_to(c,c.a-1.57*repair),585.0,1.0,pose,phase)
+    for k in 0..2 {
+        let trip = outing(mark(129.76-0.8*k.to_f32(),-135.96+0.97*k.to_f32(),0.672),7.8,t,5.0,1.0)
+        let crank = trip.stride*0.26
+        prop(mut dst,mut n,trip.here,FORM_BICYCLE,0.085,crank)
+        actor(mut dst,mut n,trip.here,586.0+k.to_f32(),k.to_f32(),ACT_RIDE,crank)
+    }
+}
+priv fn delivery(mut dst:[f32],mut n:u64,t:f32) {
+    let van = mark(91.0,-67.0,2.266)
+    prop(mut dst,mut n,van,FORM_CAR+3,0.10,0.0)
+    let start = relative(van,-2.55,0.0)
+    let trip = outing(face_to(start,5.408),5.0,t,5.0,5.0)
+    let carrying = wrap(t,20.0)<6.0
+    actor(mut dst,mut n,trip.here,590.0,1.0,if carrying { ACT_DELIVER } else if trip.stopped { ACT_STAND } else { ACT_WALK },trip.stride)
+    if carrying { object_at(mut dst,mut n,trip.here,FORM_PARCEL,0.39,1.18,0.0) }
+    else { object_at(mut dst,mut n,face_to(start,5.408),FORM_PARCEL,5.42,0.23,0.0) }
+}
+priv fn late(mut dst:[f32],mut n:u64,t:f32) {
+    // The scheduled shuttle passes Rathaus B11 at 62.8 seconds.
+    let start = mark(60.0,121.0,0.0)
+    let d = 10.8*(ease(59.0,65.0,t)-ease(101.0,112.0,t))
+    let a = -1.32*ease(64.0,65.0,t)-1.82*ease(99.0,101.0,t)+3.14*ease(113.0,115.0,t)
+    let c = face_to(relative(start,d,0.0),a)
+    let phone = t>=70.0 && t<99.0
+    let pose = if t>=59.0 && t<65.0 { ACT_RUN } else if t>=65.0 && t<69.0 { ACT_WAVE } else if phone { ACT_PHONE } else if t>=101.0 && t<112.0 { ACT_WALK } else { ACT_STAND }
+    actor(mut dst,mut n,c,593.0,1.0,pose,d/1.3)
+    if phone { object_at(mut dst,mut n,c,FORM_PHONE,0.34,1.38,-0.16) }
+    object_at(mut dst,mut n,c,FORM_CASE,0.0,0.65,0.32)
+}
+priv fn supper(mut dst:[f32],mut n:u64,t:f32) {
+    let table = mark(65.48,-12.94,2.24)
+    prop(mut dst,mut n,table,FORM_CAFE,0.09,0.0)
+    for k in 0..2 {
+        let c = face_to(table,table.a+3.14159*k.to_f32())
+        let drinking = wrap(t+k.to_f32()*8.0,16.0)<3.0
+        let guest = relative(c,-0.77,0.0)
+        actor(mut dst,mut n,guest,598.0+k.to_f32(),k.to_f32(),if drinking { ACT_EAT } else { ACT_SIT },1.0)
+        if drinking { object_at(mut dst,mut n,guest,FORM_COFFEE,0.22,1.12,-0.13) }
+        else { object_at(mut dst,mut n,guest,FORM_COFFEE,0.47,0.88,-0.13) }
+    }
+    let start = mark(70.45,-19.94,2.24)
+    for k in 0..2 {
+        let trip = outing(relative(start,0.0,k.to_f32()*0.91),4.2,t,6.0,24.0)
+        actor(mut dst,mut n,trip.here,595.0+k.to_f32(),k.to_f32(),if trip.stopped { ACT_TALK } else { ACT_LOOK },trip.stride)
+    }
+}
+
+// Morning school run in the Gymnasium courtyard.
+priv fn pupils(mut dst:[f32],mut n:u64,t:f32) {
+    for k in 0..3 {
+        let j = k.to_f32()
+        let trip = outing(mark(571.0+j*1.1,656.0,-1.571),20.0,t+j*1.6,12.0,13.0)
+        actor(mut dst,mut n,trip.here,600.0+j,(k%2).to_f32(),if trip.stopped { ACT_CHILD } else { ACT_PUPIL },trip.stride*1.45)
+        object_at(mut dst,mut n,trip.here,FORM_SATCHEL,-0.145,0.85,0.0)
+    }
+}
+
+@export("life")
+pub fn life(mut dst:[f32],relief:[f32],seconds:f32,mode:i32,column:i32,tile_row:i32) -> u32 {
+    let n:u64 = 0
+    let t = wrap(seconds,600.0)
+    let morning = mode==0 && t<300.0
+    if column!=0 || tile_row!=0 {
+        if column==1 && tile_row==1 && morning {
+            pupils(mut dst,mut n,t)
+            raise(mut dst,0,n,relief)
+        }
+        return (n/8).to_u32()
+    }
+    reader(mut dst,mut n,t,!morning && mode!=2)
+    companions(mut dst,mut n,t)
+    puppy(mut dst,mut n,t)
+    late(mut dst,mut n,t)
+    if mode!=2 {
+        busker(mut dst,mut n,t+12.0)
+        bakery(mut dst,mut n,t,morning)
+        banking(mut dst,mut n,t)
+        cyclists(mut dst,mut n,t)
+        family(mut dst,mut n,t,morning)
+        friends(mut dst,mut n,t)
+    }
+    if mode==0 && !morning {
+        let game = outing(mark(128.0,-191.0,0.0),8.0,t,4.0,1.0)
+        actor(mut dst,mut n,mark(130.0,-189.0,-1.2),562.0,1.0,ACT_STAND,1.0)
+        actor(mut dst,mut n,game.here,563.0,0.0,if game.stopped { ACT_CHILD } else { ACT_PUPIL },game.stride*1.45)
+    }
+    if morning { delivery(mut dst,mut n,t) }
+    if mode==0 { wedding(mut dst,mut n,t) }
+    if !morning { supper(mut dst,mut n,t) }
+    raise(mut dst,0,n,relief)
+    (n/8).to_u32()
+}
