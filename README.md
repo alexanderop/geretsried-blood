@@ -113,7 +113,21 @@ has, and the forest floor is drawn as grass.
 The survey saw the crowns of trees. Where that puts a trunk in the middle of a street or path, `crop.py`
 moves it to the edge.
 
-- `crop.py` extracts the survey, one file per tile. It matches the Rathaus through its place ID.
+- `crop.py` extracts the survey, one file per tile, in the steps listed at its top. The steps are in `survey/`. Each gets the tile it
+  works on (`tile.py`), which holds the records so far and knows its edges, houses and streets. What all tiles share is read once (`town.py`).
+
+  | Module | Owns |
+  |---|---|
+  | `ground.py` | Ground heights and `heights.bin` |
+  | `buildings.py`, `houses.py` | The surveyed buildings; their walls, roof edges and chimneys on a tile |
+  | `facades.py` | Plaster, patterns and railings of single houses, by survey number |
+  | `fittings.py` | Doors, garage doors and balconies |
+  | `streets.py`, `signals.py`, `parking.py` | Streets and paths, traffic lights, cars at the kerb |
+  | `planting.py` | Water, trees and gardens |
+  | `shops.py` | Shop signs and their atlas |
+  | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
+  | `files.py` | File names of the tiles, and `tiles.json` |
+  | `shapes.py` | Geometry of walls, roofs and lines |
 - `places.py` writes the search index for `crop.py`, see [Search](#search).
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
   `tools/roads.py` downloads the streets of the whole town.
@@ -236,7 +250,7 @@ Everything is built as if the ground were level at height 0, and is put on the g
 - Cars, bicycles, people and plants get the height below them. Cars and bicycles tilt with the slope.
 - Colours and patterns in the shaders use the height above the ground, so they look the same everywhere.
 
-`height()` in `relief.blood`, `ground()` in `light.glsl` and `ground_at()` in `crop.py` must stay the same.
+`height()` in `relief.blood`, `ground()` in `light.glsl` and `Ground.at()` in `survey/ground.py` must stay the same.
 
 The survey flight saw the new centre as a building site, with a pit 3 m deep and a heap of soil 5 m high.
 There and around the Rathaus the heights are not surveyed: the ground runs evenly between the heights around

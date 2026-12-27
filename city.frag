@@ -448,7 +448,7 @@ void main(){
             // Below its floor a house on a slope shows a plain foundation.
             float up=max(pos.y,0.);
             // Plaster tones from the town's own survey photos: white, cream, ochre, pale green.
-            // The first part of the fraction picks the tone (see TONES in crop.py).
+            // The first part of the fraction picks the tone (see TONES in survey/facades.py).
             int tone=int(seed/.07);
             base=tone==0?vec3(.92,.915,.88):tone==1?vec3(.93,.88,.74):tone==2?vec3(.89,.77,.56):tone==3?vec3(.80,.85,.75):
                 tone==4?vec3(.89,.71,.43):tone==5?vec3(.90,.79,.54):tone==6?vec3(.87,.79,.63):vec3(.92,.915,.88);

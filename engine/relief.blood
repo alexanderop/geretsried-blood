@@ -10,7 +10,7 @@ fn lowest(relief:[f32]) -> f32 { relief[4] }
 fn highest(relief:[f32]) -> f32 { relief[5] }
 
 // Height of the ground. Each cell of the grid is two flat triangles that meet from north-west
-// to south-east. light.glsl and ground_at() in crop.py do the same.
+// to south-east. light.glsl and Ground.at() in survey/ground.py do the same.
 fn height(relief:[f32],x:f32,z:f32) -> f32 {
     let columns = relief[3]
     let rows = (relief.len()-HEADER).to_f32()/columns
