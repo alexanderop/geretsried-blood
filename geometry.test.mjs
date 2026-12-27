@@ -9,7 +9,7 @@ const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(at('city
 e.__wasm_call_ctors?.()
 const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
-const {tile:size,materials}=JSON.parse(readFileSync(at('names.json')))
+const {tile:size,materials,forms}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(80), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
@@ -101,7 +101,9 @@ for(const mode of [0,1]){
   e.view(...state,...bytes(grid),...relief,1.6,0,0,1,0,mode)
   note('whole map view '+mode,state,64)
 }
-for(let kind=0;kind<=42;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
+// Numbers without a form are empty, so a new one shows here as well.
+const last=Math.max(...Object.values(forms).map(v=>[v,1].flat()).map(([first,count])=>first+count-1))
+for(let kind=0;kind<=last;kind++) note('form '+kind,mould,e.form(kind,...mould)*9)
 note('produce',rows,e.produce(...rows,...relief)*8)
 note('blooms',rows,e.blooms(...rows,...relief)*8)
 const plan=allocate(256*1024)

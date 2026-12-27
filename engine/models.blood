@@ -25,40 +25,44 @@ fn chance(k:f32) -> f32 {
     a-a.floor()
 }
 
+// Is a number in one of the blocks of names.json?
+priv fn within(kind:i32,first:i32,end:i32) -> bool { kind >= first && kind < end }
+
+// Makes the mesh with a number from forms in names.json.
 @export("form")
 pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     let n:u64 = 0
-    if kind < 2 { broadleaf(mut dst,mut n,kind.to_f32(),1,13,1.0,true) }
+    if within(kind,FORM_BROADLEAF,FORM_BROADLEAF_END) { broadleaf(mut dst,mut n,(kind-FORM_BROADLEAF).to_f32(),1,13,1.0,true) }
+    if kind == FORM_SPRUCE { spruce(mut dst,mut n,1,1.0) }
+    if kind == FORM_PINE { pine(mut dst,mut n,1,1.0) }
     // Broadleaf trees for a distance: a third of the leaf cards, each larger.
-    if kind == 20 || kind == 21 { broadleaf(mut dst,mut n,(kind-20).to_f32(),3,13,1.55,true) }
+    if within(kind,FORM_BROADLEAF_THIN,FORM_BROADLEAF_THIN_END) { broadleaf(mut dst,mut n,(kind-FORM_BROADLEAF_THIN).to_f32(),3,13,1.55,true) }
     // And with many small twigs for trees right in front of the camera.
-    if kind == 22 || kind == 23 { broadleaf(mut dst,mut n,(kind-22).to_f32(),1,44,0.58,true) }
-    if kind == 24 { tuft(mut dst,mut n) }
-    if kind == 2 { spruce(mut dst,mut n,1,1.0) }
-    if kind == 7 { ball(mut dst,mut n,1) }
-    if kind == 8 { hedge_block(mut dst,mut n,1,1.0) }
-    if kind == 9 { bicycle(mut dst,mut n) }
-    if kind == 10 { pine(mut dst,mut n,1,1.0) }
-    if kind >= 3 && kind < 7 { car_body(mut dst,mut n,(kind-3).to_u64(),2) }
-    // The same cars with a quarter of the triangles, for a distance.
-    if kind >= 13 && kind < 17 { car_body(mut dst,mut n,(kind-13).to_u64(),1) }
+    if within(kind,FORM_BROADLEAF_TWIGS,FORM_BROADLEAF_TWIGS_END) { broadleaf(mut dst,mut n,(kind-FORM_BROADLEAF_TWIGS).to_f32(),1,44,0.58,true) }
     // Everything once more for the overview, where a tree is a few pixels high.
-    if kind == 25 || kind == 26 { broadleaf(mut dst,mut n,(kind-25).to_f32(),5,13,1.95,false) }
-    if kind == 27 { spruce(mut dst,mut n,2,1.45) }
-    if kind == 28 { pine(mut dst,mut n,3,1.65) }
-    if kind == 29 { hedge_block(mut dst,mut n,5,1.9) }
+    if within(kind,FORM_BROADLEAF_SPARSE,FORM_BROADLEAF_SPARSE_END) { broadleaf(mut dst,mut n,(kind-FORM_BROADLEAF_SPARSE).to_f32(),5,13,1.95,false) }
+    if kind == FORM_SPRUCE_SPARSE { spruce(mut dst,mut n,2,1.45) }
+    if kind == FORM_PINE_SPARSE { pine(mut dst,mut n,3,1.65) }
     // Trees that are only a few pixels high: a closed crown, which costs far less than leaves with holes.
-    if kind == 35 { crown(mut dst,mut n,[0.16,0.10, 0.38,0.27, 0.66,0.30, 0.86,0.17, 0.95,0.0]) }
-    if kind == 36 { crown(mut dst,mut n,[0.16,0.08, 0.38,0.21, 0.66,0.24, 0.86,0.14, 0.95,0.0]) }
-    if kind == 37 { crown(mut dst,mut n,[0.04,0.10, 0.12,0.17, 0.40,0.115, 0.70,0.06, 0.98,0.0]) }
-    if kind == 38 { crown(mut dst,mut n,[0.0,0.018, 0.46,0.018, 0.56,0.17, 0.84,0.13, 0.97,0.0]) }
+    if kind == FORM_BROADLEAF_CROWN { crown(mut dst,mut n,[0.16,0.10, 0.38,0.27, 0.66,0.30, 0.86,0.17, 0.95,0.0]) }
+    if kind == FORM_BROADLEAF_CROWN+1 { crown(mut dst,mut n,[0.16,0.08, 0.38,0.21, 0.66,0.24, 0.86,0.14, 0.95,0.0]) }
+    if kind == FORM_SPRUCE_CROWN { crown(mut dst,mut n,[0.04,0.10, 0.12,0.17, 0.40,0.115, 0.70,0.06, 0.98,0.0]) }
+    if kind == FORM_PINE_CROWN { crown(mut dst,mut n,[0.0,0.018, 0.46,0.018, 0.56,0.17, 0.84,0.13, 0.97,0.0]) }
     // The same with half the triangles, for the overview of a large map.
-    if kind == 39 { crown(mut dst,mut n,[0.16,0.12, 0.52,0.32, 0.95,0.0]) }
-    if kind == 40 { crown(mut dst,mut n,[0.16,0.10, 0.52,0.25, 0.95,0.0]) }
-    if kind == 41 { crown(mut dst,mut n,[0.04,0.10, 0.16,0.18, 0.98,0.0]) }
-    if kind == 42 { crown(mut dst,mut n,[0.40,0.03, 0.62,0.18, 0.97,0.0]) }
-    if kind == 34 { ball(mut dst,mut n,2) }
-    if kind >= 30 && kind < 34 { car_body(mut dst,mut n,(kind-30).to_u64(),0) }
+    if kind == FORM_BROADLEAF_LOW { crown(mut dst,mut n,[0.16,0.12, 0.52,0.32, 0.95,0.0]) }
+    if kind == FORM_BROADLEAF_LOW+1 { crown(mut dst,mut n,[0.16,0.10, 0.52,0.25, 0.95,0.0]) }
+    if kind == FORM_SPRUCE_LOW { crown(mut dst,mut n,[0.04,0.10, 0.16,0.18, 0.98,0.0]) }
+    if kind == FORM_PINE_LOW { crown(mut dst,mut n,[0.40,0.03, 0.62,0.18, 0.97,0.0]) }
+    if kind == FORM_HEDGE { hedge_block(mut dst,mut n,1,1.0) }
+    if kind == FORM_HEDGE_SPARSE { hedge_block(mut dst,mut n,5,1.9) }
+    if kind == FORM_TUFT { tuft(mut dst,mut n) }
+    if kind == FORM_FRUIT { ball(mut dst,mut n,1) }
+    if kind == FORM_FRUIT_FAR { ball(mut dst,mut n,2) }
+    if kind == FORM_BICYCLE { bicycle(mut dst,mut n) }
+    // One car of each body style. Further away with a quarter of the triangles, and as a few boxes.
+    if within(kind,FORM_CAR,FORM_CAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR).to_u64(),2) }
+    if within(kind,FORM_CAR_MIDDLE,FORM_CAR_MIDDLE_END) { car_body(mut dst,mut n,(kind-FORM_CAR_MIDDLE).to_u64(),1) }
+    if within(kind,FORM_CAR_FAR,FORM_CAR_FAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR_FAR).to_u64(),0) }
     (n/9).to_u32()
 }
 

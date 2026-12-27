@@ -355,9 +355,10 @@ have it, four on touch screens.
 ## Shared numbers
 
 `names.json` holds the numbers that several languages use: the tile size and list, levelled areas, surface
-materials, survey records, street furniture and the signal plan. `names.py` turns it into `engine/names.blood`,
+materials, survey records, meshes that are drawn many times (`forms`), street furniture and the signal plan. `names.py` turns it into `engine/names.blood`,
 `names.glsl` and `host/names.js`. `crop.py` and the tools read it directly. A material called
-`fence` is `MAT_FENCE` in Blood and GLSL, a record `tree` is `REC_TREE`, or `R.tree` in Python.
+`fence` is `MAT_FENCE` in Blood and GLSL, a record `tree` is `REC_TREE`, or `R.tree` in Python, and a form `spruce`
+is `FORM_SPRUCE` in Blood and `FORMS.spruce` in the host.
 
 To add a material, give it a free number in `names.json`, use it in the engine and describe
 its look in `city.frag`.
