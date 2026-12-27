@@ -261,6 +261,11 @@ def roof_at(x, z):
             best = max(best, (u*a[1]+v*b[1]+(1-u-v)*c[1], i))
     return best
 
+def beside_house(x, z):
+    """Is a building close by? Along other streets nobody parks at the kerb."""
+    reach = names["beside_house"]
+    return any(roof and west-reach < x < east+reach and north-reach < z < south+reach for _, roof, (west, east, north, south) in footprints)
+
 def toward_road(x, z):
     """Nearest point on a street as (distance, dx, dz, ux, uz, half width). Without a street, no direction is better."""
     best = 1e9, 0, 0, 0, 0, 0
@@ -607,7 +612,7 @@ for column, row in TILES:
                 o = r[4]+.75
                 x, z = r[0]+ux*t-uz*o*side, r[1]+uz*t+ux*o*side
                 others = [q for q in kerb if q[8] != r[8] and q[4] > 1]
-                if not holds(x, z) or not free(x, z, None) or any(apart(x, z, q) < q[4]+6 for q in others) or any(apart(x, z, q) < 3 for q in ways): continue
+                if not holds(x, z) or not beside_house(x, z) or not free(x, z, None) or any(apart(x, z, q) < q[4]+6 for q in others) or any(apart(x, z, q) < 3 for q in ways): continue
                 if any(math.dist((x, z), d) < 7 for d in drives): continue
                 emit(R.parked_car, x, z, ux*side*-1, uz*side*-1, k*7+int(r[8])*3, 1)
     for ax, ay, bx, by, count, half, turn in details["solar"] if home else ():

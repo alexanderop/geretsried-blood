@@ -60,7 +60,10 @@ vec3 underfoot(vec2 at,vec2 uv,int id,float near,out vec3 n){
         pebble=mix(pebble,vec3(.36,.29,.215),.75*smoothstep(.50,.72,soft(at*.33+12.)));
         pebble=mix(pebble,vec3(.27,.35,.14),.8*smoothstep(.70,.80,soft(at*1.9+3.)));
         // Wide open soil is a field: the photo knows its colour, furrows and all.
-        float field=smoothstep(.45,.80,textureLod(cover,uv,6.-shrunk.y).g);
+        // Towards the border of the tile a smaller part counts, or the other side would come to a different result.
+        vec2 inner=min(uv,1.-uv)*TILE;
+        float wide=clamp(log2(5.*max(.2,min(inner.x,inner.y))),0.,6.);
+        float field=smoothstep(.45,.80,textureLod(cover,uv,max(0.,wide-shrunk.y)).g);
         if(field>0.) pebble=mix(pebble,textureLod(ortho,uv,max(0.,3.-shrunk.x)).rgb*(.68+.22*soft(at*2.6)+.10*soft(at*9.)),field);
         c=mix(c,pebble*(.50+.50*grit.x)*(.90+.2*soft(at*2.)),loose);
         slope=mix(slope,grit.yz*.7,loose);

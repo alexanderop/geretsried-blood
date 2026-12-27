@@ -12,9 +12,10 @@ from names import names
 TILE, R = names["tile"], SimpleNamespace(**names["records"])
 column, row = map(int, sys.argv[1:3]) if len(sys.argv) > 2 else (0, 0)
 ox, oz = TILE*column, TILE*row
-tile = next(t for t in json.loads((root/"tiles.json").read_text()) if t["at"] == [column, row])
-raw = (root/tile["data"]).read_bytes()
-rows = [struct.unpack_from("<10f", raw, k) for k in range(0, len(raw), 40)]
+tiles = json.loads((root/"tiles.json").read_text())
+tile = next(t for t in tiles if t["at"] == [column, row])
+def records(tile): return list(struct.iter_unpack("<10f", (root/tile["data"]).read_bytes()))
+rows = records(tile)
 photo = Image.open(root/tile["photo"]).convert("RGB")
 scale = photo.width/TILE
 small = photo.resize((TILE, TILE), Image.BOX)
@@ -29,7 +30,10 @@ def lush(x, z):
 roads = [(r[1:3], r[3:5], r[5]) for r in rows if r[0] == R.road]
 paths = [(r[1:3], r[3:5], r[5]) for r in rows if r[0] == R.path]
 walls = [(r[1:3], r[3:5]) for r in rows if r[0] == R.front_door or r[0] == R.garage_door]
-feet = [((r[1+3*k], r[3+3*k]), (r[1+3*((k+1)%3)], r[3+3*((k+1)%3)])) for r in rows if r[0] >= R.wall for k in range(3) if r[2+3*k] < .3 and r[2+3*((k+1)%3)] < .3]
+def on_the_ground(rows):
+    """Where the walls of the houses meet the ground."""
+    return [((r[1+3*k], r[3+3*k]), (r[1+3*((k+1)%3)], r[3+3*((k+1)%3)])) for r in rows if r[0] >= R.wall for k in range(3) if r[2+3*k] < .3 and r[2+3*((k+1)%3)] < .3]
+feet = on_the_ground(rows)
 cars = [r[1:3] for r in rows if r[0] == R.parked_car]
 
 def gap(p, a, b):
@@ -37,6 +41,11 @@ def gap(p, a, b):
     if l < .01: return math.dist(p, a)
     t = min(1, max(0, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/l**2))
     return math.dist(p, (a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
+
+# Gardens lie beside houses, which may stand across the border.
+walled = [f for t in tiles if max(abs(t["at"][0]-column), abs(t["at"][1]-row)) <= 1 for f in on_the_ground(records(t))
+          if max(abs(f[0][0]-ox), abs(f[0][1]-oz)) < TILE/2+names["beside_house"]+20]
+def beside_house(p): return any(gap(p, *f) < names["beside_house"] for f in walled)
 
 out, seen = [], []
 for n, r in enumerate(r for r in rows if r[0] == R.road and r[6] == 2 and r[5] > 1.9):
@@ -60,6 +69,7 @@ for n, r in enumerate(r for r in rows if r[0] == R.road and r[6] == 2 and r[5] >
             if any(gap(p, c, d) < w+.8 for c, d, w in paths) or any(gap(p, *f) < 1.3 for f in feet): continue
             if any(gap(p, q, (q[0]+f[0]*9, q[1]+f[1]*9)) < 1.9 for q, f in walls) or any(math.dist(p, c) < 3 for c in cars): continue
             if any(math.dist(p, q) < (.9 if not kind else 1.8) for q in seen): continue
+            if not beside_house(p): continue
             seen.append(p)
             out.append([round(p[0]+54, 1), round(253-p[1], 1), round(math.degrees(math.atan2(v, u))), kind])
 # A single leftover piece of fence looks like litter.

@@ -22,10 +22,11 @@ tiles += [tile for tile in new if tile not in tiles]
 names.write_text(re.sub(r'"tiles": \[\[.*\]\]', lambda _: f'"tiles": {json.dumps(tiles)}', names.read_text(), count=1))
 run("python3", "crop.py")
 run("sh", "build.sh", "engine")
-# A ground map also depends on the tiles beside it.
+# A ground map also depends on the tiles beside it, and gardens stop short of the edge of the map, which has moved.
 beside = [t for t in tiles if any(max(abs(t[0]-n[0]), abs(t[1]-n[1])) <= 1 for n in new)]
 each("tools/ground.py", beside, "uv", "run", "--with", "pillow", "--with", "numpy", "--with", "scipy", "python")
-each("tools/gardens.py", new)
+# Those of the reference district stay as they are.
+each("tools/gardens.py", [t for t in beside if t != [0, 0]])
 run("python3", "crop.py")
 run("python3", "tools/far.py", *(v for tile in new for v in tile))
 run("sh", "build.sh")
