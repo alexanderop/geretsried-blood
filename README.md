@@ -214,6 +214,9 @@ same, and nothing is simulated while you watch.
    pavements and quiet streets. At a street they wait at the kerb until it is free.
 5. `write.mjs` cuts all journeys at the borders of the tiles.
 
+`tuning.mjs` holds the numbers: how cars, riders and walkers move, and how many there are. `report.mjs` prints the progress.
+The order of the steps is at the end of `plan.mjs`. Whoever has the fewest options is planned first.
+
 Nobody appears or vanishes in view. Journeys begin and end at the edge of the map or on the garage ramp.
 Residents live in the model: their car stands in front of the garage, backs out, runs an errand and comes
 home. That is also how dead ends get their traffic, since a car could not turn there. A path that leads nowhere

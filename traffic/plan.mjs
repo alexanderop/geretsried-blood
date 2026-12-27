@@ -6,16 +6,14 @@ import {router} from './routes.mjs'
 import {homes} from './homes.mjs'
 import {PERIOD,TICK,pace,fit,occupy,inTheWay,states} from './timetable.mjs'
 import {tileOf,posts,names} from './survey.mjs'
-import {footpaths,PERSON,RIDER} from './paths.mjs'
+import {footpaths} from './paths.mjs'
+import {DRIVER,REVERSE,WALKER,CYCLIST,SIDE_STREETS,RESIDENTS,PATH_USERS,wanted} from './tuning.mjs'
+import {report} from './report.mjs'
 import {save} from './write.mjs'
 
 const random=dice(11), net=network(), ways=router(net,random), {lanes,track}=net
-const began=performance.now(), say=(...words)=>console.log(...words,`(${((performance.now()-began)/1000).toFixed(1)} s)`)
-// Everything about driving, in metres and seconds. gaps are ticks before and after that the place must be free.
-const DRIVER={half:CAR[0],wide:CAR[1],axles:AXLES,sideways:2.4,brake:1.9,pull:1.8,nose:2.7,gaps:[0,-3,3,-6,6,-11,11],follow:6,long:.6,side:.1,slots:8,patience:62,budget:90,eases:6}
-// Cars per timetable in each lane. The B11 carries about 37,000 a day, the rest is invented.
-const wanted=l=>l.hand?l.share??0:l.rank>=6?112:l.rank>=5?40:l.rank>=4?16:l.rank>=2.5?8:l.rank>=2?3:1
 
+// ---- The plan so far ----
 const trips=[], count=new Map(lanes.map(l=>[l,0])), tracks=new Map
 let id=0
 const lineOf=(route,begin=0,halt=false)=>{
@@ -32,39 +30,48 @@ const claim=(trip,routes)=>{
 // Without them a drive along the whole B11 waits at every signal. The junction in the centre sets the pace: whoever
 // passes it on green finds the signals before and after it green as well, as far as both directions allow that.
 const weight=l=>wanted(l), trunk=l=>l.rank>=6?1:0, {cycle,green}=names.signals
-function waves(){
+// How many seconds before or after the junction in the centre cars reach each post, at full speed.
+function arrivals(){
   const seen=new Map
   for(const lane of lanes.filter(l=>l.hand && l.signal && l.name.endsWith('straight on'))) for(let k=0;k<8;k++){
     const t=lineOf(ways.through(lane,trunk)??[lane]), here=t?.spots.find(s=>s.group!==null && !s.post)
     if(!here) continue
-    // Seconds from the start of the line at full speed.
+    // Seconds from the start of the line.
     const {v,step}=t.pace, times=[0]
     for(let i=1;i<v.length;i++) times.push(times[i-1]+2*step/(v[i-1]+v[i]))
     const at=s=>times[Math.min(times.length-1,Math.round(s/step))]
     for(const s of t.spots) if(s.post) seen.set(s.post,(seen.get(s.post)??new Set).add(Math.round(at(s.line)-at(here.line))))
   }
-  const left=new Set(posts)
+  return seen
+}
+// The delay with which most of them find a green light. Best is an arrival near its end, when those who waited here are on their way.
+function delay(met){
+  const [from,to]=green[3], main=green[0]
+  let best=[-1,0]
+  for(let shift=0;shift<cycle;shift++){
+    let good=0
+    for(const m of met) for(let t=main[0];t<=main[1];t++){const s=((t+m-shift)%cycle+cycle)%cycle;if(s>=from+1 && s<=to) good+=s>=from+10?1.3:1}
+    if(good>best[0]) best=[good,shift]
+  }
+  return best[1]
+}
+function waves(){
+  const seen=arrivals(), left=new Set(posts)
   for(const post of posts){
     if(!left.has(post)) continue
     // All posts of one junction change together.
     const junction=[post]
     left.delete(post)
     for(const p of junction) for(const q of left) if(far([p.x,p.z],[q.x,q.z])<60){left.delete(q);junction.push(q)}
-    const met=junction.flatMap(p=>[...seen.get(p)??[]]), [from,to]=green[3], main=green[0]
+    const met=junction.flatMap(p=>[...seen.get(p)??[]])
     if(!met.length) continue
-    // Best is an arrival near the end of the green, when those who waited here are on their way.
-    let best=[-1,0]
-    for(let shift=0;shift<cycle;shift++){
-      let good=0
-      for(const m of met) for(let t=main[0];t<=main[1];t++){const s=((t+m-shift)%cycle+cycle)%cycle;if(s>=from+1 && s<=to) good+=s>=from+10?1.3:1}
-      if(good>best[0]) best=[good,shift]
-    }
-    for(const p of junction) p.shift=best[1]
-    say('Green wave at',Math.round(post.x)+','+Math.round(post.z)+':',best[1]+' s later')
+    const shift=delay(met)
+    for(const p of junction) p.shift=shift
+    report.wave(post,shift)
   }
+  // From here on the lines know the delays.
+  tracks.clear()
 }
-waves()
-tracks.clear()
 const missing=l=>1-count.get(l)/wanted(l)
 // ---- Main roads ----
 // The signals repeat every minute, and so does the traffic on the main roads: a drive that fits once fits in every
@@ -126,21 +133,24 @@ function flow(list,failures,patient=30,part=1){
     if(!route || full || !pulse(route,Math.min(MINUTES,Math.ceil(wanted(lane)*part-count.get(lane))),patient)) failed.set(lane,(failed.get(lane)??0)+1)
   }
 }
-const hand=lanes.filter(l=>l.hand && l.share), straight=hand.filter(l=>l.name.endsWith('straight on')), main=lanes.filter(l=>!l.hand && l.rank>=6)
-// Whoever turns onto the B11 is stopped by the next signal, in the way of those who come along at full speed.
-// Half of those who use the garage come first of all, so that somebody does.
-// The others go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
-// way round. Before all of them they would leave too many gaps.
-flow(hand.filter(l=>l.ramp),2,30,.5)
-flow(straight,2,30,.9)
-flow(hand.filter(l=>!straight.includes(l)),4)
-flow(straight,6)
-say('Junction:',hand.map(l=>`${l.name} ${count.get(l)}/${l.share}`).join(', '))
-flow(main,6)
-say('Main roads:',main.map(l=>count.get(l)).join(' '))
-flow(lanes.filter(l=>!l.hand && l.rank>=4.5 && l.rank<6),4)
-fill(hand,40,8)
-say('Junction:',hand.map(l=>count.get(l)).join(' '),'Through the town:',lanes.filter(l=>!l.hand && l.rank>=4.5 && l.rank<6).map(l=>count.get(l)).join(' '))
+function mainRoads(){
+  const hand=lanes.filter(l=>l.hand && l.share), straight=hand.filter(l=>l.name.endsWith('straight on')), main=lanes.filter(l=>!l.hand && l.rank>=6)
+  const town=lanes.filter(l=>!l.hand && l.rank>=4.5 && l.rank<6)
+  // Whoever turns onto the B11 is stopped by the next signal, in the way of those who come along at full speed.
+  // Half of those who use the garage come first of all, so that somebody does.
+  // The others go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
+  // way round. Before all of them they would leave too many gaps.
+  flow(hand.filter(l=>l.ramp),2,30,.5)
+  flow(straight,2,30,.9)
+  flow(hand.filter(l=>!straight.includes(l)),4)
+  flow(straight,6)
+  report.junction(hand,count)
+  flow(main,6)
+  report.mainRoads(main,count)
+  flow(town,4)
+  fill(hand,40,8)
+  report.through(hand,town,count)
+}
 
 // ---- Side streets ----
 // A drive from edge to edge at any time. Tries moments until one leads through without much waiting.
@@ -168,8 +178,8 @@ function fill(list,tries,rounds){
 }
 
 // ---- Residents ----
-const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}, stands=new Shelf, swept=new Shelf
-const houses=homes(net), ends=new Set(lanes.filter(l=>!l.exit && !ways.after.get(l).length))
+// Where cars stand, and where they pass on their way out and in.
+const stands=new Shelf, swept=new Shelf
 const boxes=line=>line.marks(1).map(s=>[...line.pose(s,AXLES),...CAR])
 const room=home=>!stands.hit([...home.at,home.u,home.v,...CAR],0,.15) && !swept.hit([...home.at,home.u,home.v,...CAR],0,.1)
 const clear=list=>list.every(b=>!stands.hit(b,0,.1))
@@ -213,7 +223,8 @@ function errand(home,visit){
 }
 const perTile=new Map, used=new Set
 const tileKey=h=>tileOf(...h.at).join()
-function settleIn(list,most){
+// list are the homes that get a drive, houses all that could be visited.
+function settleIn(list,houses,most){
   for(const home of list){
     if(used.has(home) || (perTile.get(tileKey(home))??0)>=most || !room(home)) continue
     for(let k=0;k<14;k++){
@@ -228,22 +239,28 @@ function settleIn(list,most){
     }
   }
 }
-const shuffled=houses.map(h=>[random(),h]).sort((a,b)=>a[0]-b[0]).map(p=>p[1])
-// Streets with a dead end first: nobody else can use them.
-for(const lane of ends){let k=0;for(const h of shuffled) if(k<2 && h.outs.some(o=>o.lane===lane || o.lane===lane.twin)){const n=used.size;settleIn([h],99);if(used.size>n) k++}}
-settleIn(shuffled,7)
-say('Residents:',trips.filter(t=>t.home).length,'of',houses.length,'drives, per tile',[...perTile].map(([k,n])=>k+': '+n).join('; '))
+function residents(){
+  const houses=homes(net), shuffled=houses.map(h=>[random(),h]).sort((a,b)=>a[0]-b[0]).map(p=>p[1])
+  // Streets with a dead end first: nobody else can use them.
+  for(const lane of lanes.filter(l=>!l.exit && !ways.after.get(l).length)){
+    let k=0
+    for(const h of shuffled) if(k<RESIDENTS.deadEnd && h.outs.some(o=>o.lane===lane || o.lane===lane.twin)){const n=used.size;settleIn([h],houses,99);if(used.size>n) k++}
+  }
+  settleIn(shuffled,houses,RESIDENTS.tile)
+  report.residents(trips.filter(t=>t.home).length,houses.length,perTile)
+}
+
 // ---- Everyone else ----
-for(const [low,high] of [[4.5,6],[3.5,4.5],[2.4,3.5],[0,2.4]]) fill(lanes.filter(l=>!l.hand && l.rank>=low && l.rank<high),40,80)
-const open=lanes.filter(l=>!l.hand)
-say('Other streets:',trips.length,'drives. Without traffic:',open.filter(l=>!count.get(l)).map(l=>l.line.at(l.line.length/2).map(Math.round).join()).join(' '))
+function sideStreets(){
+  const open=lanes.filter(l=>!l.hand)
+  for(const [low,high] of SIDE_STREETS) fill(open.filter(l=>l.rank>=low && l.rank<high),40,80)
+  report.sideStreets(trips.length,open.filter(l=>!count.get(l)))
+}
 
 // ---- Riders and walkers ----
 // They are planned last and wait at the kerb until the street is free.
-const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,slots:1,patience:90,budget:80,soft:true}
-const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1.7,brake:1.6,pull:.9,nose:1.1}
-const walks=footpaths(stands), seenBy=[new Map,new Map], onFoot=[]
-function stroll(edge,rides,speed){
+const seenBy=[new Map,new Map], onFoot=[]
+function stroll(walks,edge,rides,speed){
   const way=walks.through(edge,rides,random)
   if(!way || way.stays && rides) return false
   const kind=rides?CYCLIST:WALKER, t=walks.track(way,rides,speed)
@@ -284,22 +301,36 @@ function rounds(t,kind,name){
   }
   return null
 }
-// Always the path with the fewest first. Cycle paths are busier than the rest.
-const mapped=walks.edges.filter(e=>e.path && e.line.length>8), major=mapped.filter(e=>e.half===1.3)
-for(const [list,rides,goal,speed] of [[major,true,10,4.4],[mapped.filter(e=>e.bikes && e.half!==1.3),true,1,4],[major,false,4,1.3],[mapped,false,1,1.25],[walks.edges.filter((e,k)=>e.pavement && e.line.length>40 && k%4===0),false,1,1.3]]){
-  const amount=e=>seenBy[+rides].get(e)??0, missed=new Map
-  for(let open;(open=list.filter(e=>amount(e)<goal && (missed.get(e)??0)<8)).length;){
-    const e=open.reduce((a,b)=>amount(b)<amount(a)?b:a)
-    if(!stroll(e,rides,speed*(.96+.08*random()))) missed.set(e,(missed.get(e)??0)+1)
+// Always the path with the fewest first.
+function pathUsers(){
+  const walks=footpaths(stands), mapped=walks.edges.filter(e=>e.path && e.line.length>8), major=e=>e.half===1.3
+  const lists={'cycle paths':mapped.filter(major),'shared paths':mapped.filter(e=>e.bikes && !major(e)),paths:mapped,
+    pavements:walks.edges.filter((e,k)=>e.pavement && e.line.length>40 && k%4===0)}
+  for(const {on,rides,goal,speed} of PATH_USERS){
+    const amount=e=>seenBy[+rides].get(e)??0, missed=new Map
+    for(let open;(open=lists[on].filter(e=>amount(e)<goal && (missed.get(e)??0)<8)).length;){
+      const e=open.reduce((a,b)=>amount(b)<amount(a)?b:a)
+      if(!stroll(walks,e,rides,speed*(.96+.08*random()))) missed.set(e,(missed.get(e)??0)+1)
+    }
   }
+  report.paths(onFoot,mapped.length,mapped.filter(e=>!seenBy.some(map=>map.get(e))))
 }
-const lonely=mapped.filter(e=>!seenBy.some(map=>map.get(e)))
-say('Paths:',onFoot.filter(p=>p.kind===1).length,'riders,',onFoot.filter(p=>p.kind===2).length,'walkers.',lonely.length,'of',mapped.length,'path sections without anyone:',lonely.map(e=>e.line.at(e.line.length/2).map(Math.round).join()).join(' '))
 
-const legs=[...onFoot]
-for(const {id,home,legs:list} of trips) list.forEach(({track,drive},k)=>{
-  // A car stands in a drive before it backs out: at home since it came back, elsewhere since it arrived.
-  const before=k?list[k-1].drive.end:list.at(-1).drive.end-PERIOD
-  legs.push({track,drive,kind:0,seed:id,parked:home && track.flip?drive.start-before:0})
-})
-save(legs)
+// Everyone's journeys in the form that write.mjs needs.
+function journeys(){
+  const legs=[...onFoot]
+  for(const {id,home,legs:list} of trips) list.forEach(({track,drive},k)=>{
+    // A car stands in a drive before it backs out: at home since it came back, elsewhere since it arrived.
+    const before=k?list[k-1].drive.end:list.at(-1).drive.end-PERIOD
+    legs.push({track,drive,kind:0,seed:id,parked:home && track.flip?drive.start-before:0})
+  })
+  return legs
+}
+
+// Whoever has the fewest options goes first. The order counts: everyone keeps clear of those before.
+waves()
+mainRoads()
+residents()
+sideStreets()
+pathUsers()
+save(journeys())

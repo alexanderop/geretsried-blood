@@ -1,0 +1,26 @@
+// The numbers that shape the traffic: how each kind of mover behaves, and how many there are. All in metres and seconds.
+import {CAR,AXLES} from './roads.mjs'
+import {PERSON,RIDER} from './paths.mjs'
+
+// Everything about driving. gaps are ticks before and after that the place must be free.
+export const DRIVER={half:CAR[0],wide:CAR[1],axles:AXLES,sideways:2.4,brake:1.9,pull:1.8,nose:2.7,gaps:[0,-3,3,-6,6,-11,11],follow:6,long:.6,side:.1,slots:8,patience:62,budget:90,eases:6}
+// Backing out of a drive.
+export const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}
+// Whoever is soft waits at the kerb until the street is free.
+export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,slots:1,patience:90,budget:80,soft:true}
+export const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1.7,brake:1.6,pull:.9,nose:1.1}
+
+// Cars per timetable in each lane. The B11 carries about 37,000 a day, the rest is invented.
+export const wanted=l=>l.hand?l.share??0:l.rank>=6?112:l.rank>=5?40:l.rank>=4?16:l.rank>=2.5?8:l.rank>=2?3:1
+// Side streets from the busiest to the quietest: the ranks from and below.
+export const SIDE_STREETS=[[4.5,6],[3.5,4.5],[2.4,3.5],[0,2.4]]
+// Drives of residents per tile, and at least for a street with a dead end, which nobody else can use.
+export const RESIDENTS={tile:7,deadEnd:2}
+// Riders and walkers on each path, and how fast they are. Cycle paths are busier than the rest.
+export const PATH_USERS=[
+  {on:'cycle paths',rides:true,goal:10,speed:4.4},
+  {on:'shared paths',rides:true,goal:1,speed:4},
+  {on:'cycle paths',rides:false,goal:4,speed:1.3},
+  {on:'paths',rides:false,goal:1,speed:1.25},
+  {on:'pavements',rides:false,goal:1,speed:1.3}
+]
