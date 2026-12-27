@@ -143,7 +143,7 @@ kind, give it a line in `ROWS`.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model consists of 83 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
+- The model consists of 142 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars, riders and walkers follow a
@@ -198,21 +198,25 @@ east and south. The town snapshot already covers all of Geretsried.
 | Gaps beside it, so that the Isar, the large field at the B11, the ice rink and the road to Schwaigwall go on: fewer than 5 houses each | 3,-1 3,0 3,1 -1,2 0,2 -1,3 0,3 -4,2 | #9 |
 | South: Stein, Steiner Ring and the industrial area along Sudetenstraße | 1,4 2,4 3,4 4,4 5,4 6,4 7,4 2,5 3,5 4,5 5,5 6,5 7,5 2,6 3,6 4,6 5,6 6,6 2,7 3,7 9,7 2,8 3,8 | #10 |
 | Edges of the southern neighbourhoods and the forest between them and tile 9,7 | 0,4 1,5 1,6 1,7 4,3 6,7 7,6 8,6 8,7 | #10 |
+| West: Gelting and its industrial area, Buchberg, the farms along the Loisach and the canal | -7,-7 -8,-6 -7,-6 -6,-6 -8,-5 -7,-5 -6,-5 -4,-5 -8,-4 -7,-4 -6,-4 -5,-4 -4,-4 -9,-3 -8,-3 -6,-3 -5,-3 -4,-3 -10,-2 -9,-2 -7,-2 -6,-2 -5,-2 -4,-2 -9,-1 -7,-1 -6,-1 -9,0 -8,0 -7,0 -6,0 -9,1 -8,1 -5,1 -8,3 -7,3 | #11 |
+| Fields and forest between them and the centre: fewer than 5 houses each | -5,-5 -7,-3 -8,-2 -3,-2 -2,-2 -8,-1 -5,-1 -4,-1 -3,-1 -2,-1 -5,0 -4,0 -3,0 -2,0 -7,1 -6,1 -4,1 -3,1 -2,1 -8,2 -7,2 -6,2 -6,3 | #11 |
 
 On the full map, search for [Stein](https://alexanderop.github.io/geretsried-blood/#district=stein)
 or [Steiner Ring](https://alexanderop.github.io/geretsried-blood/#street=steiner-ring).
 The 32 new tiles add 3,688 surveyed buildings, counting each building only once. Nine tiles
 with fewer than five buildings each keep houses, paths and woodland together at the edges.
 
+On the full map, search for [Gelting](https://alexanderop.github.io/geretsried-blood/#district=gelting)
+or the [Loisach](https://alexanderop.github.io/geretsried-blood/#district=loisach). The 59 western tiles add 1,859 surveyed buildings.
+With them every tile that has at least five houses is on the map: 11,171 of the 11,196 buildings in the survey.
+
+The survey ends at the edge of the town. Of Wolfratshausen in the north and of the upper part of Buchberg on tile -10,-2 only the photo
+is there, without walls and roofs. `tools/woods.py` plants 509 trees beyond the survey where the photo shows crowns,
+most of them in the wood above Buchberg. Their height, kind and exact place are invented.
+
 The files of tile 2,1 are `tiles/2_1.bin` (survey), `.jpg` (photo), `.traffic.bin` (timetable), `.far.bin` and `far_2_1.webp` (distant
 version), `ground_2_1.webp` (ground map) and, where it has shops, `.svg`. Those of the centre are `district.bin`, `aerial.jpg`,
 `traffic.bin`, `ground.webp` and `laeden.svg`.
-
-Still to come, each with at least five houses:
-
-| Area | Tiles |
-|---|---|
-| West: Gelting and Buchberg (#11), 36 | -7,-7 -8,-6 -7,-6 -6,-6 -8,-5 -7,-5 -6,-5 -4,-5 -8,-4 -7,-4 -6,-4 -5,-4 -4,-4 -9,-3 -8,-3 -6,-3 -5,-3 -4,-3 -10,-2 -9,-2 -7,-2 -6,-2 -5,-2 -4,-2 -9,-1 -7,-1 -6,-1 -9,0 -8,0 -7,0 -6,0 -9,1 -8,1 -5,1 -8,3 -7,3 |
 
 To add tiles, for example 2,1 and 3,1:
 
@@ -311,11 +315,11 @@ choose, Enter flies there, Escape closes. The address bar then holds a link to t
 
 `crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
 A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
-three rivers. The 83 tiles hold six of them, with 161 streets and 384 places.
+three waters. All nine are on the map, with 210 streets and 432 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
-| `places.json` | The whole map, loaded after the first view | 17 KB, about 20 KB for the whole town |
+| `places.json` | The whole map, loaded after the first view | 20 KB |
 | `places.centre.json` | The centre alone, inside `Geretsried.html` | 2 KB |
 
 `places.py` also chooses the view of each result. It tries several directions and takes one where no house or tree stands in the
@@ -359,6 +363,7 @@ second. The same moment always looks the same, and nothing is simulated while yo
    The planner indexes stretches of up to four metres and stationary waits by place and time. Only people
    nearby at the same time need checking against one another. Two can wait side by side, but a second
    person cannot take the same spot. Shared lanes and driveways also get a check against nearby cars.
+   Everyone goes round the people of the staged scenes (`staged()` in `survey.mjs`).
 7. Each step has a position along the path, a start time, a duration and a pose. Moving steps follow a
    speed curve. Waiting steps hold the same position at zero speed. Blood holds the stride or
    pedals and cues a glance at the crossing without adding a field to the timetable. `write.mjs` cuts the
@@ -378,7 +383,7 @@ So the centre works alone, and only tiles with detail cost time. The plan itself
 map: with a new tile, journeys change everywhere.
 
 Some streets at the edge of the town are missing in the survey. `crop.py` draws them from OpenStreetMap, with a guessed width. The survey
-counts road bridges as buildings. They are left out, and both streets cross on the ground.
+counts road bridges and footbridges as buildings. They are left out, and both ways cross on the ground. `buildings.py` knows a footbridge as a low building where a path crosses water.
 
 Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions and which junctions have signals
 (read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
@@ -408,12 +413,9 @@ With Stein included, the 83-tile planner reached the end of path planning in 78 
 before writing the timetables. It assigned 865 riders and 1,099 walkers. Of 1,405 mapped
 sections longer than eight metres, 67 saw nobody.
 
-A separate trial took 94 seconds for 110 tiles, including 71 seconds for the cars. It used the original 51
-tiles and the 59 southern and western tiles with at least five buildings each. In a separate copy, I added those
-coordinates to `names.json`, fetched the extra paths with `paths()` in `tools/tile.py` (333 new
-OpenStreetMap ways) and ran `python3 crop.py` before timing the planner. The trial had 920 riders,
-1,211 walkers and 77 empty sections out of 1,444. It used the existing garden survey and skipped
-new aerial photos and garden generation. Adding those details may change the routes and the timing.
+With the west, 142 tiles take 213 seconds to the same point: 1,033 riders, 1,194 walkers, and 84 of 1,641 sections without anyone.
+
+A new plan gives the cars other numbers. `life.test.mjs` then asks for another car for the shuttle scene (`shuttle` and `shuttleStart` in `names.json`).
 
 ## Hills and slopes
 
@@ -445,12 +447,14 @@ the borders between tiles against the ground.
 ## Water
 
 `land.py` reads rivers, brooks and ponds from the town snapshot, where they were mapped in OpenStreetMap, and `crop.py` cuts them into
-triangles. They are drawn as the material `river` close up and in the distant version. Lakes, the Loisach and the canal are in the same data
-and appear with their tiles.
+triangles. They are drawn as the material `river` close up and in the distant version. The Isar, the Loisach, the
+Loisach-Isar canal and the lakes are all there.
 
 - Mapped: the course. Surveyed: the height. The water lies on the surveyed ground, so it climbs a little at steep banks.
 - The Isar has moved since it was mapped, by up to about 40 m. Where it flows in the photo but not on the map, the ground shows the photo.
 - From the photo: gravel banks, shallows and the tint. Where the river was low on the day of the photo, gravel shows through the water.
+- The photo shows the canal around Gelting drained for repairs. That part is drawn full, as the material `canal`, in the colour that the
+  canal has further south (`DRAINED` in `survey/planting.py`). The bare banks beside it are from the photo.
 - Invented: waves, and the way they drift. They do not follow the current.
 - Trees that would stand in the water are moved to the bank, or left out if they stand far from it.
 - Streets and paths run over it at ground level. There are no bridges with a height of their own.
@@ -475,7 +479,7 @@ The page never loads the whole town in detail. Every tile has three versions:
 | Version | Contents | Size | Loaded |
 |---|---|---|---|
 | Ground | Surveyed ground in 8 × 8 average colours of the photo | part of `heights.bin` and `tiles.json` | for all tiles, before the first picture |
-| Distant | Walls and roofs, trees, light of the street lamps (`tiles/*.far.bin`), photo of 275 × 275 pixels with the roads painted on it (`tiles/far_*.webp`) | 8 to 110 KB, 36 KB on average over the town | for all tiles, those near the centre first |
+| Distant | Walls and roofs, trees, light of the street lamps (`tiles/*.far.bin`), photo of 275 × 275 pixels with the roads painted on it (`tiles/far_*.webp`) | 4 to 199 KB, 41 KB on average over the town | for all tiles, those near the centre first |
 | Detail | Everything else: `tiles/*.bin`, photo, ground map, timetable | 0.7 to 2.6 MB | near the camera only |
 
 1. The first picture shows the centre in detail. If that takes longer than four seconds, it starts with the ground.
@@ -489,7 +493,7 @@ A download that fails, or from which nothing arrives for 20 seconds, is tried ag
 Files that did arrive are kept. Until then the tile keeps the version it has, so the ground never has a hole.
 
 The first view loads the program, figures, textures, centre and distant tiles.
-For the 83-tile estimate, each response was counted at the smaller of its original and gzip sizes.
+For the estimates from 83 tiles on, each response was counted at the smaller of its original and gzip sizes.
 
 | Map | First view, compressed | Earlier builds |
 |---|---|---|
@@ -497,6 +501,7 @@ For the 83-tile estimate, each response was counted at the smaller of its origin
 | 30 tiles | 5.6 MB | |
 | 51 tiles | 6.2 MB | |
 | 83 tiles with Stein | 7.8 MB (12.0 MB uncompressed) | |
+| 142 tiles with Gelting and Buchberg | 9.0 MB (13.9 MB uncompressed) | |
 | 96 tiles, trial with the survey of the whole town | 4.86 MB | about 100 MB |
 
 Building a tile happens in a worker (`host/worker.js`) and never holds up a frame. Photos and meshes go to the
@@ -579,6 +584,7 @@ Pillow. The normal build does not.
 |---|---|---|
 | `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
 | `tiles/*.jpg` | `tools/tile.py` | DOP20 from the [map service](https://geoservices.bayern.de/od/wms/dop/v1/dop20) of the Bayerische Vermessungsverwaltung, read on 25–27 December 2026 |
+| `src/data/towns/geretsried-woods.json` | `tools/woods.py` | Trees beyond the survey, derived from the DOP20 photos |
 | `tiles/far_*.webp` | `tools/far.py` | The DOP20 photos at an eighth of their size, with roads and paths painted on them |
 | `ground.webp`, `tiles/ground_*.webp` | `tools/ground.py` | Derived from the DOP20 photos and the engine's own mesh |
 | `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |

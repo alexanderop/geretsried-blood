@@ -32,7 +32,8 @@ assert.ok(has(0,'dog',2) && !has(0,'guitar',2))
 assert.ok(life(0,2).length<life(0,1).length)
 assert.ok(activities(11).includes('repair') && activities(32).includes('wave'))
 assert.ok(activities(names.shuttleStart+2).includes('run') && activities(names.shuttleStart+8).includes('wave'))
-assert.ok(traffic('cars',names.shuttleStart+3.8).some(([x,,z,,,,id])=>id===names.shuttle && Math.hypot(x-71.5,z-118.7)<7))
+assert.ok(traffic('cars',names.shuttleStart+3.8).some(([x,,z,,,,id])=>id===names.shuttle && Math.hypot(x-71.5,z-118.7)<7),
+  'A new traffic plan has moved the shuttle. Give names.json the number of a car that passes 71.5, 118.7, and as shuttleStart the second 3.8 before it')
 const bagHeight=t=>life(t).find(r=>r[7]===-names.forms.bag)[1]
 assert.ok(bagHeight(34)>bagHeight(36)+.3 && bagHeight(39)>bagHeight(36)+.3)
 

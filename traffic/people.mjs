@@ -2,6 +2,7 @@
 // the next step, but never changes any earlier step.
 import {PERIOD,TICK,TICKS,run,calendar,meets,nearCars} from './timetable.mjs'
 import {touch} from './geometry.mjs'
+import {staged} from './survey.mjs'
 
 const crossings=new Map
 function crossing(p,kind,at,exit){
@@ -86,7 +87,22 @@ function conflict(s,other){
   }
   return false
 }
+// The staged people keep to their own times, so everyone else goes round them. cast lists them for every tick.
+const cast=Array.from({length:TICKS},(_,tick)=>staged(tick*TICK)), scenery=new Set, plot=v=>Math.floor(v/4)
+for(const list of cast) for(let i=0;i<list.length;i+=2) for(const a of [-3,0,3]) for(const b of [-3,0,3]) scenery.add(plot(list[i]+a)+','+plot(list[i+1]+b))
+function intrudes(s){
+  if(!scenery.has(plot(s.x)+','+plot(s.z))) return false
+  for(let tick=s.begin;tick<s.end;tick++){
+    const [x,z,u,v]=body(s,tick), list=cast[(tick%TICKS+TICKS)%TICKS]
+    for(let i=0;i<list.length;i+=2){
+      const dx=list[i]-x, dz=list[i+1]-z
+      if(Math.abs(dx*u+dz*v)<s.kind.half+.45 && Math.abs(dx*v-dz*u)<s.kind.wide+.4) return true
+    }
+  }
+  return false
+}
 function blocked(s){
+  if(intrudes(s)) return true
   if(keys(s,key=>occupied.get(key)?.some(other=>conflict(s,other)))) return true
   // Check unmarked driveways and shared lanes too. The car grid extends
   // 5.6 metres around each car, enough to cover the whole short stretch.

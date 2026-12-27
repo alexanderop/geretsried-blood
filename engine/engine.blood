@@ -185,7 +185,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
         } else if m == REC_SHOP {
             shopfront(mut dst,mut n,src[i..i+10])
         } else if m == REC_WATER {
-            for j in 0..3 { vertex(mut dst,mut n,p(src[i+1+j*2],0.015,src[i+2+j*2]),MAT_RIVER) }
+            for j in 0..3 { vertex(mut dst,mut n,p(src[i+1+j*2],0.015,src[i+2+j*2]),if src[i+7] > 0.5 { MAT_CANAL } else { MAT_RIVER }) }
         } else if m == REC_PATH {
             footway(mut dst,mut n,src[i..i+10])
         } else if m == REC_SECTION {
@@ -243,7 +243,7 @@ fn on_house(m:f32) -> bool {
 // than a pixel, 2 for thin parts such as railings, gutters and window frames.
 fn grade(t:[f32]) -> u64 {
     let m = t[3]
-    if surveyed(m) || m <= MAT_DRIVE || m == MAT_RIVER || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
+    if surveyed(m) || m <= MAT_DRIVE || m == MAT_RIVER || m == MAT_CANAL || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
     let a = p(t[5]-t[0],t[6]-t[1],t[7]-t[2])
     let b = p(t[10]-t[0],t[11]-t[1],t[12]-t[2])
     let c = p(b.x-a.x,b.y-a.y,b.z-a.z)

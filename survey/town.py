@@ -20,7 +20,8 @@ class Town:
         # Drawn streets as (kind, width in decimetres, points), see streets.py.
         self.lines = drawn_streets(self.ways)
         self.signals = list(signals(roads, self.lines))
-        self.trees = list(survey_trees())
-        self.buildings = survey_buildings(self.lines)
+        # Beyond the survey the woods come from the photo, see tools/woods.py.
+        self.trees = [*survey_trees(), *read("-woods")["trees"]]
+        self.buildings = survey_buildings(self.lines, self.paths)
         # The number of the Rathaus in the survey.
         self.hall = next(p["building"] for p in self.atlas["places"] if p["id"] == "rathaus-geretsried")

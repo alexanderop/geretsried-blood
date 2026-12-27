@@ -27,6 +27,7 @@ beside = [t for t in tiles if any(max(abs(t[0]-n[0]), abs(t[1]-n[1])) <= 1 for n
 each("tools/ground.py", beside, "uv", "run", "--with", "pillow", "--with", "numpy", "--with", "scipy", "python")
 # Those of the reference district stay as they are.
 each("tools/gardens.py", [t for t in beside if t != [0, 0]])
+run("uv", "run", "--with", "pillow", "--with", "numpy", "--with", "scipy", "python", "tools/woods.py")
 run("python3", "crop.py")
 # New paths can continue onto an old tile. Paint both sides of the border.
 run("python3", "tools/far.py", *(v for tile in beside for v in tile))

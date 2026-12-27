@@ -84,6 +84,16 @@ for(const tile of tiles){
   }
   furniture(tile,store(raw))
 }
+// The people of the staged scenes (engine/life.blood) by day at one moment, as x and z.
+const scenes=tiles.filter(({at})=>e.life(out,space,...relief,0,0,...at) || e.life(out,space,...relief,320,0,...at))
+export function staged(seconds){
+  const list=[]
+  for(const {at} of scenes){
+    const n=e.life(out,space,...relief,seconds,0,...at)*8, f=new Float32Array(e.memory.buffer,out,n)
+    for(let i=0;i<n;i+=8) if(f[i+7]>=0) list.push(f[i],f[i+2])
+  }
+  return list
+}
 for(const {points} of aisles) for(let k=1;k<points.length;k++) drawn.push({a:local(points[k-1]),b:local(points[k]),half:AISLE,kind:3})
 // Nearest drawn street: distance, point on its middle, half width.
 const shelf=new Map, cell=(x,z)=>Math.floor(x/20)+','+Math.floor(z/20)

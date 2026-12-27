@@ -7,9 +7,15 @@ from survey.ground import STEP
 from survey.shapes import heading, segment_gap, sides
 from survey.tile import HALF, tile_of
 
+# West, north, east and south of where the photo shows the Loisach-Isar canal drained for repairs. The Loisach beside it is not.
+DRAINED = (-3530, -2360, -3400, -2015), (-3476, -2425, -3400, -2360), (-3434, -2600, -2900, -2425)
+
 def draw_water(tile):
+    """Triangles of water, and whether the photo shows the bed instead."""
     ground = tile.town.ground
-    for corners in triangles("water", tile.x-HALF, tile.z-HALF, tile.x+HALF, tile.z+HALF, (ground.west, ground.north), STEP): tile.emit(R.water, *corners)
+    for corners in triangles("water", tile.x-HALF, tile.z-HALF, tile.x+HALF, tile.z+HALF, (ground.west, ground.north), STEP):
+        x, z = sum(corners[0::2])/3, sum(corners[1::2])/3
+        tile.emit(R.water, *corners, any(west < x < east and north < z < south for west, north, east, south in DRAINED))
 
 def plant_trees(tile):
     shores = [(a, b) for ring in rings("water") for a, b in sides(ring) if a != b and tile.crosses(a, b, HALF+20)]

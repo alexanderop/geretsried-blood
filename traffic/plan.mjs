@@ -144,10 +144,12 @@ function mainRoads(){
   // Whoever turns onto the B11 is stopped by the next signal, in the way of those who come along at full speed.
   // Half of those who use the garage come first of all, so that somebody does.
   // The others go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
-  // way round. Before all of them they would leave too many gaps.
+  // way round. Before all of them they would leave too many gaps. The left turn round the square crosses the B11 and finds
+  // no gap that late, so it comes early as well.
   flow(hand.filter(l=>l.ramp),2,30,.5)
+  flow(hand.filter(l=>l.name.startsWith('left and round')),6)
   flow(straight,2,30,.9)
-  flow(hand.filter(l=>!straight.includes(l)),4)
+  flow(hand.filter(l=>!straight.includes(l)),14)
   flow(straight,6)
   report.junction(hand,count)
   flow(main,6)

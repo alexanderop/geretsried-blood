@@ -336,6 +336,8 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     }
     return o;
 }
+// The photo of the Loisach-Isar canal south of Gelting, where it was full.
+const vec3 DEEP=vec3(.25,.295,.23);
 void main(){
     dissolve(length(eye-raised(pos)),-1.,shown);
     int id=int(material);
@@ -680,9 +682,10 @@ void main(){
         float ripple=sin(pos.x*21.+clock*2.+3.*sin(pos.z*7.-clock));
         base+=.08*ripple+.05*sin(pos.z*35.-4.*clock);
         glow=base*.18+vec3(.23,.22,.17)*pow(max(0.,wave),8.);
-    }else if(id==MAT_RIVER){
-        // Clear green water over pale gravel. The photo knows where it is shallow.
-        vec3 photo=textureLod(ortho,mapUV,max(0.,2.-shrunk.x)).rgb*.80;
+    }else if(id==MAT_RIVER || id==MAT_CANAL){
+        // Clear green water over pale gravel. The photo knows where it is shallow. It shows the canal at Gelting drained
+        // for repairs, so that part takes the colour which the canal has further south.
+        vec3 photo=(id==MAT_CANAL?DEEP:textureLod(ortho,mapUV,max(0.,2.-shrunk.x)).rgb)*.80;
         float bright=dot(photo,vec3(.33)), shallow=smoothstep(.34,.56,bright), wide=length(fwidth(pos.xz));
         vec2 at=pos.xz;
         base=mix(photo*vec3(.62,.80,.72)+vec3(.035,.075,.065),photo*vec3(.80,.86,.80),shallow);

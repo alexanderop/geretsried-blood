@@ -1,7 +1,8 @@
 """The buildings of the survey, before they are put on tiles."""
 from itertools import accumulate
+import math
 from typing import NamedTuple
-from land import local, read, unit
+from land import inside, local, read, unit
 from survey.shapes import covers
 
 class Building(NamedTuple):
@@ -15,10 +16,17 @@ class Building(NamedTuple):
 # Canopies that the survey took for houses: over the trolleys and the door of Penny. engine/stern.blood builds it.
 CANOPIES = {11034}
 
-def survey_buildings(lines):
+def survey_buildings(lines, paths):
     # The survey counts road bridges as buildings. Their walls would close the road.
     spans = [((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)) for kind, _, line in lines if kind&8 and kind&7 < 3 for a, b in zip(line, line[1:]) for t in (.25,.5,.75)]
+    # Footbridges as well. The paths do not say which part is a bridge, but it is one where it crosses water.
+    spans += [p for path in paths for line in [[local(*q) for q in path["points"]]] for a, b in zip(line, line[1:]) for p in along(a, b) if inside("water", *p)]
     return [building for building in all_buildings() if building.number not in CANOPIES and not bridge(building, spans)]
+
+def along(a, b):
+    """Points of a line, every two metres."""
+    n = max(1, math.ceil(math.dist(a, b)/2))
+    return [(a[0]+(b[0]-a[0])*(k+.5)/n, a[1]+(b[1]-a[1])*(k+.5)/n) for k in range(n)]
 
 def all_buildings():
     points, indices = read("buildingVertices",3), read("buildingIndices",1)

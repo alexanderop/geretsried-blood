@@ -7,6 +7,7 @@
 #define MAT_SOIL 5
 #define MAT_EDGE 8
 #define MAT_RIVER 9
+#define MAT_CANAL 10
 #define MAT_CABLE 11
 #define MAT_LAMP 13
 #define MAT_STONE 15
@@ -155,5 +156,5 @@
 #define PART_HANDLE 60
 #define PART_CHAIN 61
 #define PART_RUBBER 62
-#define SHUTTLE 183
+#define SHUTTLE 180
 #define SWING_BEAM 2.05

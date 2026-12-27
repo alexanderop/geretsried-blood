@@ -3,8 +3,8 @@ namespace isar
 
 const TILE: f32 = 440.0
 const HALF_TILE: f32 = 220.0
-const WEST: f32 = -2420.0
-const NORTH: f32 = -2420.0
+const WEST: f32 = -4620.0
+const NORTH: f32 = -3300.0
 const EAST: f32 = 4180.0
 const SOUTH: f32 = 3740.0
 const ALM_X: f32 = 1380.4
@@ -19,7 +19,7 @@ const HEININGER_ANGLE: f32 = 0.8788
 const KOENIGSBERGER_X: f32 = 1738.8
 const KOENIGSBERGER_Z: f32 = 1804.6
 const KOENIGSBERGER_ANGLE: f32 = 0.775
-const SHUTTLE_START: f32 = 57.5
+const SHUTTLE_START: f32 = 59.1
 const SWING: f32 = 1.74
 const SWING_BEAM: f32 = 2.05
 const MAT_GROUND: f32 = 0.0
@@ -29,6 +29,7 @@ const MAT_DRIVE: f32 = 3.0
 const MAT_SOIL: f32 = 5.0
 const MAT_EDGE: f32 = 8.0
 const MAT_RIVER: f32 = 9.0
+const MAT_CANAL: f32 = 10.0
 const MAT_CABLE: f32 = 11.0
 const MAT_LAMP: f32 = 13.0
 const MAT_STONE: f32 = 15.0

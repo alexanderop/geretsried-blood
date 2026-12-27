@@ -36,7 +36,7 @@ for(const {at:[column,row],data,far} of JSON.parse(read('tiles.json'))){
     else if(m>=R.wall || m>=R.roof && m<R.roof+1) triangle(m,...r.subarray(1))
     else if(m===R.section){triangle(M.section,r[1],r[2],r[3],r[4],r[5],r[6],r[4],-2,r[6]);triangle(M.section,r[4],-2,r[6],r[1],-2,r[3],r[1],r[2],r[3])}
     // Water follows the ground, whose height host/far.js looks up. A little higher than close up, where a few millimetres are enough.
-    else if(m===R.water){const last=floor;floor=FOLLOW;triangle(M.river,r[1],.12,r[2],r[3],.12,r[4],r[5],.12,r[6]);floor=last}
+    else if(m===R.water){const last=floor;floor=FOLLOW;triangle(r[7]?M.canal:M.river,r[1],.12,r[2],r[3],.12,r[4],r[5],.12,r[6]);floor=last}
     // The number of the record decides how a tree is turned and tinted, see plants() in engine/models.blood.
     else if(m===R.tree) trees.push([near(r[1]-ox,11500),near(r[2]-oz,11500),k,Math.round(r[3]*2),r[4]])
   }
