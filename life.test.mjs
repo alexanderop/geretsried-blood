@@ -31,10 +31,29 @@ assert.ok(has(320,'pram') && has(320,'cafe') && !has(320,'satchel'))
 assert.ok(has(0,'dog',2) && !has(0,'guitar',2))
 assert.ok(life(0,2).length<life(0,1).length)
 assert.ok(activities(11).includes('repair') && activities(32).includes('wave'))
-assert.ok(activities(61).includes('run') && activities(67).includes('wave'))
-assert.ok(traffic('cars',62.8).some(([x,,z,,,,id])=>id===names.shuttle && Math.hypot(x-71.5,z-118.7)<7))
+assert.ok(activities(names.shuttleStart+2).includes('run') && activities(names.shuttleStart+8).includes('wave'))
+assert.ok(traffic('cars',names.shuttleStart+3.8).some(([x,,z,,,,id])=>id===names.shuttle && Math.hypot(x-71.5,z-118.7)<7))
 const bagHeight=t=>life(t).find(r=>r[7]===-names.forms.bag)[1]
 assert.ok(bagHeight(34)>bagHeight(36)+.3 && bagHeight(39)>bagHeight(36)+.3)
+
+// At the Alm, tables stay put while hands lift bread and mugs independently.
+const almAt=[names.alm.x,names.alm.z].map(v=>Math.round(v/names.tile))
+const dinner=(t,mode=0)=>take(e.life(out,size,...relief,t,mode,...almAt))
+const meal=dinner(0), diners=meal.filter(r=>r[7]>=0)
+assert.ok(diners.length>=20 && diners.every(r=>action(r[7])==='eat'))
+assert.deepEqual(meal,dinner(PERIOD))
+assert.deepEqual(meal,dinner(0,1))
+assert.deepEqual(dinner(0,2),[])
+const heightsOf=kind=>Array.from({length:80},(_,i)=>dinner(i/4).filter(r=>r[7]===-names.forms[kind]).map(r=>r[1]))
+for(const kind of ['mug','bread','plate']){
+  const samples=heightsOf(kind)
+  assert.ok(samples.every(list=>list.length===diners.length))
+  for(const [index] of diners.entries()){
+    const y=samples.map(list=>list[index]), change=Math.max(...y)-Math.min(...y)
+    if(kind==='plate') assert.equal(change,0)
+    else assert.ok(change>.25 && change<.40,kind+' at seat '+index)
+  }
+}
 
 function checkStreet(actors,time,name,schedule){
   for(const [x,,z,u,v] of traffic(name,time,schedule)) for(const [a,,b,,,,id] of actors){

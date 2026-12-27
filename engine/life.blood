@@ -205,14 +205,15 @@ priv fn delivery(mut dst:[f32],mut n:u64,t:f32) {
     if carrying { object_at(mut dst,mut n,trip.here,FORM_PARCEL,0.39,1.18,0.0) }
     else { object_at(mut dst,mut n,face_to(start,5.408),FORM_PARCEL,5.42,0.23,0.0) }
 }
-priv fn late(mut dst:[f32],mut n:u64,t:f32) {
-    // The scheduled shuttle passes Rathaus B11 at 62.8 seconds.
+priv fn late(mut dst:[f32],mut n:u64,seconds:f32) {
+    // The shuttle passes Rathaus B11 3.8 seconds into the run.
+    let t = seconds-SHUTTLE_START
     let start = mark(60.0,121.0,0.0)
-    let d = 10.8*(ease(59.0,65.0,t)-ease(101.0,112.0,t))
-    let a = -1.32*ease(64.0,65.0,t)-1.82*ease(99.0,101.0,t)+3.14*ease(113.0,115.0,t)
+    let d = 10.8*(ease(0.0,6.0,t)-ease(42.0,53.0,t))
+    let a = -1.32*ease(5.0,6.0,t)-1.82*ease(40.0,42.0,t)+3.14*ease(54.0,56.0,t)
     let c = face_to(relative(start,d,0.0),a)
-    let phone = t>=70.0 && t<99.0
-    let pose = if t>=59.0 && t<65.0 { ACT_RUN } else if t>=65.0 && t<69.0 { ACT_WAVE } else if phone { ACT_PHONE } else if t>=101.0 && t<112.0 { ACT_WALK } else { ACT_STAND }
+    let phone = t>=11.0 && t<40.0
+    let pose = if t>=0.0 && t<6.0 { ACT_RUN } else if t>=6.0 && t<10.0 { ACT_WAVE } else if phone { ACT_PHONE } else if t>=42.0 && t<53.0 { ACT_WALK } else { ACT_STAND }
     actor(mut dst,mut n,c,593.0,1.0,pose,d/1.3)
     if phone { object_at(mut dst,mut n,c,FORM_PHONE,0.34,1.38,-0.16) }
     object_at(mut dst,mut n,c,FORM_CASE,0.0,0.65,0.32)
@@ -251,6 +252,10 @@ pub fn life(mut dst:[f32],relief:[f32],seconds:f32,mode:i32,column:i32,tile_row:
     let t = wrap(seconds,600.0)
     let morning = mode==0 && t<300.0
     if column!=0 || tile_row!=0 {
+        if at_alm(column,tile_row) && mode!=2 {
+            beer_garden(mut dst,mut n,t)
+            raise(mut dst,0,n,relief)
+        }
         if column==1 && tile_row==1 && morning {
             pupils(mut dst,mut n,t)
             raise(mut dst,0,n,relief)

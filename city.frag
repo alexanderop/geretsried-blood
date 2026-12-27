@@ -105,6 +105,15 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     vec2 at=vec2(w,y);
     o.base*=.82+.20*relief(at/2.8,3).x;
     vec3 pane=vec3(.075,.09,.10), frame=vec3(.10,.105,.11);
+    if(style==9){
+        // Königsdorfer Alm. Lapped logs below the vertical gable boards.
+        float board=y>2.65?w*6.:y*4.8;
+        float seam=smoothstep(.02,.12,fract(board));
+        float wood=soft(vec2(y>2.65?w:y,y>2.65?y:w)*vec2(65.,1.4));
+        o.base=mix(vec3(.29,.125,.061),vec3(.52,.245,.102),wood);
+        o.base*=mix(.48,1.,seam)*(.80+.27*noise(vec2(floor(board),1.)));
+        return o;
+    }
     if(style==2){
         // Aldi block: deep loggias, shifted by half a bay on every other floor.
         if(y<4.1){
@@ -442,6 +451,7 @@ void main(){
                 base=mix(base,vec3(.63,.62,.57),.9*smoothstep(-.015,.035,base.b-base.r+.6*max(0.,base.g-base.r-.03)));
                 base*=.72+.32*relief(pos.xz/3.,4).x;
             }
+            if(seed>.88 && seed<.90) base=vec3(.39,.25,.19)*tiles;
             if(seed>.86 && seed<.88) base=vec3(.60,.60,.59)*(.75+.3*relief(pos.xz/2.,0).x);
             if(hall) base=mix(vec3(.40,.235,.185),vec3(.21,.23,.27),step(12.81,pos.y)*step(13.,pos.x))*tiles;
         }else{

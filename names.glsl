@@ -133,4 +133,7 @@
 #define PART_BLUE 55
 #define PART_LEAF 56
 #define PART_ROSE 57
+#define PART_AMBER 58
+#define PART_FOAM 59
+#define PART_HANDLE 60
 #define SHUTTLE 183

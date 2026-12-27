@@ -45,6 +45,28 @@ for a person. The poses in `names.json` follow the walk and pedal frames in
 `figure.vert` blends the poses. `life.test.mjs` samples the centre every quarter
 second to check clearances against the survey, other people and passing traffic.
 
+## Königsdorfer Alm
+
+On the full map, search for [Königsdorfer Alm](https://alexanderop.github.io/geretsried-blood/#place=koenigsdorfer-alm)
+or type `Biergarten`. The clearing lies south of Stein on tile 3,8. The entrance
+is on the west (left with north up). Follow the gravel path through the fence
+to the lodge door or between the cabins to the terrace. Zoom in on the
+benches to see guests pick up bread and lift their mugs. These are simulated
+summer scenes. Guests stay through dusk and leave at night. The offline file
+covers the Rathaus district only.
+
+The [municipal listing](https://www.gemeinde-koenigsdorf.de/a-koenigsdorfer-alm)
+identifies the site. The town survey omits the cabins. Their roof outlines,
+orientation, the edge of the woods and the seating area are estimates from
+[the DOP20 aerial](#photo-materials). The [Alm’s own photographs](https://koenigsdorfer-alm.de/die-alm/)
+informed the timber walls, serving hatch, flower boxes, wooden tables, white
+parasols, fence, roofed sign, striped pole and red slide. Heights, tree positions, lettering,
+colours, furniture layout, food and guests are illustrative. No venue photos are bundled.
+
+`survey/alm.py` adds the two gables, trees, sign and search view separately from
+the imported survey. `engine/alm.blood` builds the terrace and times each guest’s
+movements. The arm and the food or drink follow the same phase.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -55,7 +77,7 @@ second to check clearances against the survey, other people and passing traffic.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model consists of 51 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
+- The model consists of 83 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars, riders and walkers follow a
@@ -108,6 +130,13 @@ east and south. The town snapshot already covers all of Geretsried.
 | Gaps beside it, so that the river, the B11 and the forest go on: fewer than 5 houses each | -1,-5 -2,-4 -1,-4 2,-4 -2,-3 3,-2 | #8 |
 | East and south-east: homes between the Isar and the B11, stadium, schools, ice rink, forest cemetery, the first houses of Stein, and Schwaigwall in the west | 2,-1 2,0 2,1 -5,2 -3,2 -2,2 1,2 2,2 3,2 -2,3 1,3 2,3 3,3 | #9 |
 | Gaps beside it, so that the Isar, the large field at the B11, the ice rink and the road to Schwaigwall go on: fewer than 5 houses each | 3,-1 3,0 3,1 -1,2 0,2 -1,3 0,3 -4,2 | #9 |
+| South: Stein, Steiner Ring and the industrial area along Sudetenstraße | 1,4 2,4 3,4 4,4 5,4 6,4 7,4 2,5 3,5 4,5 5,5 6,5 7,5 2,6 3,6 4,6 5,6 6,6 2,7 3,7 9,7 2,8 3,8 | #10 |
+| Edges of the southern neighbourhoods and the forest between them and tile 9,7 | 0,4 1,5 1,6 1,7 4,3 6,7 7,6 8,6 8,7 | #10 |
+
+On the full map, search for [Stein](https://alexanderop.github.io/geretsried-blood/#district=stein)
+or [Steiner Ring](https://alexanderop.github.io/geretsried-blood/#street=steiner-ring).
+The 32 new tiles add 3,688 surveyed buildings, counting each building only once. Nine tiles
+with fewer than five buildings each keep houses, paths and woodland together at the edges.
 
 The files of tile 2,1 are `tiles/2_1.bin` (survey), `.jpg` (photo), `.traffic.bin` (timetable), `.far.bin` and `far_2_1.webp` (distant
 version), `ground_2_1.webp` (ground map) and, where it has shops, `.svg`. Those of the centre are `district.bin`, `aerial.jpg`,
@@ -117,7 +146,6 @@ Still to come, each with at least five houses:
 
 | Area | Tiles |
 |---|---|
-| South: Stein (#10), 23 | 1,4 2,4 3,4 4,4 5,4 6,4 7,4 2,5 3,5 4,5 5,5 6,5 7,5 2,6 3,6 4,6 5,6 6,6 2,7 3,7 9,7 2,8 3,8 |
 | West: Gelting and Buchberg (#11), 36 | -7,-7 -8,-6 -7,-6 -6,-6 -8,-5 -7,-5 -6,-5 -4,-5 -8,-4 -7,-4 -6,-4 -5,-4 -4,-4 -9,-3 -8,-3 -6,-3 -5,-3 -4,-3 -10,-2 -9,-2 -7,-2 -6,-2 -5,-2 -4,-2 -9,-1 -7,-1 -6,-1 -9,0 -8,0 -7,0 -6,0 -9,1 -8,1 -5,1 -8,3 -7,3 |
 
 To add tiles, for example 2,1 and 3,1:
@@ -143,7 +171,7 @@ Neighbouring tiles must agree along their border. `crop.py` therefore looks at a
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours.
 
-In tiles other than 0,0 the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
+Outside the Rathaus and the [Alm](#königsdorfer-alm), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
 has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for schools
@@ -165,6 +193,7 @@ moves it to the edge.
   | `streets.py`, `signals.py`, `parking.py` | Streets and paths, traffic lights, cars at the kerb |
   | `planting.py` | Water, trees and gardens |
   | `shops.py` | Shop signs and their atlas |
+  | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `files.py` | File names of the tiles, and `tiles.json` |
   | `shapes.py` | Geometry of walls, roofs and lines |
@@ -172,7 +201,9 @@ moves it to the edge.
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
   `tools/roads.py` downloads the streets of the whole town.
 - `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
-  that again when roads, paths or a photo change.
+  that again when roads, paths or a photo change. In the distant mesh, each triangle corner
+  refers back to a vertex by its index relative to the next unused vertex. Distances below 255
+  take one byte. Larger distances use 255 followed by a little-endian 16-bit value.
 - `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
 - `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
@@ -212,11 +243,11 @@ choose, Enter flies there, Escape closes. The address bar then holds a link to t
 
 `crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
 A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
-three rivers. The 51 tiles hold five of them, with 92 streets and 208 places.
+three rivers. The 83 tiles hold six of them, with 161 streets and 382 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
-| `places.json` | The whole map, loaded after the first view | 10 KB, about 20 KB for the whole town |
+| `places.json` | The whole map, loaded after the first view | 17 KB, about 20 KB for the whole town |
 | `places.centre.json` | The centre alone, inside `Geretsried.html` | 2 KB |
 
 `places.py` also chooses the view of each result. It tries several directions and takes one where no house or tree stands in the
@@ -301,12 +332,16 @@ With Node 26.15.1 on 27 December 2026, a fresh plan for 51 tiles took 45 seconds
 the files. The cars took the first 30 seconds. Limiting only the length of walks took 85 seconds
 for the same map. The original planner took about eight minutes in [issue #20](https://github.com/alexanderop/geretsried-blood/issues/20).
 
-The new plan has 562 riders and 743 walkers, counting a person who makes several laps once.
-Of 999 mapped sections longer than eight metres, 46 see nobody. To time a fresh run even when the
+That 51-tile plan had 562 riders and 743 walkers, counting a person who makes several laps once.
+Of 999 mapped sections longer than eight metres, 46 saw nobody. To time a fresh run even when the
 files are up to date, use `time node traffic/plan.mjs`.
 
-A separate trial took 94 seconds for 110 tiles, including 71 seconds for the cars. It used the 51
-current tiles and all 59 tiles listed under South and West above. In a separate copy, I added those
+With Stein included, the 83-tile planner reached the end of path planning in 78 seconds,
+before writing the timetables. It assigned 865 riders and 1,099 walkers. Of 1,405 mapped
+sections longer than eight metres, 67 saw nobody.
+
+A separate trial took 94 seconds for 110 tiles, including 71 seconds for the cars. It used the original 51
+tiles and the 59 southern and western tiles with at least five buildings each. In a separate copy, I added those
 coordinates to `names.json`, fetched the extra paths with `paths()` in `tools/tile.py` (333 new
 OpenStreetMap ways) and ran `python3 crop.py` before timing the planner. The trial had 920 riders,
 1,211 walkers and 77 empty sections out of 1,444. It used the existing garden survey and skipped
@@ -385,14 +420,15 @@ The page never loads the whole town in detail. Every tile has three versions:
 A download that fails, or from which nothing arrives for 20 seconds, is tried again after 2, 4, 8 and then every 30 seconds.
 Files that did arrive are kept. Until then the tile keeps the version it has, so the ground never has a hole.
 
-The first view needs about 4.4 MB for the program, figures, textures and the centre, and about 36 KB more for every
-further tile. All numbers here are after compression by the server:
+The first view loads the program, figures, textures, centre and distant tiles.
+For the 83-tile estimate, each response was counted at the smaller of its original and gzip sizes.
 
-| Map | First view, compressed | Before |
+| Map | First view, compressed | Earlier builds |
 |---|---|---|
 | 9 tiles | 4.8 MB | 13.6 MB |
 | 30 tiles | 5.6 MB | |
 | 51 tiles | 6.2 MB | |
+| 83 tiles with Stein | 7.8 MB (12.0 MB uncompressed) | |
 | 96 tiles, trial with the survey of the whole town | 4.86 MB | about 100 MB |
 
 Building a tile happens in a worker (`host/worker.js`) and never holds up a frame. Photos and meshes go to the
@@ -474,7 +510,7 @@ Pillow. The normal build does not.
 | File | Made by | Source |
 |---|---|---|
 | `aerial.jpg` | `tools/materials.py` | DOP20 tile [32684_5305](https://download1.bayernwolke.de/a/dop20/data/32684_5305.tif) as `town20.tif` |
-| `tiles/*.jpg` | `tools/tile.py` | DOP20 from the [map service](https://geoservices.bayern.de/od/wms/dop/v1/dop20) of the Bayerische Vermessungsverwaltung, read on 25 and 26 December 2026 |
+| `tiles/*.jpg` | `tools/tile.py` | DOP20 from the [map service](https://geoservices.bayern.de/od/wms/dop/v1/dop20) of the Bayerische Vermessungsverwaltung, read on 25–27 December 2026 |
 | `tiles/far_*.webp` | `tools/far.py` | The DOP20 photos at an eighth of their size, with roads and paths painted on them |
 | `ground.webp`, `tiles/ground_*.webp` | `tools/ground.py` | Derived from the DOP20 photos and the engine's own mesh |
 | `materials.jpg` | `tools/materials.py` | Poly Haven clean_asphalt, leafy_grass, ceramic_roof_01, painted_plaster_wall, concrete_floor_worn_001, rectangular_paving (CC0), in `tex/` |
@@ -551,7 +587,7 @@ The photographs and plans are references only. None are bundled.
 ## Foot and cycle paths
 
 `src/data/towns/geretsried-paths.json` holds the foot and cycle paths, tracks and steps from
-OpenStreetMap, read on 25 and 26 December 2026. `crop.py` turns them into strips of asphalt,
+OpenStreetMap, read on 25–27 December 2026. `crop.py` turns them into strips of asphalt,
 slabs or gravel. Underpasses are left out. Path widths are estimates.
 
 The path beside the B11 follows a

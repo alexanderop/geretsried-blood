@@ -44,14 +44,15 @@ def write(name, lines):
     text = "\n".join([note, *lines])+"\n"
     if not (root/name).exists() or (root/name).read_text() != text: (root/name).write_text(text)
 
+alm = {"ALM_"+k.upper(): v for k, v in names["alm"].items()}
 actions = {"ACT_"+name.upper(): k for k, name in enumerate(names["actions"])}
 actions |= {"ACT_"+name.upper(): k+36 for k, name in enumerate(names["poses"])}
 parts = {"PART_"+name.upper(): k+40 for k, name in enumerate(names["parts"])}
 
 if __name__ == "__main__":
-    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **numbers, **gardens, **actions, **parts}.items()),
+    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **alm, "SHUTTLE_START":names["shuttleStart"], **numbers, **gardens, **actions, **parts}.items()),
                                  *(f"const {k}: u64 = {v}" for k, v in items.items()), *(f"const {k}: i32 = {v}" for k, v in forms.items()), *plan])
     write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in {**numbers, **actions, **parts, "SHUTTLE":names["shuttle"]}.items())])
     (root/"host").mkdir(exist_ok=True)
-    write("host/names.js", [f"export const TILE={names['tile']}, HALF=TILE/2", f"export const POSE_COUNT={36+len(names['poses'])}, SHUTTLE={names['shuttle']}", "// Meshes that form() in engine/models.blood makes. Of a block this is the first.",
+    write("host/names.js", [f"export const TILE={names['tile']}, HALF=TILE/2", f"export const POSE_COUNT={36+len(names['poses'])}, SHUTTLE={names['shuttle']}, SHUTTLE_START={names['shuttleStart']}", "// Meshes that form() in engine/models.blood makes. Of a block this is the first.",
                              "export const FORMS={"+",".join(f"{k.removeprefix('FORM_').lower()}:{v}" for k, v in forms.items() if not k.endswith("_END"))+"}"])

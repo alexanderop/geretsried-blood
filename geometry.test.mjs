@@ -80,7 +80,9 @@ for(const {at:[column,row],data,far,distant,look} of tiles){
   if(corners.length<walls.length*.97 || corners.length>walls.length) throw Error(far+' lacks walls or roofs')
   if(small.trees.length!==trees.length || trees.some((v,i)=>Math.abs(v-small.trees[i])>(i%8===1?.05:.011))) throw Error(far+' has other trees than '+data)
   if(!existsSync(at(distant)) || !look) throw Error(`Tile ${column},${row} has no distant photo: run python3 tools/far.py ${column} ${row}`)
-  e.roofs(...load(name,city,small.mesh),...bytes(grid),...relief,column,row)
+  const distantMesh=load(name,city,small.mesh)
+  note(name+'distant mesh',city,small.mesh.length)
+  e.roofs(...distantMesh,...bytes(grid),...relief,column,row)
   note(name+'roofs',grid,grid[1])
   note(name+'ground',city,e.soil(...city,...relief,column,row,15)*5)
   for(const action of [0,5,6,7,11]){

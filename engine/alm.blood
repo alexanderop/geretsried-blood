@@ -1,0 +1,231 @@
+namespace isar
+
+fn at_alm(column:i32,tile_row:i32) -> bool {
+    (ALM_X-TILE*column.to_f32()).abs()<HALF_TILE && (ALM_Z-TILE*tile_row.to_f32()).abs()<HALF_TILE
+}
+
+// From the middle of the east gable, facing the meadow.
+priv fn terrace(d:f32,s:f32) -> Mark {
+    relative(mark(ALM_X,ALM_Z,ALM_ANGLE),d,s)
+}
+priv fn timber(mut dst:[f32],mut n:u64,c:Mark,l:f32,w:f32,y:f32,h:f32,m:f32) {
+    body(mut dst,mut n,c.x,c.z,c.a.cos(),c.a.sin(),l,w,y,h,m)
+}
+priv fn hatch(mut dst:[f32],mut n:u64) {
+    // Recessed serving window, counter and shutters.
+    timber(mut dst,mut n,terrace(0.03,0.0),0.025,2.1,0.94,2.39,MAT_BLACK)
+    timber(mut dst,mut n,terrace(0.34,0.0),0.35,2.34,0.91,1.02,MAT_CRATE)
+    timber(mut dst,mut n,terrace(0.13,0.0),0.14,2.34,2.35,2.5,MAT_OAK)
+    for k in 0..3 {
+        timber(mut dst,mut n,terrace(0.09,k.to_f32()*2.1-2.1),0.09,0.065,0.03,2.42,MAT_WALNUT)
+    }
+    for j in 0..2 {
+        let s = (j.to_f32()*2.0-1.0)*3.49
+        timber(mut dst,mut n,terrace(0.05,s),0.045,0.66,0.84,2.24,MAT_GLASS)
+        timber(mut dst,mut n,terrace(0.1,s),0.03,0.64,1.62,1.68,MAT_IVORY)
+        timber(mut dst,mut n,terrace(0.1,s),0.03,0.032,0.84,2.24,MAT_IVORY)
+        timber(mut dst,mut n,terrace(0.2,s),0.2,0.81,0.72,0.95,MAT_OAK)
+        for k in 0..8 {
+            let pot = terrace(0.29,s-0.7+k.to_f32()*0.2)
+            ring(mut dst,mut n,pot.x,pot.z,0.94,1.11,0.09,0.13,MAT_BOTTLE)
+            ring(mut dst,mut n,pot.x,pot.z,1.06,1.19,0.1,0.04,MAT_RED)
+        }
+    }
+    for k in 0..9 {
+        let bottle = terrace(0.24,0.54+k.to_f32()*0.16)
+        ring(mut dst,mut n,bottle.x,bottle.z,1.02,1.23,0.049,0.045,MAT_BOTTLE)
+        ring(mut dst,mut n,bottle.x,bottle.z,1.23,1.31,0.04,0.018,MAT_BOTTLE)
+    }
+    for k in 0..13 {
+        let light = terrace(0.28,k.to_f32()*0.36-2.16)
+        ring(mut dst,mut n,light.x,light.z,2.25,2.36,0.05,0.036,MAT_BULB)
+    }
+}
+
+priv fn alm_shade(mut dst:[f32],mut n:u64,c:Mark,trim:f32) {
+    ring(mut dst,mut n,c.x,c.z,0.0,3.04,0.038,0.035,MAT_WALNUT)
+    ring(mut dst,mut n,c.x,c.z,2.96,3.08,0.11,0.05,trim)
+    for k in 0..8 {
+        let a = k.to_f32()*0.785398
+        let b = a+0.785398
+        let x = c.x+2.08*a.cos()
+        let z = c.z+2.08*a.sin()
+        let u = c.x+2.08*b.cos()
+        let v = c.z+2.08*b.sin()
+        let left = p(x,2.45,z)
+        let right = p(u,2.45,v)
+        vertex(mut dst,mut n,left,MAT_IVORY)
+        vertex(mut dst,mut n,right,MAT_IVORY)
+        vertex(mut dst,mut n,p(c.x,3.0,c.z),MAT_IVORY)
+        quad(mut dst,mut n,left,right,p(u,2.26,v),p(x,2.26,z),trim)
+        quad(mut dst,mut n,p(x,2.26,z),p(u,2.26,v),p(u,2.225,v),p(x,2.225,z),MAT_IVORY)
+    }
+}
+
+priv fn beer_table(mut dst:[f32],mut n:u64,c:Mark) {
+    for k in 0..3 {
+        timber(mut dst,mut n,relative(c,k.to_f32()*0.225-0.225,0.0),0.11,1.14,0.79,0.84,MAT_CRATE)
+    }
+    for j in 0..2 {
+        let side = j.to_f32()*2.0-1.0
+        timber(mut dst,mut n,relative(c,side*0.68,0.0),0.145,1.14,0.51,0.56,MAT_OAK)
+        for k in 0..2 {
+            let leg = relative(c,0.0,k.to_f32()*1.7-0.85)
+            timber(mut dst,mut n,relative(leg,side*0.68,0.0),0.107,0.027,0.02,0.51,MAT_BOTTLE)
+            timber(mut dst,mut n,relative(leg,side*0.235,0.0),0.025,0.03,0.02,0.79,MAT_BOTTLE)
+        }
+    }
+}
+
+priv fn play_tree(mut dst:[f32],mut n:u64) {
+    let c = face_to(terrace(-9.6,-11.2),ALM_ANGLE+3.141593)
+    timber(mut dst,mut n,c,1.26,1.26,1.34,1.49,MAT_BOARDS)
+    for j in 0..4 {
+        let a = face_to(c,c.a+j.to_f32()*1.570796)
+        timber(mut dst,mut n,relative(a,1.13,1.13),0.08,0.08,0.0,2.48,MAT_WALNUT)
+        if j%2==1 {
+            timber(mut dst,mut n,relative(a,1.13,0.0),0.055,1.18,2.33,2.43,MAT_OAK)
+            for k in 0..9 {
+                timber(mut dst,mut n,relative(a,1.13,k.to_f32()*0.24-0.96),0.04,0.065,1.48,2.36,MAT_BOARDS)
+            }
+        }
+    }
+    for k in 0..6 {
+        timber(mut dst,mut n,relative(c,-1.34,0.0),0.15,0.46,0.19+k.to_f32()*0.21,0.25+k.to_f32()*0.21,MAT_OAK)
+    }
+    let a = relative(c,1.2,-0.39)
+    let b = relative(c,1.2,0.39)
+    let d = relative(c,4.0,-0.39)
+    let e = relative(c,4.0,0.39)
+    quad(mut dst,mut n,p(a.x,1.5,a.z),p(b.x,1.5,b.z),p(e.x,0.21,e.z),p(d.x,0.21,d.z),MAT_RED)
+}
+
+priv fn table_at(k:u64) -> Mark {
+    terrace(3.2+(k%4).to_f32()*2.8,(k/4).to_f32()*3.05-4.45)
+}
+fn alm(mut dst:[f32],mut n:u64) {
+    west_entry(mut dst,mut n)
+    lodge(mut dst,mut n)
+    hatch(mut dst,mut n)
+    play_tree(mut dst,mut n)
+    for k in 0..16 { beer_table(mut dst,mut n,table_at(k)) }
+    for k in 0..4 {
+        alm_shade(mut dst,mut n,terrace(4.6+(k%2).to_f32()*5.6,(k/2).to_f32()*6.1-2.925),if k==3 { MAT_RED } else { MAT_NAVY })
+    }
+    // The pasture side is closed. The gate faces the western path.
+    rails_at(mut dst,mut n,terrace(14.0,-10.0),9)
+}
+
+priv fn rails_at(mut dst:[f32],mut n:u64,start:Mark,bays:u64) {
+    for j in 0..bays+1 {
+        let c = relative(start,0.0,j.to_f32()*2.2)
+        ring(mut dst,mut n,c.x,c.z,0.0,1.17,0.087,0.07,MAT_OAK)
+        if j<bays {
+            for k in 0..2 {
+                let y = 0.41+k.to_f32()*0.52
+                timber(mut dst,mut n,relative(c,0.0,1.1),0.04,1.11,y,y+0.11,MAT_BOARDS)
+            }
+        }
+    }
+}
+
+priv fn gravel(mut dst:[f32],mut n:u64,a:Mark,b:Mark,w:f32) {
+    footway(mut dst,mut n,[REC_PATH,a.x,a.z,b.x,b.z,w,2.0,0.0,0.0,0.0])
+}
+
+// Meet the end of the forest track. One branch reaches the lodge door,
+// the other passes between the two cabins to the tables.
+priv fn west_entry(mut dst:[f32],mut n:u64) {
+    let gate = terrace(-18.0,-3.75)
+    rails_at(mut dst,mut n,terrace(-18.0,-11.6),3)
+    rails_at(mut dst,mut n,terrace(-18.0,-2.5),3)
+    gravel(mut dst,mut n,terrace(-19.45,-3.74),gate,0.95)
+    gravel(mut dst,mut n,gate,terrace(-16.0,-3.0),0.94)
+    let bend = terrace(-16.8,-6.12)
+    gravel(mut dst,mut n,gate,bend,0.87)
+    gravel(mut dst,mut n,bend,terrace(1.48,-6.12),0.87)
+    gravel(mut dst,mut n,terrace(1.48,-6.12),terrace(1.48,4.9),0.65)
+    let door = face_to(terrace(-16.05,-3.0),ALM_ANGLE+3.141593)
+    timber(mut dst,mut n,door,0.04,1.16,0.0,2.38,MAT_WALNUT)
+    for j in 0..10 {
+        timber(mut dst,mut n,relative(door,0.052,j.to_f32()*0.22-0.99),0.025,0.106,0.08,2.28,MAT_BOARDS)
+    }
+    for k in 0..2 {
+        let y = k.to_f32()*1.49+0.38
+        timber(mut dst,mut n,relative(door,0.095,0.0),0.02,1.1,y,y+0.07,MAT_IRON)
+        timber(mut dst,mut n,relative(door,0.12,k.to_f32()*0.26-0.13),0.045,0.025,0.91,1.24,MAT_BRONZE)
+    }
+    let sign = face_to(terrace(-18.2,-1.34),door.a)
+    timber(mut dst,mut n,sign,0.08,1.09,0.72,1.69,MAT_WALNUT)
+    panel(mut dst,mut n,sign.x+0.1*sign.a.cos(),1.24,sign.z+0.1*sign.a.sin(),sign.a.cos(),sign.a.sin(),2.03,0.38,MAT_SHOP_SIGN)
+    for k in 0..2 {
+        let side = k.to_f32()*2.0-1.0
+        timber(mut dst,mut n,relative(sign,0.0,side*1.04),0.08,0.08,0.0,1.83,MAT_OAK)
+        let a = relative(sign,-0.39,side*1.32)
+        let b = relative(sign,0.39,side*1.32)
+        let c = relative(sign,0.39,0.0)
+        let d = relative(sign,-0.39,0.0)
+        quad(mut dst,mut n,p(a.x,1.75,a.z),p(b.x,1.75,b.z),p(c.x,2.36,c.z),p(d.x,2.36,d.z),MAT_ROOF_TILES)
+    }
+}
+
+// A bite and a sip, with time between them for conversation. The phase
+// drives the seated arm in figure.vert and its matching prop here.
+priv fn diner(mut dst:[f32],mut n:u64,c:Mark,id:f32,t:f32) {
+    let second = wrap(t+id*7.31,20.0)
+    let sip = ease(1.0,2.1,second)-ease(3.5,4.7,second)
+    let bite = ease(10.0,10.8,second)-ease(11.6,12.6,second)
+    let lift = sip+bite
+    actor(mut dst,mut n,c,id,(id.to_u64()%3).to_f32(),ACT_EAT,-1.0-lift)
+    let mug = relative(c,0.48-0.205*sip,-0.23+0.145*sip)
+    prop(mut dst,mut n,mug,FORM_MUG,0.845+0.265*sip,sip)
+    object_at(mut dst,mut n,c,FORM_BREAD,0.49-0.29*bite,0.895+0.35*bite,0.04-0.12*bite)
+}
+fn beer_garden(mut dst:[f32],mut n:u64,t:f32) {
+    for k in 0..16 {
+        if k==1 || k==7 || k==12 { continue }
+        let table = table_at(k)
+        for j in 0..4 {
+            if j>=2 && (k+j)%3!=0 { continue }
+            let a = face_to(table,table.a+(j%2).to_f32()*3.141593)
+            let seat = relative(a,-0.68,if j==0 || j==3 { -0.46 } else { 0.46 })
+            diner(mut dst,mut n,seat,630.0+(k*4+j).to_f32(),t)
+            let plate = relative(seat,0.49,0.04)
+            prop(mut dst,mut n,plate,FORM_PLATE,0.845,0.0)
+        }
+    }
+}
+
+priv fn lodge(mut dst:[f32],mut n:u64) {
+    // Shelves and rows of small tankards behind the serving hatch.
+    for j in 0..2 {
+        let y = j.to_f32()*0.43+1.42
+        timber(mut dst,mut n,terrace(0.13,-1.05),0.075,0.93,y,y+0.05,MAT_OAK)
+        for k in 0..8 {
+            let cup = terrace(0.14,k.to_f32()*0.204-1.81)
+            ring(mut dst,mut n,cup.x,cup.z,y+0.05,y+0.22,0.063,0.059,if j==0 { MAT_IVORY } else { MAT_ZINC })
+        }
+    }
+    // Shuttered windows facing the terrace between the two cabins.
+    for j in 0..4 {
+        let c = terrace(j.to_f32()*3.2-4.8,-7.2)
+        timber(mut dst,mut n,c,0.64,0.048,0.89,2.01,MAT_GLASS)
+        timber(mut dst,mut n,c,0.03,0.07,0.87,2.05,MAT_IVORY)
+        timber(mut dst,mut n,c,0.66,0.07,1.42,1.48,MAT_IVORY)
+        for k in 0..2 {
+            timber(mut dst,mut n,relative(c,k.to_f32()*1.84-0.92,0.0),0.266,0.08,0.86,2.06,MAT_BOTTLE)
+        }
+    }
+    // Blue and white pole and wreath by the fence.
+    let pole = terrace(-17.7,-6.85)
+    for k in 0..24 {
+        let y = k.to_f32()*0.25
+        ring(mut dst,mut n,pole.x,pole.z,y,y+0.25,0.083,0.083,if k%2==0 { MAT_BLUE } else { MAT_IVORY })
+    }
+    for k in 0..24 {
+        let a = k.to_f32()*0.261799
+        let tuft = relative(pole,0.1,0.68*a.cos())
+        let h = 4.68+0.68*a.sin()
+        ring(mut dst,mut n,tuft.x,tuft.z,h-0.12,h+0.12,0.125,0.115,if k%6==0 { MAT_IVORY } else { MAT_BOTTLE })
+    }
+}

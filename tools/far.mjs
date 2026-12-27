@@ -43,13 +43,20 @@ for(const {at:[column,row],data,far} of JSON.parse(read('tiles.json'))){
   for(let i=0;i<count*3;i+=3) if(Math.max(Math.abs(l[i]-ox),Math.abs(l[i+1]-oz))<HALF+14) lights.push([Math.round((l[i]-ox)*50),Math.round((l[i+1]-oz)*50),l[i+2]])
   if(points.length>65535) throw Error(data+' has too many corners')
   // A corner is given as its distance from the newest one, which packs well.
+  // Almost all references fit in one byte. A 255 introduces a two-byte distance.
   let next=0
-  const steps=order.map(i=>{const step=next-i;next=Math.max(next,i+1);return step})
+  const steps=[]
+  for(const i of order){
+    const step=next-i
+    if(step<255) steps.push(step)
+    else steps.push(255,step&255,step>>8)
+    next=Math.max(next,i+1)
+  }
   const parts=[new Uint32Array([runs.length,points.length,order.length/3,trees.length,lights.length]),
     new Float32Array(runs.map(r=>r.material)),new Float32Array(runs.map(r=>r.floor)),
-    ...[0,1,2].map(k=>new Int16Array(points.map(p=>p[k]))),new Uint16Array(runs.map(r=>r.count)),new Uint16Array(steps),
+    ...[0,1,2].map(k=>new Int16Array(points.map(p=>p[k]))),new Uint16Array(runs.map(r=>r.count)),
     ...[0,1,2].map(k=>new Int16Array(trees.map(t=>t[k]))),...[0,1].map(k=>new Int16Array(lights.map(l=>l[k]))),
-    ...[3,4].map(k=>new Uint8Array(trees.map(t=>t[k]))),new Uint8Array(lights.map(l=>l[2]))]
+    ...[3,4].map(k=>new Uint8Array(trees.map(t=>t[k]))),new Uint8Array(lights.map(l=>l[2])),new Uint8Array(steps)]
   const file=Buffer.concat(parts.map(p=>Buffer.from(p.buffer)))
   writeFileSync(new URL(far,root),file)
   total+=file.length;most=Math.max(most,file.length)

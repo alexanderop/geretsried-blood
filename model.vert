@@ -19,6 +19,13 @@ void main(){
     local=vertex;
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(-ahead.y,ahead.x);
     vec3 v=vertex, n=normal;
+    if(part>=PART_AMBER && part<=PART_HANDLE){
+        // Tilt the rim towards the drinker once the handle reaches the mouth.
+        float angle=.61*smoothstep(.72,1.,rowB.y);
+        mat2 tilt=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+        v.xy=tilt*v.xy;
+        n.xy=tilt*n.xy;
+    }
     if(part==PART_PAW){
         float stride=sin(max(0.,rowB.y)*6.2831853)*sign(v.z*v.x);
         v.x+=stride*.115*(1.-smoothstep(.04,.32,v.y));

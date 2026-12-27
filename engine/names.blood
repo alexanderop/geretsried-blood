@@ -5,8 +5,12 @@ const TILE: f32 = 440.0
 const HALF_TILE: f32 = 220.0
 const WEST: f32 = -2420.0
 const NORTH: f32 = -2420.0
-const EAST: f32 = 1540.0
-const SOUTH: f32 = 1540.0
+const EAST: f32 = 4180.0
+const SOUTH: f32 = 3740.0
+const ALM_X: f32 = 1380.4
+const ALM_Z: f32 = 3644.0
+const ALM_ANGLE: f32 = -0.21
+const SHUTTLE_START: f32 = 57.5
 const MAT_GROUND: f32 = 0.0
 const MAT_BUILDING: f32 = 1.0
 const MAT_ROAD: f32 = 2.0
@@ -147,6 +151,9 @@ const PART_IVORY: f32 = 54.0
 const PART_BLUE: f32 = 55.0
 const PART_LEAF: f32 = 56.0
 const PART_ROSE: f32 = 57.0
+const PART_AMBER: f32 = 58.0
+const PART_FOAM: f32 = 59.0
+const PART_HANDLE: f32 = 60.0
 const ITEM_BIN: u64 = 0
 const ITEM_STANDS: u64 = 1
 const ITEM_HYDRANT: u64 = 2
@@ -211,6 +218,9 @@ const FORM_CASE: i32 = 56
 const FORM_VEIL: i32 = 57
 const FORM_CAFE: i32 = 58
 const FORM_ENTRANCE: i32 = 59
+const FORM_MUG: i32 = 60
+const FORM_BREAD: i32 = 61
+const FORM_PLATE: i32 = 62
 fn cycle_time() -> f32 { 60.0 }
 fn green_start(group:u64) -> f32 { if group == 0 { 0.0 } else if group == 1 { 30.0 } else if group == 2 { 45.0 } else if group == 3 { 0.0 } else { 42.0 } }
 fn green_end(group:u64) -> f32 { if group == 0 { 25.0 } else if group == 1 { 40.0 } else if group == 2 { 54.0 } else if group == 3 { 36.0 } else { 54.0 } }

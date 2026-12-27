@@ -28,7 +28,8 @@ each("tools/ground.py", beside, "uv", "run", "--with", "pillow", "--with", "nump
 # Those of the reference district stay as they are.
 each("tools/gardens.py", [t for t in beside if t != [0, 0]])
 run("python3", "crop.py")
-run("python3", "tools/far.py", *(v for tile in new for v in tile))
+# New paths can continue onto an old tile. Paint both sides of the border.
+run("python3", "tools/far.py", *(v for tile in beside for v in tile))
 run("sh", "build.sh")
 run("node", "geometry.test.mjs", "--update")
 print("Next: pnpm check, compare the new tiles and their borders with the aerial photo, and add them to the table in README.md.")

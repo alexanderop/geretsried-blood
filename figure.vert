@@ -57,6 +57,15 @@ void main(){
         v=mix(v,vec3(p.xyz)*.001,hold);
         n=normalize(mix(n,facing(p.w),hold));
     }
+    if(action==ACT_EAT && rowB.y<0.){
+        // Move from the tabletop to the mouth without changing the seated legs.
+        float lift=-1.-rowB.y;
+        ivec4 reach=frameAt(ACT_READ);
+        v=mix(vec3(reach.xyz)*.001,v,lift);
+        n=normalize(mix(facing(reach.w),n,lift));
+        float arm=smoothstep(.22,.40,local.x);
+        v+=arm*vec3(-.035*lift,.073*lift-.055,.085*(1.-lift));
+    }
     if(!statue){
         float head=smoothstep(shape==0?1.31:1.43,shape==0?1.45:1.57,local.y);
         float glance=.14*sin(t*1.6)+.09*sin(.67*t);

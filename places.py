@@ -4,6 +4,7 @@ Every entry is [name, note, id, x, z, h, heading, pitch, distance]. h is the hei
 The view is chosen here because only here all walls and trees around a target are known."""
 import json, math, re, unicodedata
 from collections import defaultdict
+from survey.alm import garden
 
 # Kinds that are a building of their own and are shown whole. All others with a building are shown from their wall.
 WHOLE = {"Church", "Mosque", "School", "Kindergarten", "Childcare", "Town hall", "Museum", "Gallery", "Library", "Community centre", "Fire station", "Police",
@@ -205,8 +206,12 @@ def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
     here = lambda x, z: tile_of(x, z) in tiles
     towns = [(d["name"], local(d["x"], d["y"])) for d in atlas["districts"] if d["size"] != "water"]
     district = lambda p: min(towns, key=lambda t: math.dist(t[1], p))[0]
+    found = index_places(atlas, local, here, scene, houses, signs)
+    if here(*garden[3:5]):
+        found.append(garden)
+        found.sort(key=lambda p: slug(p[0]))
     return {"districts":index_districts(atlas, local, here), "streets":index_streets(named_lines(ways, labels, local), scene, here, district),
-            "places":index_places(atlas, local, here, scene, houses, signs)}
+            "places":found}
 
 def write(path, found):
     lines = [f'"{kind}":[\n'+",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in entries)+"\n]" for kind, entries in found.items()]

@@ -1,7 +1,7 @@
 // Finds districts, streets and places by name. places.py writes the list, search.js shows the results.
 
 // What people here call the kinds of places. Their labels in the list are English.
-const GERMAN={'Bakery':'Bäckerei','Bank':'Geldautomat','ATM':'Geldautomat Bankomat','Beauty salon':'Kosmetik Nagelstudio','Bike shop':'Fahrrad','Bookshop':'Buchhandlung','Bus stop':'Bushaltestelle Haltestelle',
+const GERMAN={'Beer garden':'Biergarten Gasthaus','Bakery':'Bäckerei','Bank':'Geldautomat','ATM':'Geldautomat Bankomat','Beauty salon':'Kosmetik Nagelstudio','Bike shop':'Fahrrad','Bookshop':'Buchhandlung','Bus stop':'Bushaltestelle Haltestelle',
   'Butcher':'Metzgerei Metzger','Car repair':'Autowerkstatt','Church':'Kirche','Clothes shop':'Kleidung Mode','Convenience store':'Laden','Dentist':'Zahnarzt','Department store':'Kaufhaus','Doctor':'Arzt Ärztin Praxis',
   'Drinks market':'Getränkemarkt','Driving school':'Fahrschule','Drugstore':'Drogerie','EV charging':'Ladesäule Ladestation','Fire station':'Feuerwehr','Florist':'Blumen','Football pitch':'Fußballplatz Bolzplatz',
   'Funeral director':'Bestattung','Gym':'Fitnessstudio','Hairdresser':'Friseur','Horse riding':'Reitplatz','Ice cream':'Eisdiele Eis','Ice rink':'Eisstadion','Kindergarten':'Kita','Library':'Bücherei Bibliothek','Market':'Wochenmarkt',

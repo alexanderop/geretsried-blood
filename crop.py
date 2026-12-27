@@ -1,6 +1,6 @@
 """Offline crop of Geretsried's survey into fixed-size records for Wasm, one file per map tile. The parts are in survey/."""
 from land import local, meta
-from survey import centre
+from survey import alm, centre
 from survey.files import root, write_manifest, write_tile
 from survey.fittings import hang_fittings
 from survey.houses import build_houses
@@ -17,7 +17,7 @@ import places
 # What is put on a tile, one after the other. Each step may look at what the earlier ones left there. Those of
 # centre.py only do something at the Rathaus.
 STEPS = (build_houses, centre.check_hall, centre.build_new_houses, draw_streets, draw_paths, draw_water, plant_trees, centre.plant_young_trees,
-         hang_fittings, centre.hang_gabled_balconies, place_signals, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs)
+         hang_fittings, centre.hang_gabled_balconies, place_signals, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build)
 
 def crop(town, at):
     tile = Tile(town, at)

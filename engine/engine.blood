@@ -208,6 +208,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
         // Doors stand on the ground in front of them.
         if m == REC_GARAGE_DOOR || m == REC_FRONT_DOOR { level(mut dst,from,n,height(relief,x+src[i+3]*0.6,z+src[i+4]*0.6)) }
     }
+    if at_alm(column,row) { alm(mut dst,mut n) }
     // The guard rails of the B11 run on into the tile west of the centre.
     if column == -1 && row == 0 { rails(mut dst,mut n) }
     if column != 0 || row != 0 { return (n/5).to_u32() }

@@ -285,6 +285,9 @@ void main(){
         if(part==PART_PAPER || part==PART_IVORY) c=vec3(.93,.88,.79);
         if(part==PART_TEAL) c=vec3(.018,.21,.23);
         if(part==PART_RED) c=vec3(.58,.018,.026);
+        if(part==PART_AMBER) c=vec3(.76,.32,.034);
+        if(part==PART_FOAM) c=vec3(.98,.94,.83);
+        if(part==PART_HANDLE) c=vec3(.78,.80,.74);
         if(part==PART_GOLD) c=vec3(.67,.35,.095);
         if(part==PART_BLUE) c=vec3(.11,.15,.25);
         if(part==PART_WING) c=vec3(.29,.32,.38);

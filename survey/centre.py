@@ -1,5 +1,5 @@
 """Everything that is special about the tile at the Rathaus: what was built after the survey, and details from photographs
-(geretsried-details.json). Other tiles are made by rule alone."""
+(geretsried-details.json). See alm.py for the beer garden south of Stein."""
 import math
 from functools import wraps
 from land import local

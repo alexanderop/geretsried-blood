@@ -60,10 +60,14 @@ for(const [file,allowed] of [['places.json',tiles],['places.centre.json',tiles.s
     assert.ok(view.length===6 && view.every(Number.isFinite),name)
     // Fronts and middles of houses may lie a little beyond the border.
     assert.ok([-40,0,40].some(dx=>[-40,0,40].some(dz=>on.has(at(x+dx,z+dz)))),`${name} is not on the map of ${file}`)
-    assert.ok(h>=0 && h<20 && Math.abs(heading)<=Math.PI+.01 && pitch>.3 && pitch<1.3 && distance>=50 && distance<=800,name)
+    assert.ok(h>=0 && h<20 && Math.abs(heading)<=Math.PI+.01 && pitch>.3 && pitch<1.3 && (name==='Königsdorfer Alm'?distance===25:distance>=50 && distance<=800),name)
   }
   // Every district whose middle has a tile is offered, and no other.
   assert.deepEqual(data.districts.map(d=>d[0]),town.districts.filter(d=>on.has(at(d.x-54,253-d.y))).map(d=>d.name))
+  for(const query of ['Königsdorfer Alm','koenigsdorfer alm','biergarten']){
+    const alm=find(list,query).find(entry=>entry.link==='#place=koenigsdorfer-alm')
+    assert.equal(alm?.name,file==='places.json'?'Königsdorfer Alm':undefined)
+  }
   const start=performance.now()
   for(let i=0;i<20;i++) find(list,'egerlandstrase')
   assert.ok((performance.now()-start)/20<20,'A key press must not hold up a frame')

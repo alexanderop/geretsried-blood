@@ -1,4 +1,5 @@
 // Buttons, readouts and what they switch: lighting, playback and flights.
+import {SHUTTLE_START} from './names.js'
 import {coarse} from './gpu.js'
 
 export const $=selector=>document.querySelector(selector)
@@ -13,7 +14,7 @@ const MOMENTS={
   '#life=reader':[9,14.92,24.19,.95,1.38,.26,10],
   '#life=dog':[13,39.12,-2.14,.86,1.13,.37,15],
   '#life=bakery':[33,96.81,-25.63,1,-2.46,.44,13],
-  '#life=shuttle':[59,69.9,118.7,1,-1.88,.62,34],
+  '#life=shuttle':[SHUTTLE_START,69.9,118.7,1,-1.88,.62,34],
   '#life=cycling':[1,131.5,-139,1,-.47,.78,13],
   '#life=family':[302,63.9,-21.5,1,-1,.46,15],
   '#life=cafe':[320,65.48,-12.94,1,-2.36,.51,12]

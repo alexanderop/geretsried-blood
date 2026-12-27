@@ -18,7 +18,7 @@ def files_of(at):
 def write_tile(tile):
     files = files_of(tile.at)
     (root/files["data"]).write_bytes(tile.data)
-    if tile.cells: (root/files["signs"]).write_text(atlas_of(tile.cells))
+    if tile.cells: (root/files["signs"]).write_text(atlas_of(tile.cells, tile.sign_source))
     else: (root/files["signs"]).unlink(missing_ok=True)
     print(files["data"], len(tile.houses), "houses", tile.count(R.tree), "trees", tile.count(R.road), "roads", len(tile.data)//40, "records")
 
