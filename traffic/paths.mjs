@@ -102,7 +102,7 @@ export function footpaths(stands){
     let hits=0
     for(let s=0;s<=line.length;s+=.5){
       const box=[...line.pose(s,.3),half,wide]
-      if(solid.hit(box,0,.04) || stands.hit(box,.25,.2) || Math.abs((box[0]-market[0])*market[2]+(box[1]-market[1])*market[3])<market[4] && Math.abs((box[0]-market[0])*-market[3]+(box[1]-market[1])*market[2])<market[5]) hits++
+      if(solid.hit(box,0,.04) || stands.hit(box,.3,.3) || Math.abs((box[0]-market[0])*market[2]+(box[1]-market[1])*market[3])<market[4] && Math.abs((box[0]-market[0])*-market[3]+(box[1]-market[1])*market[2])<market[5]) hits++
     }
     return hits
   }

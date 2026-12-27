@@ -10,7 +10,7 @@ export function homes(net){
     const k=l.line.at(s).map(v=>Math.floor(v/size)).join()
     near.set(k,(near.get(k)??new Set).add(l))
   }
-  const free=(line,from=0)=>{for(let s=from;s<=line.length;s+=.4) if(solid.hit([...line.pose(s,AXLES),...CAR],0,.12)) return false;return true}
+  const free=line=>!line.marks(.4).some(s=>solid.hit([...line.pose(s,AXLES),...CAR],0,.12))
   let id=0
   for(const g of garages){
     const at=[g.x+g.u*2.75,g.z+g.v*2.75]

@@ -170,7 +170,7 @@ function fill(list,tries,rounds){
 // ---- Residents ----
 const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}, stands=new Shelf, swept=new Shelf
 const houses=homes(net), ends=new Set(lanes.filter(l=>!l.exit && !ways.after.get(l).length))
-const boxes=(line,step=1)=>{const list=[];for(let s=0;s<=line.length;s+=step) list.push([...line.pose(s,AXLES),...CAR]);return list}
+const boxes=line=>line.marks(1).map(s=>[...line.pose(s,AXLES),...CAR])
 const room=home=>!stands.hit([...home.at,home.u,home.v,...CAR],0,.15) && !swept.hit([...home.at,home.u,home.v,...CAR],0,.1)
 const clear=list=>list.every(b=>!stands.hit(b,0,.1))
 const settle=(home,ways)=>{stands.add([...home.at,home.u,home.v,...CAR]);for(const w of ways) for(const b of boxes(w)) swept.add(b)}

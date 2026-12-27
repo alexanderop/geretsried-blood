@@ -30,6 +30,11 @@ export class Line{
     const a=this.at(s-half), b=this.at(s+half), d=far(a,b)||1
     return [(a[0]+b[0])/2,(a[1]+b[1])/2,(b[0]-a[0])/d,(b[1]-a[1])/d]
   }
+  // Places along it at most a step apart, both ends included.
+  marks(step){
+    const n=Math.ceil(this.length/step)
+    return Array.from({length:n+1},(_,k)=>this.length*k/n)
+  }
   part(from,to){
     const inner=this.points.filter((p,i)=>this.reach[i]>from+.01 && this.reach[i]<to-.01)
     return [this.at(from),...inner,this.at(to)]
