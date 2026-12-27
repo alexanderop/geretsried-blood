@@ -26,7 +26,7 @@ motion starts paused and replaces flights and fades with cuts.
   linear light, then `contact.frag` darkens creases and `post.frag` adds glow,
   exposure and a slight miniature blur in the overview. Close views stay sharp. The JavaScript adapter owns DOM input, frame timing, data
   loading, GPU calls and the FPS counter.
-- The model consists of 30 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
+- The model consists of 51 square tiles of 440 m on the surveyed ground, the first centred near the Rathaus.
   Building shapes, road paths and tree positions are cropped from the parent map.
   Buildings that cross the edge of the map are cut open there, like a section model. Facades, colors,
   lights, vegetation styling and moving cars are illustrative. Cars, riders and walkers follow a
@@ -66,6 +66,8 @@ east and south. The town snapshot already covers all of Geretsried.
 | Around the centre: homes, halls, fields, the wooded slope | the eight tiles from -1,-1 to 1,1 | #2 to #4 |
 | North: Gartenberg, the industrial area, the Isar, the farms at the B11 | -3,-5 -2,-5 -3,-4 0,-4 1,-4 -3,-3 -1,-3 0,-3 1,-3 2,-3 3,-3 -1,-2 0,-2 1,-2 2,-2 | #8 |
 | Gaps beside it, so that the river, the B11 and the forest go on: fewer than 5 houses each | -1,-5 -2,-4 -1,-4 2,-4 -2,-3 3,-2 | #8 |
+| East and south-east: homes between the Isar and the B11, stadium, schools, ice rink, forest cemetery, the first houses of Stein, and Schwaigwall in the west | 2,-1 2,0 2,1 -5,2 -3,2 -2,2 1,2 2,2 3,2 -2,3 1,3 2,3 3,3 | #9 |
+| Gaps beside it, so that the Isar, the large field at the B11, the ice rink and the road to Schwaigwall go on: fewer than 5 houses each | 3,-1 3,0 3,1 -1,2 0,2 -1,3 0,3 -4,2 | #9 |
 
 The files of tile 2,1 are `tiles/2_1.bin` (survey), `.jpg` (photo), `.traffic.bin` (timetable), `.far.bin` and `far_2_1.webp` (distant
 version), `ground_2_1.webp` (ground map) and, where it has shops, `.svg`. Those of the centre are `district.bin`, `aerial.jpg`,
@@ -75,7 +77,6 @@ Still to come, each with at least five houses:
 
 | Area | Tiles |
 |---|---|
-| East and south-east (#9), 13 | 2,-1 2,0 2,1 -5,2 -3,2 -2,2 1,2 2,2 3,2 -2,3 1,3 2,3 3,3 |
 | South: Stein (#10), 23 | 1,4 2,4 3,4 4,4 5,4 6,4 7,4 2,5 3,5 4,5 5,5 6,5 7,5 2,6 3,6 4,6 5,6 6,6 2,7 3,7 9,7 2,8 3,8 |
 | West: Gelting and Buchberg (#11), 36 | -7,-7 -8,-6 -7,-6 -6,-6 -8,-5 -7,-5 -6,-5 -4,-5 -8,-4 -7,-4 -6,-4 -5,-4 -4,-4 -9,-3 -8,-3 -6,-3 -5,-3 -4,-3 -10,-2 -9,-2 -7,-2 -6,-2 -5,-2 -4,-2 -9,-1 -7,-1 -6,-1 -9,0 -8,0 -7,0 -6,0 -9,1 -8,1 -5,1 -8,3 -7,3 |
 
@@ -86,14 +87,14 @@ pnpm tile 2 1 3 1
 ```
 
 This downloads the aerial photos and the mapped paths, adds the tiles to `names.json`, crops the survey, maps the
-ground (also of the tiles beside them, because it depends on its surroundings), plants the gardens, makes the distant
+ground and plants the gardens (also of the tiles beside them, because both depend on their surroundings), makes the distant
 versions, plans the traffic of the whole map again and updates the geometry snapshot. It needs a network connection,
-[uv](https://docs.astral.sh/uv/) and Pillow. Two tiles take about two minutes, 21 took seven. The command can be repeated after a failure.
+[uv](https://docs.astral.sh/uv/) and Pillow. 21 tiles took twelve minutes, half of it for the traffic. The command can be repeated after a failure.
 Then run `pnpm check`, compare the new tiles and their borders with the aerial photo and extend the table above.
 The single steps are listed in `tools/add.py`.
 
 The map need not be a rectangle, but it may be at most 32 tiles wide and deep. A tile may have up to 52,428 survey records;
-the fullest one today has 26,481.
+the fullest one today has 26,641.
 
 `Geretsried.html` contains the centre only. The ground heights of all tiles are in one file, `heights.bin`, which
 `Geretsried.html` contains as well.
@@ -104,7 +105,8 @@ strip of its neighbours.
 
 In tiles other than 0,0 the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
-street lamps and traffic are invented by rule. This also goes for the lamps along the B11 outside the town and for schools
+street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
+has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for schools
 and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
 has, and the forest floor is drawn as grass.
 
@@ -151,11 +153,11 @@ choose, Enter flies there, Escape closes. The address bar then holds a link to t
 
 `crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
 A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
-three rivers. The 30 tiles hold three of them, with 63 streets and 166 places.
+three rivers. The 51 tiles hold five of them, with 92 streets and 208 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
-| `places.json` | The whole map, loaded after the first view | 5 KB, about 20 KB for the whole town |
+| `places.json` | The whole map, loaded after the first view | 10 KB, about 20 KB for the whole town |
 | `places.centre.json` | The centre alone, inside `Geretsried.html` | 2 KB |
 
 `places.py` also chooses the view of each result. It tries several directions and takes one where no house or tree stands in the
@@ -172,8 +174,8 @@ way. A shop is seen from the wall with its sign, a church or school as a whole, 
 ## Traffic
 
 `node traffic/build.mjs` plans every journey in advance and writes one timetable per tile. `sh build.sh` runs it
-after the engine is compiled, and it skips the work when nothing has changed. For 30 tiles it takes about
-a minute and a half, for a trial with 107 tiles eight minutes. The engine then only looks up where everyone is at a given second. So a moment always looks the
+after the engine is compiled, and it skips the work when nothing has changed. For 51 tiles it takes about
+six minutes, nearly all of it for riders and walkers. The engine then only looks up where everyone is at a given second. So a moment always looks the
 same, and nothing is simulated while you watch.
 
 1. `roads.mjs` builds lanes and turns from the streets in `src/data/towns/geretsried-roads.json`. One-way streets, speed
@@ -238,7 +240,7 @@ Everything is built as if the ground were level at height 0, and is put on the g
 
 The survey flight saw the new centre as a building site, with a pit 3 m deep and a heap of soil 5 m high.
 There and around the Rathaus the heights are not surveyed: the ground runs evenly between the heights around
-the two areas listed under `levelled` in `names.json`. This concerns 48 of the 24,336 heights.
+the two areas listed under `levelled` in `names.json`. This concerns 48 of the 40,000 heights.
 Cuttings, walls and kerbs finer than 20 m are missing. Which side of a house is dug in is a rule, not a survey.
 
 `relief.test.mjs` compares the slopes with the survey and measures cars, people, plants, surfaces, walls and
@@ -251,6 +253,7 @@ triangles. They are drawn as the material `river` close up and in the distant ve
 and appear with their tiles.
 
 - Mapped: the course. Surveyed: the height. The water lies on the surveyed ground, so it climbs a little at steep banks.
+- The Isar has moved since it was mapped, by up to about 40 m. Where it flows in the photo but not on the map, the ground shows the photo.
 - From the photo: gravel banks, shallows and the tint. Where the river was low on the day of the photo, gravel shows through the water.
 - Invented: waves, and the way they drift. They do not follow the current.
 - Trees that would stand in the water are moved to the bank, or left out if they stand far from it.
@@ -277,7 +280,7 @@ The page never loads the whole town in detail. Every tile has three versions:
 |---|---|---|---|
 | Ground | Surveyed ground in 8 × 8 average colours of the photo | part of `heights.bin` and `tiles.json` | for all tiles, before the first picture |
 | Distant | Walls and roofs, trees, light of the street lamps (`tiles/*.far.bin`), photo of 275 × 275 pixels with the roads painted on it (`tiles/far_*.webp`) | 8 to 110 KB, 36 KB on average over the town | for all tiles, those near the centre first |
-| Detail | Everything else: `tiles/*.bin`, photo, ground map, timetable | 0.8 to 2.6 MB | near the camera only |
+| Detail | Everything else: `tiles/*.bin`, photo, ground map, timetable | 0.7 to 2.6 MB | near the camera only |
 
 1. The first picture shows the centre in detail. If that takes longer than four seconds, it starts with the ground.
 2. The distant versions of all other tiles follow. Then the camera steps back to show the whole map.
@@ -296,6 +299,7 @@ further tile. All numbers here are after compression by the server:
 |---|---|---|
 | 9 tiles | 4.8 MB | 13.6 MB |
 | 30 tiles | 5.6 MB | |
+| 51 tiles | 6.2 MB | |
 | 96 tiles, trial with the survey of the whole town | 4.86 MB | about 100 MB |
 
 Building a tile happens in a worker (`host/worker.js`) and never holds up a frame. Photos and meshes go to the
@@ -320,6 +324,7 @@ What counts is how many metres one pixel covers. `host/levels.js` holds the limi
 | Middle, a pixel covers 0.4 m | Buildings, roofs, chimneys, lamps, simpler trees, cars and people, photo at half size. No bushes, bicycles, fruit or parts thinner than 20 cm |
 | A pixel covers 0.6 m | Trees as closed crowns without single leaves. Cars and people fade out until it covers 1 m |
 | Far, a pixel covers 1 m | The distant version: plain building blocks and trees on a small photo |
+| A pixel covers 2 m | Tree crowns with half the triangles |
 | A pixel covers 8 m | No more trees, only those in the photo |
 
 `sorted()` in `engine.blood` puts the triangles of a tile in this order, so a distant tile draws
@@ -436,7 +441,7 @@ They are simplified drawings of the German StVO designs. Do not use them for nav
 
 - Traffic volume: the town's [mobility plan](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/verkehr/mobiliaetskonzept/Mobilitaetskonzept%20Stadt%20Geretsried.pdf)
   reports about 37,000 vehicles a day on the B11, counted in September 2019. That is
-  roughly 26 per minute on average. The simulation sends 25 a minute through the
+  roughly 26 per minute on average. The simulation sends 23 a minute through the
   junction. The report does not say where on the B11 the count took place.
 - Buildings: photographs in the [2025 development study](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/stadtentwicklung/Integriertes-staedtebauliches-Entwicklungskonzept/Integriertes-staedtebauliches-Entwicklungskonzept-mit-Vorbereitenden-Untersuchung-2025.pdf)
   (pp. 40, 54, 60, 64 and 80) informed the white parapet balconies of PulsG, the plaster
