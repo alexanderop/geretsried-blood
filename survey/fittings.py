@@ -2,7 +2,7 @@
 from typing import NamedTuple
 import math
 from names import R
-from survey.facades import CORRUGATED, RAILS, STYLES, TONES
+from survey.facades import BLANK, CORRUGATED, RAILS, STYLES, TONES
 from survey.shapes import outline, upright
 from survey.tile import HOME
 
@@ -25,7 +25,7 @@ def walls_of(house):
 
 def hang_fittings(tile):
     for house in tile.houses.values():
-        if house.number == tile.town.hall or house.number in STYLES and house.number != CORRUGATED: continue
+        if house.number in BLANK or house.number == tile.town.hall or house.number in STYLES and house.number != CORRUGATED: continue
         walls = [w for w in walls_of(house) if w.size() > 2.4 and tile.free(w.middle()[0]+w.nx*1.5, w.middle()[1]+w.nz*1.5, house.number)]
         if not walls: continue
         tile.stand(house.floor)

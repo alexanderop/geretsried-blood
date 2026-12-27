@@ -22,7 +22,7 @@ Jump to a [wedding photo](Geretsried.html#life=wedding), a [street musician](Ger
 a [reader](Geretsried.html#life=reader), a [dog chasing a pigeon](Geretsried.html#life=dog),
 the [bakery](Geretsried.html#life=bakery), [cyclists at Aldi](Geretsried.html#life=cycling),
 a [missed shuttle](Geretsried.html#life=shuttle), a [family walk](Geretsried.html#life=family)
-or the [café](Geretsried.html#life=cafe). The same fragments work on the development server.
+or the [café](Geretsried.html#life=cafe). The shops at [Am Stern](#am-stern) are on the full map only. The same fragments work on the development server.
 Each link sets the camera, daylight and simulation time. Press Play if paused.
 
 The ten-minute traffic loop doubles as a miniature day. During the first five minutes
@@ -66,6 +66,72 @@ colours, furniture layout, food and guests are illustrative. No venue photos are
 `survey/alm.py` adds the two gables, trees, sign and search view separately from
 the imported survey. `engine/alm.blood` builds the terrace and times each guest’s
 movements. The arm and the food or drink follow the same phase.
+
+## Am Stern
+
+On the full map, search for [Einkaufszentrum Am Stern](https://alexanderop.github.io/geretsried-blood/#place=einkaufszentrum-am-stern),
+[Penny](https://alexanderop.github.io/geretsried-blood/#place=penny), Rossmann, Takko, denns, Orterer or
+[Edeka](https://alexanderop.github.io/geretsried-blood/#place=edeka-heininger). [This link](https://alexanderop.github.io/geretsried-blood/#life=shopping)
+shows a customer at Penny. The two car parks lie on tile 4,4.
+
+Every ten minutes 52 cars come from the street, drive along the aisles and turn into a free bay. The driver fetches a trolley from the
+shelter, takes it through the door, comes back with the shopping, loads the car, returns the trolley and gets in. The car
+backs out and leaves by one of the drives. Small shops are visited without a trolley. Where nobody finds a gap to cross, the driver
+stays in the car (2 of 52). These visits are simulated: how many come, where they park and what they buy is invented.
+
+- Traced on DOP20: the rows, the aisles, hedges, trees, trolley shelters and lamps, in metres along each car park, in
+  `src/data/towns/geretsried-stern.json`. Drives and gates agree with OpenStreetMap (read on 27 December 2026).
+- Seen in Street View: the fronts, signs, barriers, the bus stop and the tall signs at the drives.
+  Am Stern in August 2022 ([towards Penny](https://www.google.com/maps/@?api=1&map_action=pano&pano=sBIlNvzPmHAQ17-fxtLZBw&heading=61&pitch=3),
+  [towards Rossmann](https://www.google.com/maps/@?api=1&map_action=pano&pano=rAmtLSwSEgZ3Oq8VUwLA1w&heading=30&pitch=5)),
+  [Edeka](https://www.google.com/maps/@?api=1&map_action=pano&pano=xJQaRLBCFDCPf9JRpry3zQ&heading=108&pitch=4) in September 2023.
+  Penny's [own page](https://www.penny.de/markt/geretsried/830815/penny-am-stern-sudetenstrasse-29-43) shows its entrance,
+  [GoingElectric](https://www.goingelectric.de/stromtankstellen/Deutschland/Geretsried/Einkaufszentrum-Sudetenstrasse-Sudetenstrasse-29-43/26144/) the arcade with the charging point. No photos are bundled.
+- Estimated: heights of canopies and signs, the depth of the arcade and galleries, which bays are taken, what lies behind the windows.
+  The signs are own drawings in the colours of the shops. The rider of Rossmann is only a letter. Shops change: this is how the place looked on those dates.
+
+`survey/stern.py` clears what the general rules put there, opens the walls behind the shop fronts and emits bays, plants and signs.
+`engine/stern.blood` builds the fronts and everything on the car parks. `traffic/shops.mjs` finds the way into each bay and the walks to the shops.
+
+## Königsberger Weg 4
+
+[Königsberger Weg 4](https://alexanderop.github.io/geretsried-blood/#place=koenigsberger-weg-4) is one of the six doors, 4 to 14, of the block
+with the long balconies north of the street, on tile 4,4. At its door [someone takes out the rubbish](https://alexanderop.github.io/geretsried-blood/#life=flats)
+every 75 seconds. Others sit or stand on their balconies, and children use the [playground](https://alexanderop.github.io/geretsried-blood/#life=playground) in the yard behind. All of them are simulated and stand for nobody who lives there.
+
+- Traced on DOP20: the hedge and its gaps, trees, paths, the bin house and the bays across the street, in `src/data/towns/geretsried-koenigsberger.json`.
+- Seen in Street View (September 2023), [from the street](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.857322,11.487758&heading=5&pitch=8)
+  and [from the north-west](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.857586,11.487198&heading=60&pitch=8): the balconies
+  with the colours of their cloth, sliding shutters, the blank gable with three small windows, perforated sheets, the no-stopping sign.
+  Street View labels some pictures of the row opposite with this number. The house was found through its address.
+- Checked against [Apple Look Around](https://maps.apple.com/look-around?coordinate=47.857590,11.487240): the colours of the cloth on both blocks. The yard cannot be seen from any street.
+- Estimated: the side with the doors, which can only be seen at an angle: how the doors and windows are spread. The house numbers and their order come from the labels of Google Maps.
+  Also the inside of the bin house, and the colours of the few balconies that trees hide. The block of number 2 is built from the same parts.
+
+- The playground is known from someone who lives nearby. It is not in OpenStreetMap and no street leads past it. DOP20 shows, partly in the shade, a beam
+  4.6 m long, a bright chute, a log on worn grass and two small things on the lawn. They stand where they were traced. That they are swings,
+  a slide, a spring rider and a boulder, and their heights and colours, is a reading of these shapes.
+
+`survey/stern.py` clears and plants the place, `engine/koenigsberger.blood` builds it.
+
+### The houses around it
+
+Seen in [Apple Look Around](https://maps.apple.com/look-around?coordinate=47.857590,11.487240) and Street View, in December 2026. No pictures are bundled.
+
+| House | What was seen |
+|---|---|
+| Königsberger Weg 13 to 17, the row north-west of it, 1 to 5, 7 and 9 | White, with boards beside the windows in ochre, green, yellow and blue |
+| Marienburgweg 5, 7, 9 and 11 | Salmon with blue bands, blue, cream with terracotta stairs, light green |
+| Königsberger Weg 11 | Nine storeys, taupe below, cream and white above, white stairs, wooden door |
+| Königsberger Weg 16 | A parking deck: concrete, channel glass, open towards the ramp |
+| Garages, sheds and trunks on concrete feet along the street | Yellow plaster, sheet metal, timber |
+
+The walls and the place of most stairs are surveyed. Estimated: the order of the windows, which boards are painted, and all sides that face away from the street.
+There the balconies of Marienburgweg 5 and 7 serve as a pattern for the other rows. The colours of Marienburgweg 13 to 19 were seen from afar only.
+Behind Penny, at the turning circle, DOP20 shows an oval of sand with a timber frame in it. The climbing tower, slide, posts and benches there are a guess.
+
+`survey/rows.py` lists the houses with their colours, `engine/rows.blood` builds windows, doors, balconies and garages from it. To add a house of this
+kind, give it a line in `ROWS`.
 
 ## What runs where
 
@@ -171,7 +237,7 @@ Neighbouring tiles must agree along their border. `crop.py` therefore looks at a
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours.
 
-Outside the Rathaus and the [Alm](#königsdorfer-alm), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
+Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern) and [Königsberger Weg 4](#königsberger-weg-4), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
 has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for schools
@@ -194,6 +260,8 @@ moves it to the edge.
   | `planting.py` | Water, trees and gardens |
   | `shops.py` | Shop signs and their atlas |
   | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
+  | `rows.py` | Colours and fronts of the houses around Königsberger Weg 4 |
+  | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `files.py` | File names of the tiles, and `tiles.json` |
   | `shapes.py` | Geometry of walls, roofs and lines |
@@ -201,7 +269,7 @@ moves it to the edge.
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
   `tools/roads.py` downloads the streets of the whole town.
 - `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
-  that again when roads, paths or a photo change. In the distant mesh, each triangle corner
+  that again when roads, paths or a photo change. Where a front is built by hand, the distant mesh keeps the plain surveyed wall (`far_wall` in `names.json`). In the distant mesh, each triangle corner
   refers back to a vertex by its index relative to the next unused vertex. Distances below 255
   take one byte. Larger distances use 255 followed by a little-endian 16-bit value.
 - `engine/engine.blood` owns lighting and mesh generation.
@@ -243,7 +311,7 @@ choose, Enter flies there, Escape closes. The address bar then holds a link to t
 
 `crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
 A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
-three rivers. The 83 tiles hold six of them, with 161 streets and 382 places.
+three rivers. The 83 tiles hold six of them, with 161 streets and 384 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
@@ -299,7 +367,7 @@ second. The same moment always looks the same, and nothing is simulated while yo
 `tuning.mjs` holds the numbers: how cars, riders and walkers move, and how many there are. `report.mjs` prints the progress.
 The order of the steps is at the end of `plan.mjs`. Whoever has the fewest options is planned first.
 
-Nobody appears or vanishes in view. Journeys begin and end at the edge of the map or on the garage ramp.
+Nobody appears or vanishes in view, except customers at their car or in the door of a shop. Journeys begin and end at the edge of the map or on the garage ramp.
 Residents live in the model: their car stands in front of the garage, backs out, runs an errand and comes
 home. That is also how dead ends get their traffic, since a car could not turn there. A path that leads nowhere
 gets walkers who turn round.
@@ -316,7 +384,7 @@ Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions 
 (read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
 of the signals outside the centre, with a main and a side phase in the 60 seconds of the B11. The mapped speed
 limits are driven at 92 %. Simplified: drivers do not stop for people at zebra crossings, there are no
-buses or lorries, and private roads, yards and service roads stay empty. Some short dead ends have no usable
+buses or lorries, and private roads, yards and service roads stay empty, except the car parks at [Am Stern](#am-stern). Some short dead ends have no usable
 drive and therefore no cars. A few mapped paths stay empty because a surveyed wall stands on them.
 
 `traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may

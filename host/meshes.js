@@ -34,7 +34,7 @@ export function createMeshes(engine){
     // Makers for the copies of one tile. Tiles without detail only have the last versions of each tree.
     species,distant:species.map(versions=>versions.filter(({level})=>level.distant)),hedges,bushes:hedges.slice(0,1),
     // Shared by the whole map.
-    props:Array.from({length:FORMS.plate-FORMS.bag+1},(_,i)=>[prototype(FORMS.bag+i)]),
+    props:Array.from({length:FORMS.swing-FORMS.bag+1},(_,i)=>[prototype(FORMS.bag+i)]),
     tuft:prototype(FORMS.tuft),crates:fruit(),beds:fruit(),wheels:[prototype(FORMS.bicycle)],cars:bodies.map(make),parked:bodies.map(make)
   }
 }

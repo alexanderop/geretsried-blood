@@ -69,7 +69,18 @@ pub fn produce(mut dst:[f32],relief:[f32]) -> u32 {
 }
 
 // Shop name above the entrance. The atlas cell comes from crop.py.
-fn shopfront(mut dst:[f32],mut n:u64,x:f32,z:f32,fx:f32,fz:f32,cell:f32,w:f32) {
+fn shopfront(mut dst:[f32],mut n:u64,e:[f32]) {
+    let x = e[1]
+    let z = e[2]
+    let fx = e[3]
+    let fz = e[4]
+    let cell = e[5]
+    let w = e[6]
+    // Signs with a height of their own hang on something that is built for them, see stern.blood.
+    if e[8] > 0.0 {
+        panel(mut dst,mut n,x,e[7],z,fx,fz,w,e[8],MAT_SHOP_SIGN+cell)
+        return
+    }
     body(mut dst,mut n,x+fx*0.06,z+fz*0.06,fz,-fx,w*0.5+0.04,0.05,3.02,3.68,MAT_IRON)
     panel(mut dst,mut n,x+fx*0.13,3.35,z+fz*0.13,fx,fz,w,0.58,MAT_SHOP_SIGN+cell)
 }

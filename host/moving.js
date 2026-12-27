@@ -20,6 +20,15 @@ function distribute(rows,tile,part,sides,into){
 export function createMoving({engine,tiles,meshes,people}){
   const {cars,wheels,props}=meshes, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}, glass=new Float32Array(65536)
+  // The pile of someone in the simulation, or of what they carry: things have a negative number.
+  function pileOf(rows,i){
+    const code=rows[i+7]
+    if(code>=0) return walking[code%3]
+    rows[i+7]=0
+    if(-code===FORMS.bicycle) return riding
+    if(-code===FORMS.car+3) return driving[3]
+    return objects[-code-FORMS.bag]
+  }
   // Only tiles with detail count, not the whole town.
   function drive(time,eye,mode){
     for(const pile of [...driving,...walking,...objects,riding]) pile.size=0
@@ -35,18 +44,9 @@ export function createMoving({engine,tiles,meshes,people}){
         const id=rows[i+6]
         // The simulated market winds down at dusk. Keep the stone carriers.
         if(id<58 && id%[1,2,6][mode] || mode===2 && id>=100 && id<112) return null
-        return walking[rows[i+7]%3]
+        return pileOf(rows,i)
       })
-      if(away<crowd){
-        distribute(engine.life(time,mode,tile.at),tile,part,sides,(rows,i)=>{
-          const code=rows[i+7]
-          if(code>=0) return walking[code%3]
-          rows[i+7]=0
-          if(-code===FORMS.bicycle) return riding
-          if(-code===FORMS.car+3) return driving[3]
-          return objects[-code-FORMS.bag]
-        })
-      }
+      if(away<crowd) distribute(engine.life(time,mode,tile.at),tile,part,sides,pileOf)
       if(away<small) distribute(engine.moving('bikes',tile.open,time),tile,part,sides,()=>riding)
       if(part<.5) continue
       const lit=engine.lit(time)

@@ -14,6 +14,10 @@
 #define MAT_AWNING 17
 #define MAT_AWNING_END 21
 #define MAT_PLANTER 21
+#define MAT_PAVERS 22
+#define MAT_SHOP_WINDOW 23
+#define MAT_PLASTER 24
+#define MAT_CLEAR 25
 #define MAT_BULB 26
 #define MAT_SANDSTONE 27
 #define MAT_IRON 28
@@ -23,8 +27,17 @@
 #define MAT_BLACK 32
 #define MAT_BOARDS 33
 #define MAT_CRATE 34
+#define MAT_FABRIC 35
+#define MAT_FABRIC_END 38
+#define MAT_SHUTTER 38
+#define MAT_PERFORATED 39
 #define MAT_STALL_SIGN 40
 #define MAT_STALL_SIGN_END 44
+#define MAT_PANE 44
+#define MAT_PAINT 45
+#define MAT_PAINT_END 56
+#define MAT_CHANNEL_GLASS 56
+#define MAT_CORRUGATED_GLASS 57
 #define MAT_ASPHALT 59
 #define MAT_SIGN 60
 #define MAT_SIGN_END 80
@@ -88,7 +101,10 @@
 #define REC_FLOOR 18
 #define REC_SIGNAL 19
 #define REC_WATER 20
+#define REC_BAY 21
+#define REC_FACADE 22
 #define REC_WALL 1000
+#define REC_FAR_WALL 4000
 #define ACT_WALK 0
 #define ACT_RIDE 1
 #define ACT_CHILD 2
@@ -104,6 +120,7 @@
 #define ACT_HOUND 12
 #define ACT_MOUNT 13
 #define ACT_PUPIL 14
+#define ACT_SWING 15
 #define ACT_STAND 36
 #define ACT_SIT 37
 #define ACT_READ 38
@@ -136,4 +153,7 @@
 #define PART_AMBER 58
 #define PART_FOAM 59
 #define PART_HANDLE 60
+#define PART_CHAIN 61
+#define PART_RUBBER 62
 #define SHUTTLE 183
+#define SWING_BEAM 2.05

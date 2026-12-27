@@ -29,7 +29,7 @@ export function unpack(file,[column,row],ground){
   if(cursor!==steps.length) throw Error('Invalid distant mesh length')
   for(let i=0;i<plants;i++){
     const x=ox+treeX[i]/50, z=oz+treeZ[i]/50, k=number[i], turn=k*2.4
-    trees.set([x,ground(x,z),z,Math.cos(turn),Math.sin(turn),high[i]/2,k%97/97,kind[i]>1?3:kind[i]>0?2:k%2],i*8)
+    trees.set([x,ground(x,z),z,Math.cos(turn),Math.sin(turn),high[i]/2,k%97/97,kind[i]>2?1:kind[i]>1?3:kind[i]>0?2:k%2],i*8)
   }
   for(let i=0;i<lights;i++) lamps.push([ox+lampX[i]/50,oz+lampZ[i]/50,reach[i]])
   return {mesh,trees,lamps}

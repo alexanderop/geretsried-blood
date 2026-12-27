@@ -55,6 +55,25 @@ for(const kind of ['mug','bread','plate']){
   }
 }
 
+// Königsberger Weg 4: the rubbish leaves the house and stays at the bins. Nobody jumps on the way.
+const flats=t=>take(e.life(out,size,...relief,t,0,4,4)), carrier=t=>flats(t).find(r=>r[6]===660)
+const rubbish=t=>flats(t).some(r=>r[7]===-names.forms.bag)
+assert.ok(rubbish(5) && !rubbish(40) && carrier(40) && !carrier(60))
+for(let t=1.1;t<44.9;t+=.1){
+  const a=carrier(t), b=carrier(t+.05)
+  assert.ok(Math.hypot(a[0]-b[0],a[2]-b[2])<.2,'someone jumps at '+t.toFixed(1))
+}
+
+// In the yard behind it a child sits on a moving swing, and another one goes round the slide without a jump.
+const child=(t,id)=>flats(t).find(r=>r[6]===id), swings=t=>flats(t).filter(r=>r[7]===-names.forms.swing)
+assert.equal(swings(1).length,2)
+for(let t=0;t<30;t+=.05){
+  assert.ok(Math.abs(swings(t)[0][5]-child(t,670)[5])<1e-6,'child and seat swing apart')
+  const a=child(t,671), b=child(t+.05,671)
+  assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<.35,'a child jumps at '+t.toFixed(2))
+}
+assert.ok(Math.abs(swings(PERIOD-.01)[0][5]-swings(0)[0][5])<.03)
+
 function checkStreet(actors,time,name,schedule){
   for(const [x,,z,u,v] of traffic(name,time,schedule)) for(const [a,,b,,,,id] of actors){
     const dx=x-a, dz=z-b

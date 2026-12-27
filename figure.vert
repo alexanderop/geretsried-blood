@@ -46,6 +46,7 @@ void main(){
     }
     if(action==ACT_REPAIR || action==ACT_BEND){still=ACT_BEND;hold=rowB.y;}
     if(action==ACT_MOUNT || action==ACT_SIT) hold=rowB.y;
+    if(action==ACT_SWING){still=ACT_SIT;hold=1.;}
     if(action==ACT_WAVE) hold=.89+.11*sin(t*8.);
     if(rowB.z>=100. && rowB.z<112.){still=ACT_TALK;hold=.5+.46*sin(t*1.86);}
     if(hold>0. || action==ACT_REPAIR || action==ACT_BEND || action==ACT_SIT){
@@ -87,9 +88,16 @@ void main(){
         }
     }
     float size=statue?1.12:rides || rowB.z>=500.?1.:.95+.1*fract(rowB.z*.37);
-    if(action==ACT_CHILD || action==ACT_PUPIL) size=.67;
+    if(action==ACT_CHILD || action==ACT_PUPIL || action==ACT_SWING) size=.67;
     if(action==ACT_TEEN) size=.9;
     v*=size;
+    if(action==ACT_SWING){
+        // Turns about the beam together with the seat, see swings() in engine/koenigsberger.blood.
+        vec2 beam=vec2(0.,SWING_BEAM), at=vec2(v.z,v.y)-beam, face=vec2(n.z,n.y);
+        mat2 hang=mat2(cos(rowB.y),sin(rowB.y),-sin(rowB.y),cos(rowB.y));
+        at=hang*at+beam;face=hang*face;
+        v.zy=at;n.zy=face;
+    }
     part=10+int(rest.w+.5);
     uv=vec2(float(action),0.);
     tag=vec2(rowB.z,float(shape)+fract(rowB.w));

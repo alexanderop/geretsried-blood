@@ -91,8 +91,11 @@ fn movers(data:[f32],mut dst:[f32],mut n:u64,kind:f32,seconds:f32,open:u64) {
         // Under the square the ramp falls one metre in eight.
         let depth = if data[i+13] == 0.0 { 0.0 } else { ((m.at-data[i+12])*data[i+13]).max(0.0) }
         let seed = data[i+1]
-        let last = if kind == 0.0 { m.state } else { wrap(seed,3.0).floor()+if m.waiting { 3.0*ACT_CHECK } else { 0.0 } }
-        row(mut dst,mut n,x,lift-depth*0.125,z,dx/len,dz/len,(m.at+data[i+10])*data[i+11]/stride,seed,last)
+        // Customers push a trolley. Those with a full one bend over the boot when they stand.
+        let shopping = if m.waiting { if kind == 4.0 { ACT_BEND } else { ACT_PUSH } } else { ACT_STROLL }
+        let last = if kind == 0.0 { m.state } else if kind == 3.0 || kind == 4.0 { wrap(seed,3.0).floor()+3.0*shopping } else { wrap(seed,3.0).floor()+if m.waiting { 3.0*ACT_CHECK } else { 0.0 } }
+        let phase = if kind == 4.0 && m.waiting { 0.5-0.5*(seconds*1.5).cos() } else { (m.at+data[i+10])*data[i+11]/stride }
+        row(mut dst,mut n,x,lift-depth*0.125,z,dx/len,dz/len,phase,seed,last)
     }
 }
 

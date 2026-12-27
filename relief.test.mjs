@@ -59,12 +59,14 @@ const plans=tiles.map(({traffic})=>{const raw=read(traffic);return fill(allocate
 const moving=(name,use,t)=>{for(const plan of plans) each(name,use,...plan,...list,...relief,t,15)}
 // The garage ramp under the square. Cars go down there.
 const ramp=(x,z)=>Math.abs((x-38.6)*.891+(z-18.8)*.454)<4.5 && Math.abs((x-38.6)*.454-(z-18.8)*.891)<26
+const {bag,parcel}=JSON.parse(read('names.json')).forms, PURCHASES=[bag,parcel]
 let below=0
 for(let t=0;t<600;t+=3.7){
   moving('cars',([x,y,z])=>{if(ramp(x,z) && y-ground(x,z)<.09) below++;else stands('car',x,y,z,.1,.1)},t)
   moving('bikes',([x,y,z])=>stands('bicycle',x,y,z,.085,.09),t)
   // The water carriers of the fountain stand in the channel.
-  moving('people',([x,y,z])=>stands('person',x,y,z,.085,.2),t)
+  // Purchases are carried in the hand or lie in a trolley.
+  moving('people',([x,y,z,,,,,code])=>PURCHASES.includes(-code)?stands('purchase',x,y,z,.6,.9):stands('person',x,y,z,.085,.2),t)
 }
 assert.ok(below>10,'Cars should use the garage')
 
@@ -82,7 +84,7 @@ for(const {at:[column,row],data} of tiles){
   const f=view(out,view(ends)[2]*5), rim=[]
   for(let i=0;i<f.length;i+=15){
     const kind=Math.floor(f[i+3]), corners=[0,5,10].map(k=>f.subarray(i+k,i+k+5))
-    if(kind>=1000){
+    if(kind>=1000 && kind<4000){
       // The foot of a wall is below the ground all along, and its floor is not.
       const lowest=Math.min(...corners.map(c=>c[1])), foot=corners.filter(c=>c[1]<lowest+.01), floor=corners[0][4]
       if(lowest>-1.9 || foot.length<2 || foot.some(c=>c[0]<west+.1 || c[0]>east-.1 || c[2]<north+.1 || c[2]>south-.1)) continue

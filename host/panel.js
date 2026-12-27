@@ -17,6 +17,9 @@ const MOMENTS={
   '#life=shuttle':[SHUTTLE_START,69.9,118.7,1,-1.88,.62,34],
   '#life=cycling':[1,131.5,-139,1,-.47,.78,13],
   '#life=family':[302,63.9,-21.5,1,-1,.46,15],
+  '#life=shopping':[186,1742,1904.5,1.5,-1.9,.38,25],
+  '#life=flats':[2.5,1777.2,1820.2,1.2,2.62,.5,15],
+  '#life=playground':[3,1769.6,1800.4,1,1.62,.32,15],
   '#life=cafe':[320,65.48,-12.94,1,-2.36,.51,12]
 }
 function destination(link){

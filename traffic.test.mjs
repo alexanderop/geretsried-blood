@@ -67,7 +67,7 @@ for(const {at,records} of tiles){
   const add=one=>{counts[one.what]++;place(one)}
   for(let i=0;i<f.length;i+=10){
     if(f[i]===R.tree) add({what:'tree',x:f[i+1],z:f[i+2],u:1,v:0,long:.2,wide:.2})
-    if(f[i]<R.wall) continue
+    if(f[i]<R.wall || f[i]>=R.far_wall) continue
     for(let k=0;k<3;k++){
       const a=i+1+k*3, b=i+1+(k+1)%3*3, d=Math.hypot(f[b]-f[a],f[b+2]-f[a+2])
       if(f[a+1]<.3 && f[b+1]<.3 && d>.1) add({what:'wall',x:(f[a]+f[b])/2,z:(f[a+2]+f[b+2])/2,u:(f[b]-f[a])/d,v:(f[b+2]-f[a+2])/d,long:d/2,wide:0})
@@ -89,6 +89,38 @@ for(const {timetable:[at]} of tiles){
 }
 const front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
 const shows=({group,later=0},t)=>{const s=(((t-later)%cycle+cycle)%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
+
+// Customers at Am Stern have numbers from 600. They may only appear beside a standing car or in the door of a shop,
+// and nobody drives into them or their trolleys. A car that stands may be touched, for they get out of it.
+const shops=JSON.parse(read('src/data/towns/geretsried-stern.json')), frames=JSON.parse(read('names.json'))
+const doors=['stern','heininger'].flatMap(name=>{
+  const {x,z,angle}=frames[name], u=Math.cos(angle), v=Math.sin(angle)
+  return shops[name].doors.map(({d,s})=>[x+u*d-v*s,z+v*d+u*s])
+})
+function customers(map){
+  let before=null, last=null, most=0
+  const wrong=new Map, met=new Map
+  for(let t=0;t<=PERIOD;t+=.1){
+    const cars=span(e.cars,map,t).filter(c=>c.x>1600 && c.x<1960 && c.z>1780 && c.z<2000), all=span(e.people,map,t).filter(q=>q.seed>=600 && q.seed<900)
+    most=Math.max(most,all.length)
+    if(before) for(const [from,to] of [[before,all],[all,before]]) for(const q of from){
+      if(to.some(d=>d.seed===q.seed && Math.hypot(d.x-q.x,d.z-q.z)<.9)) continue
+      if(!doors.some(([x,z])=>Math.hypot(x-q.x,z-q.z)<2.2) && !cars.some(c=>Math.hypot(c.x-q.x,c.z-q.z)<1.9)) note(wrong,q,t)
+    }
+    for(const q of all){
+      if(inside(q,.08,.08)) note(met,{x:q.x,z:q.z},t)
+      for(const c of cars){
+        const o=last?.find(o=>o.seed===c.seed && Math.hypot(o.x-c.x,o.z-c.z)<2), dx=q.x-c.x, dz=q.z-c.z
+        if(o && Math.hypot(o.x-c.x,o.z-c.z)>.02 && Math.abs(dx*c.u+dz*c.v)<2.25 && Math.abs(-dx*c.v+dz*c.u)<1.05) note(met,q,t)
+      }
+    }
+    before=all;last=cars
+  }
+  console.log('Customers at Am Stern: up to',most,'on foot at once')
+  assert.ok(most>5)
+  assert.deepEqual(list(wrong),[],'a customer appears or vanishes in the open')
+  assert.deepEqual(list(met),[],'a customer walks through something or is run over')
+}
 
 function follow(map,title){
   for(const tile of map) tile.sides=open(tile,map)
@@ -146,6 +178,7 @@ function follow(map,title){
   assert.deepEqual(list(close),[],'someone on a path is run over')
   return most
 }
+customers(tiles.filter(({at})=>at[0]>=3 && at[0]<=5 && at[1]>=3 && at[1]<=5))
 follow(tiles,`All ${tiles.length} tiles`)
 if(tiles.length>1) follow([tiles[0]],'The centre alone')
 console.log('Standing:',Object.entries(counts).map(([k,n])=>n+' '+k).join(', ')+', furniture on',Math.round(furniture.size*CELL**2),'m².','Rows: up to',used,'of',size,'floats')

@@ -10,8 +10,12 @@ export const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}
 export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,patience:40,soft:true}
 export const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1.7,brake:1.6,pull:.9,nose:1.1}
 
+// Customers squeeze past parked cars. How many come to each car park within one timetable is invented.
+export const SHOPPER={...WALKER,half:.2,wide:.2,long:.1,side:.07}
+export const CUSTOMERS={stern:34,heininger:18}
+
 // Cars per timetable in each lane. The B11 carries about 37,000 a day, the rest is invented.
-export const wanted=l=>l.hand?l.share??0:l.rank>=6?112:l.rank>=5?40:l.rank>=4?16:l.rank>=2.5?8:l.rank>=2?3:1
+export const wanted=l=>l.lot?0:l.hand?l.share??0:l.rank>=6?112:l.rank>=5?40:l.rank>=4?16:l.rank>=2.5?8:l.rank>=2?3:1
 // Side streets from the busiest to the quietest: the ranks from and below.
 export const SIDE_STREETS=[[4.5,6],[3.5,4.5],[2.4,3.5],[0,2.4]]
 // Drives of residents per tile, and at least for a street with a dead end, which nobody else can use.

@@ -4,9 +4,10 @@ import {Line,bend} from './geometry.mjs'
 import {garages,solid,onMap,outside} from './survey.mjs'
 import {CAR,AXLES} from './roads.mjs'
 
+const usable=l=>!l.hand && !l.lot && l.rank<4.5 && !l.hits.length
 export function homes(net){
   const {lanes,enter}=net, list=[], near=new Map, size=30
-  for(const l of lanes) if(!l.hand && l.rank<4.5 && !l.hits.length) for(let s=0;s<=l.line.length;s+=6){
+  for(const l of lanes) if(usable(l)) for(let s=0;s<=l.line.length;s+=6){
     const k=l.line.at(s).map(v=>Math.floor(v/size)).join()
     near.set(k,(near.get(k)??new Set).add(l))
   }

@@ -19,7 +19,8 @@ export function router(net,random){
       done.add(a)
       if(c>most) break
       for(const b of way.get(a)??[]){
-        if(avoid?.has(b)) continue
+        // Nobody takes a short cut across a car park.
+        if(avoid?.has(b) || b.lot && !from.lot) continue
         const d=c+cost.get(b)
         if(d<(best.get(b)??1e9)){best.set(b,d);via.set(b,a);open.push([d,b])}
       }

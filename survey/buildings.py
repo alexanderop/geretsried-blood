@@ -12,10 +12,13 @@ class Building(NamedTuple):
     # West, east, north and south.
     reach: list
 
+# Canopies that the survey took for houses: over the trolleys and the door of Penny. engine/stern.blood builds it.
+CANOPIES = {11034}
+
 def survey_buildings(lines):
     # The survey counts road bridges as buildings. Their walls would close the road.
     spans = [((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)) for kind, _, line in lines if kind&8 and kind&7 < 3 for a, b in zip(line, line[1:]) for t in (.25,.5,.75)]
-    return [building for building in all_buildings() if not bridge(building, spans)]
+    return [building for building in all_buildings() if building.number not in CANOPIES and not bridge(building, spans)]
 
 def all_buildings():
     points, indices = read("buildingVertices",3), read("buildingIndices",1)

@@ -58,7 +58,7 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if kind == FORM_TUFT { tuft(mut dst,mut n) }
     if kind == FORM_FRUIT { ball(mut dst,mut n,1) }
     if kind == FORM_FRUIT_FAR { ball(mut dst,mut n,2) }
-    if kind >= FORM_BAG && kind <= FORM_PLATE { prop_mesh(mut dst,mut n,kind) }
+    if kind >= FORM_BAG && kind <= FORM_SWING { prop_mesh(mut dst,mut n,kind) }
     if kind == FORM_BICYCLE { bicycle(mut dst,mut n) }
     // One car of each body style. Further away with a quarter of the triangles, and as a few boxes.
     if within(kind,FORM_CAR,FORM_CAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR).to_u64(),2) }
@@ -421,7 +421,7 @@ pub fn plants(src:[f32],mut dst:[f32],relief:[f32]) -> u32 {
         let a = k.to_f32()*2.4
         let x = src[i+1]
         let z = src[i+2]
-        row(mut dst,mut n,x,0.0,z,a.cos(),a.sin(),src[i+3],(k%97).to_f32()/97.0,if src[i+4] > 1.5 { 3.0 } else if src[i+4] > 0.0 { 2.0 } else { (k%2).to_f32() })
+        row(mut dst,mut n,x,0.0,z,a.cos(),a.sin(),src[i+3],(k%97).to_f32()/97.0,if src[i+4] > 2.5 { 1.0 } else if src[i+4] > 1.5 { 3.0 } else if src[i+4] > 0.0 { 2.0 } else { (k%2).to_f32() })
     }
     raise(mut dst,0,n,relief)
     (n/8).to_u32()

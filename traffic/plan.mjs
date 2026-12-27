@@ -4,11 +4,12 @@ import {Line,Shelf,dice,far} from './geometry.mjs'
 import {network,CAR,AXLES} from './roads.mjs'
 import {router} from './routes.mjs'
 import {homes} from './homes.mjs'
-import {PERIOD,TICK,pace,fit,occupy,states} from './timetable.mjs'
+import {places,walks} from './shops.mjs'
+import {PERIOD,TICK,pace,fit,occupy,states,meets} from './timetable.mjs'
 import {tileOf,posts,names} from './survey.mjs'
 import {planPerson} from './people.mjs'
 import {footpaths} from './paths.mjs'
-import {DRIVER,REVERSE,WALKER,CYCLIST,SIDE_STREETS,RESIDENTS,PATH_USERS,wanted} from './tuning.mjs'
+import {DRIVER,REVERSE,WALKER,CYCLIST,SIDE_STREETS,RESIDENTS,CUSTOMERS,PATH_USERS,wanted} from './tuning.mjs'
 import {report} from './report.mjs'
 import {save} from './write.mjs'
 
@@ -118,9 +119,12 @@ function pulse(route,need,patient){
   lead.set(entry,best.start)
   // The place is kept in the other minutes as well, or the next drive would only fit in some of them.
   const minutes=Array.from({length:MINUTES},(_,k)=>[random(),k]).sort((a,b)=>a[0]-b[0]).map(m=>m[1])
-  minutes.forEach((k,n)=>{
+  let used=0
+  minutes.forEach(k=>{
     const drive={...best,start:best.start+k*cycle,end:best.end+k*cycle,parts:best.parts.map(q=>({...q,t0:q.t0+k*cycle}))}
-    if(n<need) claim({id:id++,legs:[{track:t,drive}]},[route]);else occupy('kept'+id+'/'+k,states(t.pace,drive),DRIVER.half,DRIVER.wide)
+    // The customers of Am Stern do not come every minute. Where one is in the way this minute stays empty.
+    if(visits.length && states(t.pace,drive).some(([tick,x,z,u,v,speed])=>meets(tick,x,z,u,v,speed,DRIVER,-1))) return
+    if(used++<need) claim({id:id++,legs:[{track:t,drive}]},[route]);else occupy('kept'+id+'/'+k,states(t.pace,drive),DRIVER.half,DRIVER.wide)
   })
   return true
 }
@@ -148,6 +152,8 @@ function mainRoads(){
   report.junction(hand,count)
   flow(main,6)
   report.mainRoads(main,count)
+  // Whoever wants to park needs gaps on the streets of the town, so they come before those who only pass.
+  customers()
   flow(town,4)
   fill(hand,40,8)
   report.through(hand,town,count)
@@ -251,6 +257,59 @@ function residents(){
   report.residents(trips.filter(t=>t.home).length,houses.length,perTile)
 }
 
+// ---- Customers ----
+// They come from the edge of the map, stand in a bay for a few minutes and leave again. While one stands there, the
+// others see the car like any other. The walks to the shops follow when all cars are known.
+const visits=[]
+const standing=(bay,from,to)=>{
+  const list=[]
+  for(let tick=Math.ceil(from/TICK);tick*TICK<to;tick++) list.push([tick,...bay.at,bay.u,bay.v,0])
+  return list
+}
+function customer(bay){
+  const near=l=>l.rank>=6?.05:weight(l)+1, into=ways.pick(bay.ins,()=>1), out=ways.pick(bay.outs,()=>1), come=ways.inward(into.lane,near,170), away=ways.outward(out.lane,near,170)
+  if(!come || !away) return false
+  const t=lineOf([...come,into.drive],0,true), first=leg(t,DRIVER,random()*PERIOD,null)
+  if(!first || first.drive.wait>50) return false
+  const arrive=first.drive.end, stay=135+random()*95
+  for(let k=0;k<14;k++){
+    const start=arrive+stay+k*3, rest=setOff(out,away,start,false)
+    if(!rest || rest[1].drive.end>first.drive.start+PERIOD-20) continue
+    const stand=standing(bay,arrive,start)
+    if(stand.some(([tick,x,z,u,v])=>meets(tick,x,z,u,v,0,DRIVER,-1))) return false
+    occupy(id,stand,DRIVER.half,DRIVER.wide)
+    claim({id,home:true,legs:[first,...rest]},[come,away])
+    visits.push({bay,arrive,leave:start})
+    id++
+    return true
+  }
+  return false
+}
+function customers(){
+  const all=places(net)
+  for(const [name,goal] of Object.entries(CUSTOMERS)){
+    const list=all.filter(b=>b.lot.name===name)
+    let done=0
+    for(let k=0;k<goal*40 && done<goal;k++) if(customer(list[Math.floor(random()*list.length)])) done++
+    report.customers(name,done,list.length)
+  }
+}
+const buyers=[]
+function shopping(){
+  const {visit}=walks([...new Set(visits.map(v=>v.bay))])
+  let lost=0
+  visits.forEach((v,number)=>{
+    const {doors}=v.bay.lot
+    let legs=null
+    // Where the driver cannot get out on the left, the passenger goes.
+    // Whoever finds no quiet moment for a trolley comes back with a bag.
+    for(let k=0;k<40 && !legs;k++) legs=visit(v,{...ways.pick(doors,d=>d.share),...k<16?{}:{trolley:undefined}},k%3===2?-1:1)
+    if(!legs) lost++
+    for(const {track,type,drive} of legs??[]) buyers.push({track,drive,kind:type,seed:600+number})
+  })
+  report.shopping(visits.length-lost,lost)
+}
+
 // ---- Everyone else ----
 function sideStreets(){
   const open=lanes.filter(l=>!l.hand)
@@ -298,7 +357,7 @@ function pathUsers(){
 
 // Everyone's journeys in the form that write.mjs needs.
 function journeys(){
-  const legs=[...onFoot]
+  const legs=[...onFoot,...buyers]
   for(const {id,home,legs:list} of trips) list.forEach(({track,drive},k)=>{
     // A car stands in a drive before it backs out: at home since it came back, elsewhere since it arrived.
     const before=k?list[k-1].drive.end:list.at(-1).drive.end-PERIOD
@@ -312,5 +371,6 @@ waves()
 mainRoads()
 residents()
 sideStreets()
+shopping()
 pathUsers()
 save(journeys())

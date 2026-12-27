@@ -26,6 +26,11 @@ void main(){
         v.xy=tilt*v.xy;
         n.xy=tilt*n.xy;
     }
+    if(part==PART_CHAIN || part==PART_RUBBER){
+        mat2 hang=mat2(cos(rowB.y),sin(rowB.y),-sin(rowB.y),cos(rowB.y));
+        v.xy=hang*v.xy;
+        n.xy=hang*n.xy;
+    }
     if(part==PART_PAW){
         float stride=sin(max(0.,rowB.y)*6.2831853)*sign(v.z*v.x);
         v.x+=stride*.115*(1.-smoothstep(.04,.32,v.y));

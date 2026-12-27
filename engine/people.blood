@@ -7,9 +7,43 @@ pub fn people(data:[f32],mut dst:[f32],relief:[f32],seconds:f32,open:u32) -> u32
     movers(data,mut dst,mut n,2.0,seconds,open.to_u64())
     // Those who ride sit on what bikes() draws.
     movers(data,mut dst,mut n,1.0,seconds,open.to_u64())
+    customers(data,mut dst,mut n,seconds,open.to_u64())
     if data[1] == 0.0 && data[2] == 0.0 { visitors(mut dst,mut n,seconds) }
     raise(mut dst,0,n,relief)
     (n/8).to_u32()
+}
+// Customers at Am Stern with an empty or full trolley, or a bag. See traffic/shops.mjs.
+priv fn customers(data:[f32],mut dst:[f32],mut n:u64,seconds:f32,open:u64) {
+    for kind in 3..6 {
+        let from = n/8
+        movers(data,mut dst,mut n,kind.to_f32(),seconds,open)
+        for k in from..n/8 {
+            let x = dst[k*8]
+            let z = dst[k*8+2]
+            let u = dst[k*8+3]
+            let v = dst[k*8+4]
+            if kind == 5 {
+                carried(mut dst,mut n,x-v*0.25+u*0.05,0.64,z+u*0.25+v*0.05,u,v,FORM_BAG)
+                continue
+            }
+            // While the car is loaded the trolley stands beside it.
+            let loading = kind == 4 && dst[k*8+7] >= 3.0*ACT_BEND
+            let ahead:f32 = if loading { 0.05 } else { 0.93 }
+            let side:f32 = if loading { 0.68 } else { 0.0 }
+            let a = x+u*ahead-v*side
+            let b = z+v*ahead+u*side
+            carried(mut dst,mut n,a,0.09,b,u,v,FORM_TROLLEY)
+            if kind == 4 {
+                for j in 0..3 {
+                    let t = j.to_f32()*0.24-0.2
+                    carried(mut dst,mut n,a+u*t,if j == 1 { 0.86 } else { 0.8 },b+v*t,-v,u,if j == 1 { FORM_PARCEL } else { FORM_BAG })
+                }
+            }
+        }
+    }
+}
+priv fn carried(mut dst:[f32],mut n:u64,x:f32,y:f32,z:f32,u:f32,v:f32,kind:i32) {
+    row(mut dst,mut n,x,y,z,u,v,0.0,500.0+kind.to_f32(),-kind.to_f32())
 }
 // The market on the square. One loop on either side keeps the middle open for the camera. Spacing
 // stays constant within each loop, including the turns at the two ends.

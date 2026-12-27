@@ -16,6 +16,7 @@ root = Path(__file__).parent.parent
 sys.path.insert(0, str(root))
 from names import names
 TILE, MAT = names["tile"], names["materials"]
+FLATS, MEADOW = names["koenigsberger"], json.loads((root/"src/data/towns/geretsried-koenigsberger.json").read_text())["koenigsberger"]["lawn"]
 SIZE = 2200
 METRE = SIZE/TILE
 # The engine's mesh of one tile: x, height above the ground, z and material per vertex.
@@ -120,6 +121,11 @@ for tile in tiles:
     strip = (wall < .55) & lawn
     lawn &= ~strip; bare |= strip
     z, x = np.mgrid[0:FULL,0:FULL]/METRE
+    # Dry grass that the photo shows as pale as gravel, traced by hand.
+    u, v = np.cos(FLATS["angle"]), np.sin(FLATS["angle"])
+    along, across = (x+ox-FLATS["x"])*u+(z+oz-FLATS["z"])*v, (z+oz-FLATS["z"])*u-(x+ox-FLATS["x"])*v
+    meadow = (along > MEADOW[0]) & (across > MEADOW[1]) & (along < MEADOW[2]) & (across < MEADOW[3])
+    lawn |= meadow; bare &= ~meadow; slabs &= ~meadow
     lawn &= ~built & ~house & ~paved_centre(x+ox, z+oz)
     own = np.s_[STRIP:-STRIP, STRIP:-STRIP]
     layers = [smooth(m, .11)[own] for m in (lawn, bare, slabs)]

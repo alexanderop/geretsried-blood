@@ -11,20 +11,44 @@ export const tileOf=(x,z)=>[Math.floor((x+HALF)/TILE),Math.floor((z+HALF)/TILE)]
 // Is a point on the map, or within a few metres of it?
 export const onMap=(x,z,margin=0)=>(margin?[[-1,-1],[-1,1],[1,-1],[1,1]]:[[0,0]]).some(([a,b])=>own.has(tileOf(x+a*margin,z+b*margin).join()))
 export const local=([x,y])=>[x-54,253-y]
+const streets=json('src/data/towns/geretsried-roads.json').ways
+function nodeAt(node){
+  for(const way of streets){const k=way.nodes.indexOf(node);if(k>=0) return way.points[k]}
+  throw Error('No street has the node '+node)
+}
+
+// The car parks at Am Stern (geretsried-stern.json): their aisles as ways like those of OpenStreetMap, and the bays without a car.
+const frames=Object.entries(json('src/data/towns/geretsried-stern.json')).filter(([name])=>names[name]).map(([name,plan])=>{
+  const {x,z,angle}=names[name], c=Math.cos(angle), s=Math.sin(angle)
+  return {name,plan,way:([a,b])=>[c*a-s*b,s*a+c*b],at:([a,b])=>[x+c*a-s*b,z+s*a+c*b],back:([a,b])=>[(a-x)*c+(b-z)*s,(b-z)*c-(a-x)*s]}
+})
+const AISLE=3
+export const bays=[], lots=frames.map(({name,plan,way,at,back})=>({name,at,back,along:way([1,0]),zone:plan.zone,
+  doors:plan.doors.map(d=>({...d,at:at([d.d,d.s]),in:way(d.in)})),trolleys:plan.trolleys.map(p=>({at:at(p)}))}))
+export const aisles=frames.flatMap(({name,plan,at})=>plan.ways.map((list,k)=>({osm:name+k,highway:'service',maxspeed:15,lot:true,
+  nodes:list.map((p,i)=>{const node=plan.junctions[p];return typeof node==='number'?node:name+(node?p:k+'-'+i)}),
+  // The network begins with the metres of the town snapshot. A number stands for a node of a street there.
+  points:list.map(p=>{const node=plan.junctions[p];if(typeof node==='number') return nodeAt(node);const [x,z]=at(node??p);return [x+54,253-z]})})))
 
 export const posts=[], garages=[], paths=[]
 const drawn=[]
 // Boxes: x, z, direction, half length, half width.
 export const solid=new Shelf
+// Squares of half a metre that are planted at Am Stern, where nobody should walk.
+export const beds=new Set
 const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))
 e.__wasm_call_ctors?.()
 const store=raw=>{const at=e.blood_alloc(raw.length,16);new Uint8Array(e.memory.buffer,at,raw.length).set(raw);return [at,raw.length/4]}
 const relief=store(read('heights.bin')), space=8*1024*1024, out=e.blood_alloc(space*4,16), low=new Set(['ground','edge','road','drive'].map(name=>names.materials[name]))
+function plant(t){
+  for(let j=0;j<=1;j+=.02) for(let k=0;k<=1-j;k+=.02) beds.add(Math.floor((t[0]+(t[5]-t[0])*j+(t[10]-t[0])*k)*2)+','+Math.floor((t[2]+(t[7]-t[2])*j+(t[12]-t[2])*k)*2))
+}
 // Everything on a tile between knee and head, as squares of a quarter of a metre.
 function furniture(tile,records){
   const n=e.mesh(...records,out,space,...relief,...tile.at)*5, f=new Float32Array(e.memory.buffer,out,n), known=new Set, STEP=.25
   for(let i=0;i<n;i+=15){
     const y=[f[i+1],f[i+6],f[i+11]], kind=Math.floor(f[i+3])
+    if(kind===names.materials.ground_cover && f[i]>1560) plant(f.subarray(i,i+15))
     if(kind>=R.wall || kind===R.roof || low.has(kind) || Math.min(...y)>1.6 || Math.max(...y)<.35) continue
     const [a,b,c]=[0,5,10].map(k=>[f[i+k],f[i+k+1],f[i+k+2]]), d=Math.max(...[[a,b],[b,c],[c,a]].map(([p,q])=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]))), parts=Math.min(400,Math.ceil(d/.2))
     for(let j=0;j<=parts;j++) for(let k=0;k<=parts-j;k++){
@@ -43,7 +67,7 @@ for(const tile of tiles){
   const raw=read(tile.data), f=new Float32Array(raw.buffer,raw.byteOffset,raw.length/4)
   for(let i=0;i<f.length;i+=10){
     const kind=f[i], x=f[i+1], z=f[i+2], r=f.subarray(i,i+10)
-    if(kind>=R.wall){
+    if(kind>=R.wall && kind<R.far_wall){
       for(let k=0;k<3;k++){
         const a=i+1+k*3, b=i+1+(k+1)%3*3, d=Math.hypot(f[b]-f[a],f[b+2]-f[a+2])
         if(f[a+1]<.3 && f[b+1]<.3 && d>.1){
@@ -55,10 +79,12 @@ for(const tile of tiles){
     else if(kind===R.road && r[6]<3) drawn.push({a:[x,z],b:[r[3],r[4]],half:r[5],kind:r[6]})
     else if(kind===R.signal) posts.push({x,z,u:r[3],v:r[4],phase:r[5]})
     else if(kind===R.garage_door) garages.push({x,z,u:r[3],v:r[4],wide:r[5]})
+    else if(kind===R.bay && !r[5]) bays.push({at:[x,z],u:r[3],v:r[4]})
     else if(kind===R.path) paths.push({a:[x,z],b:[r[3],r[4]],half:r[5]})
   }
   furniture(tile,store(raw))
 }
+for(const {points} of aisles) for(let k=1;k<points.length;k++) drawn.push({a:local(points[k-1]),b:local(points[k]),half:AISLE,kind:3})
 // Nearest drawn street: distance, point on its middle, half width.
 const shelf=new Map, cell=(x,z)=>Math.floor(x/20)+','+Math.floor(z/20)
 for(const road of drawn){

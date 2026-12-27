@@ -2,10 +2,10 @@
 // speed limits, signs and turn restrictions come from OpenStreetMap (geretsried-roads.json), widths
 // from the drawn streets, and the lanes of the B11 junction from geretsried-lanes.json.
 import {Line,bend,shifted,rounded,far,clamp} from './geometry.mjs'
-import {json,local,onMap,street,outside,solid,posts,dodged} from './survey.mjs'
+import {json,local,onMap,street,outside,solid,posts,dodged,aisles} from './survey.mjs'
 
 export const CAR=[2.08,.88], AXLES=1.3
-const RANKS={motorway:6,trunk:6,primary:6,secondary:5,tertiary:4,unclassified:2.5,residential:2,living_street:1}
+const RANKS={motorway:6,trunk:6,primary:6,secondary:5,tertiary:4,unclassified:2.5,residential:2,living_street:1,service:.5}
 const LIMITS={6:70,5:50,4:50,2.5:50,2:30,1:7}
 const hand=json('src/data/towns/geretsried-lanes.json')
 
@@ -33,11 +33,11 @@ function pieces(line,test,least){
 export function network(){
   const town=json('src/data/towns/geretsried-roads.json'), closed=['private','no','permit','delivery','customers']
   // ---- Streets between junctions ----
-  const ways=town.ways.filter(w=>RANKS[w.highway.replace('_link','')] && ![w.access,w.motor_vehicle,w.vehicle].some(v=>closed.includes(v)) && w.tunnel===undefined
+  const ways=[...town.ways,...aisles].filter(w=>RANKS[w.highway.replace('_link','')] && ![w.access,w.motor_vehicle,w.vehicle].some(v=>closed.includes(v)) && w.tunnel===undefined
     && w.points.some(p=>onMap(...local(p),60))).map(w=>{
     const back=w.oneway==='-1', turn=list=>back?[...list].reverse():list
     const rank=RANKS[w.highway.replace('_link','')]-(w.highway.endsWith('_link')?.5:0)+(w.highway==='residential' && Number(w.maxspeed)>=50?.5:0)
-    return {id:w.osm,rank,once:back || ['yes','true','1'].includes(w.oneway) || w.junction==='roundabout',ring:w.junction==='roundabout',
+    return {id:w.osm,rank,lot:w.lot===true,once:back || ['yes','true','1'].includes(w.oneway) || w.junction==='roundabout',ring:w.junction==='roundabout',
       speed:(Number(w.maxspeed)||LIMITS[Math.ceil(rank)] || 30)/3.6*.92,nodes:turn(w.nodes),points:turn(w.points).map(local)}
   })
   const degree=new Map
@@ -129,7 +129,7 @@ export function network(){
         // Inside the zone the lanes of the hand-made junction take over.
         const open=pieces(track,p=>!inZone(p),Math.min(12,track.length*.6)), cut=open.length!==1 || open[0][1]-open[0][0]<track.length-1.5
         for(const [a,b] of cut?open:[[0,track.length]]){
-          const lane=add({link,rank:s.rank,ring:s.ring,half:halves[at[0]],line:new Line(track.part(a,b)),speed:p=>speedAt((a+p)/track.length),hits:hits.filter(h=>h>=a && h<=b).map(h=>h-a),
+          const lane=add({link,rank:s.rank,lot:s.lot,ring:s.ring,half:halves[at[0]],line:new Line(track.part(a,b)),speed:p=>speedAt((a+p)/track.length),hits:hits.filter(h=>h>=a && h<=b).map(h=>h-a),
             from:a<1.5 && ends[0]?nodes[0]:null,to:b>track.length-1.5 && ends[1]?nodes[1]:null,way:way>0?[s.first,s.last]:[s.last,s.first]})
           lane.entry=a<1.5 && !ends[0];lane.exit=b>track.length-1.5 && !ends[1]
           lane.joins=b<track.length-1.5;lane.leaves=a>1.5

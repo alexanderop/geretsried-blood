@@ -12,9 +12,12 @@ TRADES = {"Bank", "Museum", "Post office", "Restaurant", "Takeaway", "Café", "S
 COLOURS = {"Beer garden":"#592d19","Pharmacy":"#b3151d", "Bank":"#c00d0d", "Bakery":"#6a3b1f", "Café":"#5a3524", "Supermarket":"#184a86", "Post office":"#d9a800",
            "Restaurant":"#5c2626", "Takeaway":"#22653a", "Ice cream":"#a83b6b", "Museum":"#46586a"}
 
+# These have signs of their own, see stern.py.
+BRANDED = {"penny", "rossmann-2", "da-daniele", "ahorn-apotheke", "denns-biomarkt", "takko-fashion", "edeka-heininger", "baeckerei-backhupferl"}
+
 def hang_signs(tile):
     for p in tile.town.atlas["places"]:
-        if p["kind"] not in TRADES or "building" not in p or tile.away(*local(p["x"], p["y"])) >= HALF+10: continue
+        if p["kind"] not in TRADES or p["id"] in BRANDED or "building" not in p or tile.away(*local(p["x"], p["y"])) >= HALF+10: continue
         house = tile.houses.get(p["building"])
         spot = house and nearest_wall(house, p)
         if not spot or spot[0] > 25 or not tile.holds(*spot[1:3]): continue

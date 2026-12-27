@@ -12,6 +12,17 @@ float hand(vec2 q,float angle,float radius,float thickness){
     float d=length(q-axis*clamp(dot(q,axis),-.09,radius));
     return 1.-smoothstep(thickness,thickness+max(.005,fwidth(d)),d);
 }
+// How the traced places on tile 4,4 are turned: Edeka, the flats at Königsberger Weg, Am Stern (see names.json).
+float turned(vec2 at){return at.x>1815.?.8788:at.y<1848. && at.x>1725.?.775:.5388;}
+// The way along a wall there. Normals from derivatives tremble, and so far from the origin that would shake
+// everything drawn along the wall. All these walls run along or across their place.
+vec2 wallway(vec3 n){
+    // Any fixed direction close to the right one will do, so five are enough for all the houses there.
+    float a=mod(atan(n.x,-n.z),1.5707963);
+    a=a<.46?.37:a<.70?.61:a<.845?.79:a<1.15?.9:1.4;
+    vec2 way=vec2(cos(a),sin(a));
+    return abs(dot(n.xz,way))>.7?vec2(-way.y,way.x):way;
+}
 // Roadway of the new centre: grey broom-finished concrete, darker where tyres run.
 vec3 concrete(vec2 q){
     vec3 grit=relief(q/1.5,0);
@@ -112,6 +123,21 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
         float wood=soft(vec2(y>2.65?w:y,y>2.65?y:w)*vec2(65.,1.4));
         o.base=mix(vec3(.29,.125,.061),vec3(.52,.245,.102),wood);
         o.base*=mix(.48,1.,seam)*(.80+.27*noise(vec2(floor(board),1.)));
+        return o;
+    }
+    if(style==10){
+        // Edeka on Breslauer Weg: grey concrete posts, tall shop windows, a pale beam and a dark band below the roof.
+        float x=fract(w/5.1)*5.1;
+        o.base=vec3(.60,.60,.585)*(.80+.24*relief(at/2.4,3).x);
+        if(x>.55 && y>.55 && y<3.75){
+            vec2 q=at-flank*1.1;
+            o.base=mix(vec3(.055,.065,.07),vec3(.34,.32,.28),step(.5,noise(floor(q*vec2(1.5,1.4))))*step(q.y,2.4));
+            o.gloss=1.;o.f0=.10;
+            if(fract((x-.55)/1.52)<.045 || y<.63 || y>3.66){o.base=frame*1.6;o.gloss=.3;}
+            else if(mode!=0) o.glow=vec3(.95,.88,.70)*(mode==2?.55:.3)*shelves(q)*1.5;
+        }else if(y>4.35){
+            o.base=x<.55?o.base:vec3(.29,.31,.335)*(.9+.1*step(.03,fract((x-.55)/1.52)));o.gloss=.25;
+        }
         return o;
     }
     if(style==2){
@@ -318,7 +344,7 @@ void main(){
     bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
     if(!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) discard;
     // These have holes that only the full shader knows.
-    if(prepass && (id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
+    if(prepass && (id==MAT_CLEAR || id==MAT_PERFORATED || id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
     vec4 plate=vec4(1.);
     // Signs on paths continue the atlas after the road signs.
@@ -332,6 +358,8 @@ void main(){
         float cell=float(id-MAT_SHOP_SIGN);
         vec2 uv=clamp(panel,.01,.99);
         plate=texture(laeden,vec2(mod(cell,4.)+uv.x,floor(cell/4.)+1.-uv.y)/vec2(4.,float(textureSize(laeden,0).y)/96.));
+        // Single letters on a wall have nothing between them.
+        if(plate.a<.5) discard;
     }
     if(shadowPass){color=vec4(0.);return;}
     vec3 toRight=dFdx(pos), toTop=dFdy(pos), n=normalize(cross(toRight,toTop));
@@ -594,7 +622,7 @@ void main(){
             if(!mainWall && hall && up<8. && up>4. && line.x<.215 && abs(q.y+.247)<.046)
                 base=mix(vec3(.35,.03,.01),vec3(.98,.06,.12),noise(floor(pos.xy*24.)));
 
-            if(seed>.70 && seed<.92){
+            if(seed>.70 && seed<.93){
                 int style=int((seed-.70)/.02);
                 if(style==7){
                     base=vec3(.66,.68,.69)*(.72+.28*smoothstep(-.6,.6,sin(width*31.4)));gloss=.3;f0=.12;
@@ -815,6 +843,87 @@ void main(){
         base=mix(vec3(.88,.88,.85),vec3(.50,.50,.50),smoothstep(.86,1.12,wear)*.75*step(pos.y,.2));
     }
     else if(id==MAT_GLASS){base=mix(vec3(.09,.12,.15),vec3(.30,.36,.38),clamp((pos.y-.9)*1.1,0.,1.));gloss=.95;f0=.09;}
+    else if(id==MAT_PLASTER){
+        vec3 dust=relief(vec2(pos.x+pos.z,pos.y)/2.4,3);
+        base=vec3(.92,.918,.90)*(.80+.22*dust.x)*(1.-.10*smoothstep(.5,.0,pos.y));
+    }
+    else if(id==MAT_PAVERS){
+        // Grey concrete blocks of 10 by 20 cm, laid along the rows of cars.
+        float turn=turned(pos.xz);
+        vec2 at=vec2(dot(pos.xz,vec2(cos(turn),sin(turn))),dot(pos.xz,vec2(-sin(turn),cos(turn)))), grid=at/vec2(.2,.1);
+        grid.x+=.5*mod(floor(grid.y),2.);
+        vec2 gap=smoothstep(vec2(0.),fwidth(grid)+vec2(.05,.09),fract(grid));
+        float fine=1.-smoothstep(.25,.9,fwidth(grid.y));
+        base=(pos.x>1815.?vec3(.62,.575,.51):vec3(.585,.565,.53))*(.74+.32*relief(at/2.3,4).x)*mix(1.,.90+.18*noise(floor(grid)),fine)*mix(.94,.62+.38*gap.x*gap.y,fine);
+        // Oil and tyres.
+        base*=1.-.16*smoothstep(.62,.86,soft(at*.62+31.));
+        n=normalize(vec3(relief(at/2.3,4).y*.2,1.,-relief(at/2.3,4).z*.2));
+    }
+    else if(id==MAT_SHOP_WINDOW){
+        // Glazing with shelves and light behind it.
+        vec2 way=wallway(n), at=vec2(dot(pos.xz,way),pos.y), slant=vec2(dot(v.xz,way),v.y)/max(dot(v,n),.2), q=at-slant*1.4;
+        // Racks two metres high with gaps between them, a pale back wall and rows of lamps above.
+        float rack=step(.32,noise(vec2(floor(q.x*.5),3.))), shelf=fract(q.y*2.6), goods=noise(floor(q*vec2(3.2,2.6)));
+        float tint=noise(floor(q*vec2(.9,2.6)+9.));
+        vec3 ware=mix(mix(vec3(.50,.36,.27),vec3(.66,.61,.48),tint),vec3(.36,.43,.47),step(.66,tint))*(.70+.4*goods);
+        // From across the car park single packets run together.
+        ware=mix(ware,vec3(.50,.47,.41),smoothstep(.03,.12,length(fwidth(at))));
+        base=vec3(.40,.40,.37)*(.75+.25*smoothstep(0.,3.,q.y));
+        if(q.y<2.1 && rack>0.) base=mix(ware*.85,vec3(.42),step(.86,shelf));
+        if(q.y>2.9) base=vec3(.62,.63,.60)*(.55+.45*step(.62,fract(q.x*.35)));
+        if(q.y<.12) base=vec3(.30,.29,.27);
+        base*=mode==0?.9:1.;
+        gloss=1.;f0=.09;
+        glow=vec3(1.,.93,.78)*(mode==0?1.15:mode==1?.80:.95)*(q.y>2.9?.9:.4)*base*1.4;
+    }
+    else if(id>=MAT_FABRIC && id<MAT_FABRIC_END){
+        // Cloth stretched behind the bars of a balcony: brick red, ochre or cream, faded by the sun.
+        float w=dot(pos.xz,wallway(n)), fine=1.-smoothstep(.02,.07,fwidth(w));
+        base=id==MAT_FABRIC?vec3(.62,.385,.33):id==MAT_FABRIC+1?vec3(.88,.655,.33):vec3(.77,.72,.61);
+        base*=mix(.86,.74+.26*smoothstep(-.7,.5,sin(w*52.)),fine)*(.86+.24*soft(vec2(w*1.7,pos.y*.6)));
+        if(fine>0. && fract(w/.125)<.14) base=mix(base,vec3(.42,.44,.45),fine);
+    }
+    else if(id==MAT_SHUTTER){
+        // Sliding shutters of larch slats.
+        float slat=fract(pos.y*9.5), fine=1.-smoothstep(.25,.8,fwidth(pos.y*9.5));
+        base=vec3(.74,.53,.36)*(.82+.3*noise(vec2(floor(pos.y*9.5),floor(dot(pos.xz,vec2(.7)))))) * mix(.86,.45+.55*smoothstep(.0,.22,slat),fine);
+    }
+    else if(id==MAT_PERFORATED){
+        // Dark sheet metal with rows of round holes.
+        vec2 q=vec2(dot(pos.xz,wallway(n)),pos.y)/.075;
+        float fine=1.-smoothstep(.25,.7,fwidth(q.y));
+        if(fine>.5 && length(fract(q)-.5)<.27) discard;
+        base=vec3(.215,.225,.245)*mix(.82,1.,fine);gloss=.35;f0=.12;
+    }
+    else if(id>=MAT_PAINT && id<MAT_PAINT_END){
+        // Painted plaster, in the order of survey/rows.py.
+        vec3 tint[11]=vec3[11](vec3(.87,.69,.44),vec3(.72,.76,.37),vec3(.905,.82,.56),vec3(.47,.57,.75),vec3(.88,.61,.50),
+            vec3(.73,.45,.35),vec3(.92,.84,.67),vec3(.815,.84,.53),vec3(.475,.445,.415),vec3(.56,.67,.78),vec3(.63,.67,.71));
+        base=tint[id-MAT_PAINT]*(.80+.22*relief(vec2(pos.x+pos.z,pos.y)/2.4,3).x)*(1.-.08*smoothstep(.5,.0,pos.y));
+    }
+    else if(id==MAT_CHANNEL_GLASS || id==MAT_CORRUGATED_GLASS){
+        // Upright channels of cast glass, or the matt panes of a balcony.
+        float w=dot(pos.xz,wallway(n)), fine=1.-smoothstep(.04,.16,fwidth(w)), rib=abs(fract(w/.26)-.5);
+        base=id==MAT_CHANNEL_GLASS?vec3(.47,.56,.55)*mix(.92,.78+.4*rib,fine):vec3(.70,.76,.76);
+        base*=.86+.18*soft(vec2(w*.4,pos.y*.5));
+        gloss=.7;f0=.08;
+        if(id==MAT_CHANNEL_GLASS) glow=vec3(.9,.95,.8)*(mode==0?0.:mode==1?.10:.20);
+    }
+    else if(id==MAT_PANE){
+        // Window of a flat, with curtains. Some rooms are lit in the evening.
+        vec2 way=wallway(n), q=vec2(dot(pos.xz,way),pos.y);
+        vec2 room=vec2(floor(q.x/3.4),floor(q.y/2.95));
+        float pick=noise(room+5.), fold=.75+.25*sin(q.x*38.), cloth=step(.45,pick)*smoothstep(.35,.5,abs(fract(q.x/1.7+pick)-.5)*1.3);
+        base=mix(vec3(.075,.095,.115),vec3(.70,.69,.65)*fold,cloth*.75);
+        gloss=.95;f0=.09;
+        glow=vec3(1.,.72,.40)*(mode==0?0.:step(mode==2?.5:.68,noise(room+21.)))*(.45+.4*cloth*fold);
+    }
+    else if(id==MAT_CLEAR){
+        // Safety glass: most of what is behind it shows through.
+        float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(dither>.30) discard;
+        base=vec3(.60,.71,.69);gloss=.9;f0=.09;
+    }
     else if(id==MAT_BULB) glow=vec3(1.,.79,.4);
     if(id==MAT_BUILDING && hall && side> -2.3 && pos.y<10. && night)
         glow+=base*.24;

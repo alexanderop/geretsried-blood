@@ -256,6 +256,12 @@ pub fn life(mut dst:[f32],relief:[f32],seconds:f32,mode:i32,column:i32,tile_row:
             beer_garden(mut dst,mut n,t)
             raise(mut dst,0,n,relief)
         }
+        if at_stern(column,tile_row) {
+            shop_life(mut dst,mut n,t,mode)
+            flat_life(mut dst,mut n,t,mode)
+            if mode != 2 { oval_life(mut dst,mut n,t) }
+            raise(mut dst,0,n,relief)
+        }
         if column==1 && tile_row==1 && morning {
             pupils(mut dst,mut n,t)
             raise(mut dst,0,n,relief)

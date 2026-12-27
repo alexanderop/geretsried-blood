@@ -3,20 +3,27 @@
 # Plaster tones: 0 white, 1 cream, 2 ochre, 3 pale green, 4 orange-yellow, 5 yellow, 6 beige panels.
 TONES = {5400:4, 5401:4, 5402:4, 7971:4, 7966:5, 5396:0, 5407:1, 5742:0, 5743:0, 5744:0, 5388:0, 5389:0, 6182:0, 5398:0, 5397:0,
          5735:6, 5736:6, 5738:6, 5740:6, 5737:1, 5739:1, 5741:1, 5641:2, 5483:0, 5505:1, 5486:1, 4678:0, 5672:0, 5673:0}
+# Am Stern: white plaster throughout.
+TONES |= dict.fromkeys((4524,4526,4527,4528,4529,11047,11049,11050,11078,11079,11080), 0)
 TONES |= dict.fromkeys((5448,5449,5451,5453,5454,5455,5456,5457,5482), 6)
 # The gabled row on Egerlandstraße. centre.py gives it balconies.
 GABLED = 5461, 5655, 5656
 TONES |= dict.fromkeys(GABLED, 0)
 # Own patterns in city.frag: 0 PulsG, 1 C&A block, 2 Aldi block, 3 Sparkasse, 4 its side wing,
-# 5 red panels, 6 coloured strips, 7 corrugated metal, 8 the new block at Karl-Lederer-Platz 7.
-STYLES = {8148:0, 8149:0, 5439:1, 8152:2, 8150:3, 8178:4, 7582:5, 5753:6, 6204:7, 9001:8, 9002:8}
+# 5 red panels, 6 coloured strips, 7 corrugated metal, 8 the new block at Karl-Lederer-Platz 7,
+# 10 Edeka on Breslauer Weg. 9 is the Alm, see alm.py.
+STYLES = {8148:0, 8149:0, 5439:1, 8152:2, 8150:3, 8178:4, 7582:5, 5753:6, 6204:7, 9001:8, 9002:8, 10301:10}
 CORRUGATED = 6204
 # Kinds of balcony railings, see balcony() in engine/details.blood.
 RAILS = {5400:0, 5401:0, 5402:0, 7971:0, 5735:0, 5736:0, 5738:0, 5740:0, 5737:0, 5739:0, 5741:0, 5505:1, 5486:1, 5672:0, 5673:0, 5398:2, 5397:2, 5641:2, 5645:2}
 
 # Seeds pick the look of a wall in city.frag. Houses use up to .95, garages, sheds and ramp walls stay plain.
 CLOCK_TOWER, PLAIN, JOINT = .99999, .965, .973
+# Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.
+# survey/rows.py adds its houses.
+BLANK = {10875, 10876, 10878}
 def house_seed(number):
+    if number in BLANK: return PLAIN
     if number in STYLES: return .705+.02*STYLES[number]
     pick = (number*0.618034) % 1
     tone = TONES.get(number, 0 if pick < .42 else 1 if pick < .78 else 2 if pick < .90 else 3)

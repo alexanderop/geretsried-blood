@@ -5,6 +5,7 @@ The view is chosen here because only here all walls and trees around a target ar
 import json, math, re, unicodedata
 from collections import defaultdict
 from survey.alm import garden
+from survey.stern import centre as shops, flats
 
 # Kinds that are a building of their own and are shown whole. All others with a building are shown from their wall.
 WHOLE = {"Church", "Mosque", "School", "Kindergarten", "Childcare", "Town hall", "Museum", "Gallery", "Library", "Community centre", "Fire station", "Police",
@@ -18,7 +19,17 @@ NO_STREET = ("Autobahn", "Lieferantenzufahrt")
 SUN = .51
 
 # Chosen by eye where the rule below fails, by place id: x, z, height, heading, pitch, distance. This shop lies deep under the floors above.
-VIEWS = {"edeka": [91.7, -18.0, 3, 2.08, .42, 64]}
+VIEWS = {"edeka": [91.7, -18.0, 3, 2.08, .42, 64],
+         # The shop fronts at Am Stern stand on the car park, see survey/stern.py.
+         "edeka-heininger": [1865.6, 1899.1, 3, -0.88, .32, 50],
+         "baeckerei-backhupferl": [1862.4, 1895.3, 3, -0.88, .32, 50],
+         "penny": [1744.5, 1902.5, 3, -1.5, .32, 50],
+         "da-daniele": [1739.2, 1915.5, 3, -2.11, .32, 50],
+         "ahorn-apotheke": [1735.1, 1922.3, 3, -2.11, .32, 50],
+         "rossmann-2": [1708.4, 1877.3, 3, -0.54, .32, 50],
+         "orterer-getraenkemarkt": [1655.8, 1867.9, 3, 1.03, .32, 50],
+         "takko-fashion": [1660.4, 1860.2, 3, 1.03, .32, 50],
+         "denns-biomarkt": [1671.0, 1850.2, 3, 1.03, .32, 50]}
 
 def slug(name):
     text = name.lower()
@@ -207,9 +218,8 @@ def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
     towns = [(d["name"], local(d["x"], d["y"])) for d in atlas["districts"] if d["size"] != "water"]
     district = lambda p: min(towns, key=lambda t: math.dist(t[1], p))[0]
     found = index_places(atlas, local, here, scene, houses, signs)
-    if here(*garden[3:5]):
-        found.append(garden)
-        found.sort(key=lambda p: slug(p[0]))
+    found += [site for site in (garden, shops, flats) if here(*site[3:5])]
+    found.sort(key=lambda p: slug(p[0]))
     return {"districts":index_districts(atlas, local, here), "streets":index_streets(named_lines(ways, labels, local), scene, here, district),
             "places":found}
 

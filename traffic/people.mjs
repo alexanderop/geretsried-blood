@@ -109,6 +109,51 @@ function stretches(track,kind,step,list){
   }
   return true
 }
+// Several walks one after the other, by one person who waits in between. Each begins as soon as nobody is in the way.
+const DELAYS=[0,.6,1.4,2.4,4,6,9,13,18,24,31]
+function follow(parts,begin,list){
+  const drives=[]
+  let ready=begin
+  for(const {track,kind,type,pause} of parts){
+    const stops=kerbs(track,kind), last=drives.at(-1)
+    let found=null
+    for(const delay of DELAYS){
+      const drive=journey(track.pace,stops,kind,ready+delay,false), tried=[...list]
+      if(!drive) continue
+      const hold=last && {pose:'wait',at:last.track.pace.n,t0:last.drive.end,duration:drive.start-last.drive.end}
+      if(hold && !stretches(last.track,kind,hold,tried)) return null
+      if(!drive.steps.every(step=>stretches(track,kind,step,tried))) continue
+      found={drive,tried}
+      if(hold && hold.duration>.01){last.drive.steps.push(hold);last.drive.end=drive.start}
+      break
+    }
+    if(!found) return null
+    list=found.tried
+    drives.push({track,type,drive:found.drive})
+    ready=found.drive.end+pause
+  }
+  return {drives,list}
+}
+// To a shop and back, with at least a quarter of a minute inside. It has to end in time.
+export function planVisit(there,back,begin,end){
+  const first=follow(there,begin,[])
+  if(!first) return null
+  const inside=first.drives.at(-1).drive.end+15, long=back.reduce((sum,{track,pause})=>sum+track.line.length/track.limits[0][1]()+2+pause,0)
+  for(let start=end-long;start>=inside;start-=6){
+    const last=follow(back,start,first.list)
+    if(!last || last.drives.at(-1).drive.end>end) continue
+    remember(last.list)
+    return [...first.drives,...last.drives]
+  }
+  return null
+}
+function remember(list){
+  for(const s of list) keys(s,key=>{
+    const others=occupied.get(key)
+    if(others) others.push(s)
+    else occupied.set(key,[s])
+  })
+}
 export function planPerson(t,kind,start,loop){
   const stops=kerbs(t,kind), first=journey(t.pace,stops,kind,start,loop)
   if(!first) return null
@@ -127,10 +172,6 @@ export function planPerson(t,kind,start,loop){
     })
   }
   for(const drive of drives) for(const step of drive.steps) if(!stretches(t,kind,step,list)) return null
-  for(const s of list) keys(s,key=>{
-    const others=occupied.get(key)
-    if(others) others.push(s)
-    else occupied.set(key,[s])
-  })
+  remember(list)
   return drives
 }

@@ -68,8 +68,9 @@ fn ring(mut dst:[f32],mut n:u64,x:f32,z:f32,y:f32,top:f32,r:f32,s:f32,m:f32) {
             p(x+s*b.cos(),top,z+s*b.sin()),p(x+s*a.cos(),top,z+s*a.sin()),m)
     }
 }
-// Survey triangles: 1.x for roofs, 1000 + wall direction + the same fraction for walls.
-fn surveyed(m:f32) -> bool { (m >= REC_ROOF && m < REC_ROOF+1.0) || m >= REC_WALL }
+// Survey triangles: 1.x for roofs, 1000 + wall direction + the same fraction for walls. From 4000 on it is a wall that only
+// the distant version has, because a front is built by hand in its place.
+fn surveyed(m:f32) -> bool { (m >= REC_ROOF && m < REC_ROOF+1.0) || (m >= REC_WALL && m < REC_FAR_WALL) }
 // Roof edge past the wall: tiles on top, boarded underneath, a gutter along the
 // eaves. drop is the fall per metre outwards, 0 at gables and -1 for flat roofs.
 fn overhang(mut dst:[f32],mut n:u64,e:[f32]) {
@@ -182,7 +183,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
                 }
             }
         } else if m == REC_SHOP {
-            shopfront(mut dst,mut n,x,z,src[i+3],src[i+4],src[i+5],src[i+6])
+            shopfront(mut dst,mut n,src[i..i+10])
         } else if m == REC_WATER {
             for j in 0..3 { vertex(mut dst,mut n,p(src[i+1+j*2],0.015,src[i+2+j*2]),MAT_RIVER) }
         } else if m == REC_PATH {
@@ -199,7 +200,9 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
             strip(mut dst,mut n,x-src[i+4]*(lane_half+0.7),0.13,z+src[i+3]*(lane_half+0.7),-src[i+4],src[i+3],lane_half-0.1,0.22,MAT_MARKING)
             post(mut dst,mut n,x,z,3.5,0.055)
             signal(mut dst,mut n,x,2.95,z,src[i+3],src[i+4],false,false)
-        } else if m >= REC_GARAGE_DOOR {
+        } else if m == REC_FACADE {
+            facade_parts(mut dst,mut n,src[i..i+10])
+        } else if m >= REC_GARAGE_DOOR && m < REC_WALL {
             detail(mut dst,mut n,src[i..i+10])
         } else {
             // Trees are placed by plants().
@@ -209,6 +212,12 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
         if m == REC_GARAGE_DOOR || m == REC_FRONT_DOOR { level(mut dst,from,n,height(relief,x+src[i+3]*0.6,z+src[i+4]*0.6)) }
     }
     if at_alm(column,row) { alm(mut dst,mut n) }
+    if at_stern(column,row) {
+        stern(mut dst,mut n,relief)
+        koenigsberger(mut dst,mut n,relief)
+        tower_entrance(mut dst,mut n,relief)
+        oval_playground(mut dst,mut n)
+    }
     // The guard rails of the B11 run on into the tile west of the centre.
     if column == -1 && row == 0 { rails(mut dst,mut n) }
     if column != 0 || row != 0 { return (n/5).to_u32() }
@@ -227,7 +236,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
 
 // Records that hang on a house or lie on its roof.
 fn on_house(m:f32) -> bool {
-    m == REC_SHOP || m == REC_SECTION || m == REC_CHIMNEY || m == REC_EAVE || m == REC_BALCONY || m == REC_SOLAR || m == REC_DORMER || m == REC_ROOFLIGHT
+    m == REC_SHOP || m == REC_SECTION || m == REC_CHIMNEY || m == REC_EAVE || m == REC_BALCONY || m == REC_SOLAR || m == REC_DORMER || m == REC_ROOFLIGHT || m == REC_FACADE
 }
 
 // How far away a triangle still matters: 0 to the horizon, 1 until a roof edge is smaller
@@ -329,6 +338,10 @@ pub fn lanterns(src:[f32],mut dst:[f32]) -> u32 {
     }
     let kerbside = streetlights()
     for j in 0..kerbside.len()/2 { lantern(mut dst,mut n,kerbside[j*2],kerbside[j*2+1],14.0) }
+    // Only the tile of Am Stern has marked bays.
+    let marked = false
+    for k in 0..src.len()/10 { if src[k*10] == REC_BAY { marked = true } }
+    if marked { mast_lights(mut dst,mut n) }
     for k in 0..src.len()/10 {
         let i = k*10
         if src[i] != REC_ROAD || src[i+6] > 2.0 { continue }
