@@ -18,7 +18,7 @@ motion starts paused and replaces flights and fades with cuts.
 
 ## What runs where
 
-- Blood 0.0.19 compiled to freestanding Wasm generates static and moving triangle
+- Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
   buffers, the ambient shade and streetlight texture, and both camera matrices.
 - WebGL 2 draws the scene with GLSL ES shaders. `light.glsl` holds one sun, sky, shadow
   and tone curve shared by all of them. Trees, cars, people and produce are instanced:
@@ -40,7 +40,7 @@ The repository includes its own Geretsried town snapshot and place index in
 `src/data/towns/`. No other checkout, network service or API key is needed
 to run the bundled map. The initial data came from isartal-3d at 3b28d17.
 
-Use Python 3, pnpm, Blood 0.0.19 and an LLVM-compatible wasm-ld (tested with
+Use Python 3, pnpm, Blood 0.0.25 and an LLVM-compatible wasm-ld (tested with
 LLD 22.1.8 and 23.1.8). Set BLOOD_WASM_LD to the absolute linker path if needed.
 
 ```sh
