@@ -3,6 +3,8 @@
 // They keep clear of parked cars, walls, trees and everything built by hand. Riders and walkers may only enter or leave at the edge.
 // Buses are followed in the same way. They call at every stop of their lines, and people get on and off only while they stand.
 // The centre is followed once more on its own, as in Geretsried.html.
+// node traffic.test.mjs buses roads follow customers runs only the parts that are named. On a district alone (see tools/district.mjs) the
+// numbers that only the whole town reaches are not asked for: how many people take a bus and how many cars wait behind one.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
@@ -15,6 +17,7 @@ e.__wasm_call_ctors?.()
 const store=raw=>{const at=e.blood_alloc(raw.length,16);new Uint8Array(e.memory.buffer,at,raw.length).set(raw);return [at,raw.length/4]}
 const relief=store(read('heights.bin')), {records:R,materials:M}=JSON.parse(read('names.json'))
 const tiles=JSON.parse(read('tiles.json')).map(tile=>({...tile,records:read(tile.data),timetable:store(read(tile.traffic))}))
+const whole=tiles.length===JSON.parse(read('names.json')).tiles.length, parts=process.argv.slice(2), asked=part=>!parts.length || parts.includes(part), has=(c,r)=>tiles.some(({at})=>at[0]===c && at[1]===r)
 const PERIOD=new Float32Array(e.memory.buffer,tiles[0].timetable[0],1)[0]
 const size=65536, out=e.blood_alloc(size*4,16)
 // Which sides of a tile have no neighbour, as in host/world.js.
@@ -145,7 +148,7 @@ function calls(stands){
   }
   return {made,missed}
 }
-function buses(map,title,whole){
+function buses(map,title,every){
   const on=(x,z)=>map.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)
   // Over the edge of the model nobody sees it any more. Every part of it must be out there.
   const seen=b=>[-1,-.5,0,.5,1].some(a=>[-1,1].some(s=>on(b.x+b.u*a*BUS.half-b.v*s*BUS.wide,b.z+b.v*a*BUS.half+b.u*s*BUS.wide)))
@@ -190,8 +193,9 @@ function buses(map,title,whole){
   assert.deepEqual(list(wrong.lights),[],'a bus passes a red light')
   assert.deepEqual(list(wrong.doors),[],'a bus drives with open doors')
   assert.deepEqual(list(wrong.moving),[],'someone boards a moving bus or is touched by one')
-  if(!whole) return
+  if(!every) return
   assert.deepEqual(missed,[],'a bus leaves out a stop')
+  if(!whole) return
   assert.ok(entered>100 && left>100)
   // The two lines that stay on the B11 stop there as well.
   const {stops}=JSON.parse(read('src/data/towns/geretsried-buses.json')), at=name=>stops.filter(s=>s.name===name).map(s=>local(s.at))
@@ -233,9 +237,9 @@ function mainRoads(map){
   }
   const quick=passed.filter(v=>v>10).length
   console.log(`Main roads: ${through} cars straight on through the junction, ${passed.length} pass a bus in a bay, ${quick} of them faster than 36 km/h, ${queued.size} queue behind a bus, hardest braking ${hardest.toFixed(1)} m/s²`)
-  assert.ok(through>=150,'too few cars get through the junction')
-  assert.ok(passed.length>=20 && quick>=passed.length/2,'a bus in a bay holds up the cars')
-  assert.ok(queued.size>=5,'nobody queues behind a bus in its lane')
+  if(has(0,0)) assert.ok(through>=150,'too few cars get through the junction')
+  if(whole) assert.ok(passed.length>=20 && quick>=passed.length/2,'a bus in a bay holds up the cars')
+  if(whole) assert.ok(queued.size>=5,'nobody queues behind a bus in its lane')
   assert.deepEqual([...queued].filter(seed=>!resumed.has(seed)),[],'a queue behind a bus does not dissolve')
   assert.deepEqual(list(hard),[],'someone brakes hard')
 }
@@ -296,10 +300,14 @@ function follow(map,title){
   assert.deepEqual(list(close),[],'someone on a path is run over')
   return most
 }
-customers(tiles.filter(({at})=>at[0]>=3 && at[0]<=5 && at[1]>=3 && at[1]<=5))
+if(asked('customers') && has(4,4)) customers(tiles.filter(({at})=>at[0]>=3 && at[0]<=5 && at[1]>=3 && at[1]<=5))
 for(const tile of tiles) tile.sides=open(tile,tiles)
-buses(tiles,`All ${tiles.length} tiles`,true)
-mainRoads(tiles)
-follow(tiles,`All ${tiles.length} tiles`)
-if(tiles.length>1){follow([tiles[0]],'The centre alone');buses([tiles[0]],'The centre alone',false)}
+const title=whole?`All ${tiles.length} tiles`:`${tiles.length} tiles`
+if(asked('buses')) buses(tiles,title,true)
+if(asked('roads')) mainRoads(tiles)
+if(asked('follow')) follow(tiles,title)
+if(whole && tiles.length>1){
+  if(asked('follow')) follow([tiles[0]],'The centre alone')
+  if(asked('buses')) buses([tiles[0]],'The centre alone',false)
+}
 console.log('Standing:',Object.entries(counts).map(([k,n])=>n+' '+k).join(', ')+', furniture on',Math.round(furniture.size*CELL**2),'m².','Rows: up to',used,'of',size,'floats')

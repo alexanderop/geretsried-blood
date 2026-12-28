@@ -33,8 +33,8 @@ export const aisles=frames.flatMap(({name,plan,at})=>plan.ways.map((list,k)=>({o
 // Bays and lanes for buses only (geretsried-buses.json). They are drawn like any street. Cars leave them alone.
 export const busways=json('src/data/towns/geretsried-buses.json').bays.map(b=>({...b,highway:'service',maxspeed:30,lot:'bus'}))
 
-export const posts=[], garages=[], paths=[]
-const drawn=[]
+// drawn are the streets as they are painted.
+export const posts=[], garages=[], paths=[], drawn=[]
 // Boxes: x, z, direction, half length, half width.
 export const solid=new Shelf
 // Squares of half a metre that are planted at Am Stern, where nobody should walk.

@@ -16,7 +16,7 @@ def files_of(at):
     data, photo, ground, traffic, signs = own
     return {"data":data, "photo":photo, "ground":ground, "traffic":traffic, "far":f"tiles/{name}.far.bin", "distant":f"tiles/far_{name}.webp", "signs":signs}
 
-def write_tile(tile):
+def write_tile(tile, root=root):
     files = files_of(tile.at)
     (root/files["data"]).write_bytes(tile.data)
     if tile.cells: (root/files["signs"]).write_text(atlas_of(tile.cells, tile.sign_source))

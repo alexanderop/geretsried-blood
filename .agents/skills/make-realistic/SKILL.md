@@ -89,7 +89,7 @@ With heading 0 the camera stands in the south, with 1.57 in the east. `P sheet o
 1. Give the place a view in `VIEWS` of `places.py` (50 m or more away) and a `#life=` link in `host/panel.js` if something happens there.
 2. Rerun `tools/ground.py COLUMN ROW` (with pillow, numpy and scipy) when the paving changed.
 3. `README.md`: what is traced, what was seen and when, what is estimated, what is simulated, with links to the sources.
-4. `sh build.sh` first, then `node geometry.test.mjs --update` (it compares with the distant version that the build makes), then `pnpm check`. It takes about seven minutes: run it in the background. All of it has to pass. Report failures as they are.
+4. `sh build.sh` first, then `node geometry.test.mjs --update` (it compares with the distant version that the build makes), then `pnpm check`. It takes about twelve minutes: run it once, in the background. Until then use `pnpm quick COLUMN,ROW --accept`. All of it has to pass. Report failures as they are.
 5. Tell the user the link to open, what matches now, and what is still a guess.
 
-If the tools fail: Blood is in `~/.blood/bin`. If the linker breaks, set `BLOOD_WASM_LD=/opt/homebrew/bin/wasm-ld`.
+If the tools fail: Blood is in `~/.blood/bin`. `build.sh` finds a linker that works.

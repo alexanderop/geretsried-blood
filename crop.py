@@ -1,6 +1,10 @@
-"""Offline crop of Geretsried's survey into fixed-size records for Wasm, one file per map tile. The parts are in survey/."""
+"""Offline crop of Geretsried's survey into fixed-size records for Wasm, one file per map tile. The parts are in survey/.
+python3 crop.py            the whole map, if anything it depends on has changed (see survey/stamp.py)
+python3 crop.py DIR 0,0 …  some tiles into another folder, for tools/quick.mjs. The list of tiles and the search stay as they are."""
+from pathlib import Path
+import sys
 from land import local, meta
-from survey import alm, centre, rows, stern
+from survey import alm, centre, rows, stamp, stern
 from survey.files import root, write_manifest, write_tile
 from survey.fittings import hang_fittings
 from survey.houses import build_houses
@@ -20,10 +24,10 @@ import places
 STEPS = (build_houses, centre.check_hall, centre.build_new_houses, draw_streets, draw_paths, draw_water, draw_bays, plant_trees, centre.plant_young_trees,
          hang_fittings, centre.hang_gabled_balconies, place_signals, place_stops, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build, stern.build, rows.build)
 
-def crop(town, at):
+def crop(town, at, folder=root):
     tile = Tile(town, at)
     for step in STEPS: step(tile)
-    write_tile(tile)
+    write_tile(tile, folder)
     return tile
 
 def write_search(town, tiles):
@@ -38,9 +42,21 @@ def write_search(town, tiles):
         places.write(root/name, found)
         print(name, *(f"{len(entries)} {kind}" for kind, entries in found.items()))
 
-if __name__ == "__main__":
+def crop_all():
+    if stamp.unchanged(): return print("Survey: nothing has changed")
+    with stamp.Watch():
+        town = Town()
+        town.ground.write(root/"heights.bin")
+        tiles = [crop(town, at) for at in TILES]
+        write_manifest(tiles)
+        write_search(town, tiles)
+
+def crop_some(folder, wanted):
+    (folder/"tiles").mkdir(parents=True, exist_ok=True)
     town = Town()
-    town.ground.write(root/"heights.bin")
-    tiles = [crop(town, at) for at in TILES]
-    write_manifest(tiles)
-    write_search(town, tiles)
+    town.ground.write(folder/"heights.bin")
+    for at in wanted: crop(town, at, folder)
+
+if __name__ == "__main__":
+    if len(sys.argv) > 2: crop_some(Path(sys.argv[1]), [tuple(map(int, at.split(","))) for at in sys.argv[2:]])
+    else: crop_all()

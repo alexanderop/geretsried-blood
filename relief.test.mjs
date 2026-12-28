@@ -69,7 +69,8 @@ for(let t=0;t<600;t+=3.7){
   // Purchases are carried in the hand or lie in a trolley.
   moving('people',([x,y,z,,,,,code])=>PURCHASES.includes(-code)?stands('purchase',x,y,z,.6,.9):stands('person',x,y,z,.085,.2),t)
 }
-assert.ok(below>10,'Cars should use the garage')
+// A district without the centre has none, see tools/district.mjs.
+if(tiles.some(({at})=>!at[0] && !at[1])) assert.ok(below>10,'Cars should use the garage')
 
 // ---- Triangles ----
 const city=allocate(8*1024*1024), ends=allocate(4), borders=new Map

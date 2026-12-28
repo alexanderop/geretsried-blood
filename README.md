@@ -158,7 +158,7 @@ The repository includes its own Geretsried town snapshot and place index in
 to run the bundled map. The initial data came from isartal-3d at 3b28d17.
 
 Use Python 3, [uv](https://docs.astral.sh/uv/), pnpm, Blood 0.0.25 and an LLVM-compatible wasm-ld (tested with
-LLD 22.1.8 and 23.1.8). Set BLOOD_WASM_LD to the absolute linker path if needed.
+LLD 22.1.8 and 23.1.8). `build.sh` takes the first linker that starts, from `.cache/` or the path. Set BLOOD_WASM_LD to use another one.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -168,7 +168,8 @@ pnpm check
 
 The check lints the code, runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
 offline file, compares the geometry with its snapshot, checks that everything stands on the ground, plays the traffic scenes, follows the traffic, checks the weather, tests the search and visits every flight, control and lighting at desktop and phone widths.
-Run `pnpm test` to test the prebuilt HTML alone.
+Run `pnpm test` to test what is already built. While you work, use the [quick check](#quick-check).
+`crop.py` skips its work when its code, `names.json`, the town snapshot and its own results are the same (`survey/stamp.py`), and so does the planner, see [Traffic](#traffic).
 
 `pnpm lint` alone takes a few seconds. It fails on mistakes, on code that nothing uses, and on functions that are too large:
 
@@ -180,6 +181,28 @@ Run `pnpm test` to test the prebuilt HTML alone.
 
 Some older files have a higher limit of their own in the first two files. Lower it when one is split. `tools/lint.mjs` checks
 the notes of Blood, and that every export is imported somewhere. The first run downloads ruff and vulture.
+
+### Quick check
+
+`pnpm quick` checks a district of up to nine tiles around the centre, `pnpm quick 2,2` one around another tile. It looks at what differs from the last commit
+and runs only what that can have broken, several steps at a time:
+
+| Changed | Runs besides the linters | Time |
+|---|---|---|
+| Documents, tools that are run by hand | nothing | 1 s |
+| Page (`host/`, `index.html`, `style.css`) | search, labels, bundle, browser | 5 s |
+| Shaders | browser, for `light.glsl` also the weather | 6 s |
+| Traffic | scenes, crossings, a plan for the district, the rules of `traffic.test.mjs` | 30 s |
+| Engine | build, its tests, geometry, ground, street life, browser, and as for traffic. A plan only if something else is in the way | 11 to 30 s |
+| Survey and town data | crop, geometry, ground, browser, plan and rules likewise | 20 to 40 s |
+| `names.json`, or a file it does not know | everything, as with `--all` | 40 s |
+
+These are the tests of `pnpm test`. `tools/district.mjs` only lets them, and the planner, see a shorter `tiles.json`, and sends what they write to `.cache/district/`.
+The files of the town stay as they are, except `city.wasm` after a change of the engine. At the end it names what it skipped. The browser step is short: it starts the page at both widths,
+searches, zooms, plays and saves two pictures. If the model is meant to change, `--accept` lists the changed parts instead of failing.
+
+A district is not the town. It has its own traffic, which ends at its edge, so only the full check knows the real timetables, long bus lines, queues of the whole B11, the other tiles, the
+search index, `Geretsried.html`, and all flights, controls and lightings. In the districts 4,4 and 3,5 one rule for buses fails even without a change. `pnpm quick` says so.
 
 ## Growing the map
 
@@ -369,7 +392,8 @@ keeps what fits, `layer.js` draws it as elements of the page and `card.js` shows
 ## Traffic
 
 `node traffic/build.mjs` plans every journey in advance and writes one timetable per tile. `sh build.sh` runs it
-after the engine is compiled, and it skips the work when nothing has changed. The engine only looks up where everyone is at a given
+after the engine is compiled. It plans again only if the planner would see something else: `traffic/facts.mjs` hashes the code in `traffic/`, the map files and what
+`survey.mjs` takes from the engine, such as walls, lamp posts, parked cars and streets. A new colour needs 8 seconds for this comparison and no plan. The engine only looks up where everyone is at a given
 second. The same moment always looks the same, and nothing is simulated while you watch.
 
 1. `roads.mjs` builds lanes and turns from the streets in `src/data/towns/geretsried-roads.json`. One-way streets, speed
@@ -471,7 +495,7 @@ The rules for everyone always apply: no contact, no jump, nobody missing or ther
 the same result twice. `expect` adds what is special: `leaves` (seconds until a bus that is ready gets away, needed with every stop), `passing`, `queue`, `released`, `handover`, `turned` and `wrap`.
 A new expectation is a function in `tools/rules.mjs`. Before you trust a new scene, break the code on purpose and see it fail.
 
-Scenes do not know the real streets. They have no riders, walkers, passengers, parked cars or residents, so the whole town still has to be followed once at the end.
+Scenes do not know the real streets. They have no riders, walkers, passengers, parked cars or residents, so follow a district with `pnpm quick` as well, and the whole town once at the end.
 
 ### Main roads
 

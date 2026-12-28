@@ -248,6 +248,8 @@ function customers(){
   const all=places(net)
   for(const [name,goal] of Object.entries(CUSTOMERS)){
     const list=all.filter(b=>b.lot.name===name)
+    // The shops may lie beyond the map.
+    if(!list.length) continue
     let done=0
     for(let k=0;k<goal*40 && done<goal;k++) if(customer(list[Math.floor(random()*list.length)])) done++
     report.customers(name,done,list.length)

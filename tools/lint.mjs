@@ -13,7 +13,7 @@ for(const {name,file} of blood.dead.dead) if(file!=='names.blood') found.push(`e
 
 // Every export needs an import in another file. What a file does not use itself is found by oxlint. TICKS belongs to PERIOD and TICK.
 const files=globSync('{*,host/*,traffic/*,tools/*}.{js,mjs}',{cwd:root}).map(path=>[path,readFileSync(new URL(path,root),'utf8')])
-const imported=new Set(files.flatMap(([,text])=>[...text.matchAll(/^import \{([^}]*)\}/gm)].flatMap(([,list])=>list.split(',').map(name=>name.trim()))))
+const imported=new Set(files.flatMap(([,text])=>[...text.matchAll(/^import \{([^}]*)\}|\{([^{}]*)\}=await import\(/gm)].flatMap(([,list,later])=>(list??later).split(',').map(name=>name.trim()))))
 for(const [path,text] of files) for(const [,first,rest] of text.matchAll(/^export (?:async )?(?:function|const|class) ([\w$]+)(.*)/gm))
   for(const name of [first,...[...rest.matchAll(/, ?([A-Z_]+)=/g)].map(m=>m[1])]) if(!imported.has(name) && name!=='TICKS') found.push(`${path} nothing imports ${name}`)
 

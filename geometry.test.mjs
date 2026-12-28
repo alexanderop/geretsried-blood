@@ -1,6 +1,7 @@
 // Compares everything the engine generates with geometry.snapshot.json, so that a change
 // that should not alter the model cannot do so unnoticed. After an intended change run
 // node geometry.test.mjs --update and commit the new snapshot. Shaders are not covered.
+// On a district alone (see tools/district.mjs) only its own parts are compared. --accept names what changed there, but does not fail.
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {unpack} from './host/far.js'
@@ -9,13 +10,13 @@ const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(at('city
 e.__wasm_call_ctors?.()
 const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
-const {tile:size,materials,forms}=JSON.parse(readFileSync(at('names.json')))
+const {tile:size,materials,forms,tiles:town}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(80), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const heights=readFileSync(at('heights.bin')), relief=allocate(heights.length/4)
 new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)
-const now={}, seen=new Set
+const now={}, seen=new Set, all=tiles.length===town.length
 const paint=(block,floats)=>{
   const f=view(block,floats)
   for(let i=3;i<floats;i+=5) seen.add(Math.floor(f[i])>=1000?materials.building:Math.floor(f[i]))
@@ -101,6 +102,7 @@ const whole=view(state)
 for(const mode of [0,1]){
   whole.fill(0)
   view(grid).fill(0)
+  if(!all) break
   whole[46]=Math.min(...across)-size/2;whole[47]=Math.min(...down)-size/2;whole[49]=Math.max(...across)+size/2;whole[50]=Math.max(...down)+size/2
   e.view(...state,...bytes(grid),...relief,1.6,0,0,1,0,mode)
   note('whole map view '+mode,state,64)
@@ -129,17 +131,19 @@ for(const {at:[column,row],traffic} of tiles){
 // Every number in the mesh has a name, and every name is used. Blocks need one use.
 const blocks=Object.entries(materials).map(([name,value])=>[name,...[value,1].flat()])
 for(const id of seen) if(!blocks.some(([,first,count])=>id>=first && id<first+count)) throw Error('Material '+id+' is not in names.json')
-for(const [name,first,count] of blocks) if(![...seen].some(id=>id>=first && id<first+count)) throw Error('No surface uses the material '+name)
+if(all) for(const [name,first,count] of blocks) if(![...seen].some(id=>id>=first && id<first+count)) throw Error('No surface uses the material '+name)
 if(process.argv.includes('--update')){
+  if(!all) throw Error('The snapshot holds the whole town')
   writeFileSync(at('geometry.snapshot.json'),JSON.stringify(now,null,1)+'\n')
   console.log('Geometry: snapshot of',Object.keys(now).length,'parts written')
 }else{
   const then=JSON.parse(readFileSync(at('geometry.snapshot.json')))
-  const changed=[...new Set([...Object.keys(then),...Object.keys(now)])].filter(name=>then[name]!==now[name])
-  if(changed.length){
+  const here=name=>all || !/^(tile|whole)/.test(name) || tiles.some(({at})=>name.startsWith(`tile ${at} `))
+  const changed=[...new Set([...Object.keys(then).filter(here),...Object.keys(now)])].filter(name=>then[name]!==now[name])
+  if(changed.length && process.argv.includes('--accept')) console.log('Geometry: accepted',changed.length,'changed parts:',changed.join(', '))
+  else if(changed.length){
     console.error('The model changed. If that was intended: node geometry.test.mjs --update')
     for(const name of changed) console.error(' ',name+':',then[name]??'missing','->',now[name]??'missing')
     process.exit(1)
-  }
-  console.log('Geometry:',Object.keys(now).length,'parts unchanged')
+  }else console.log('Geometry:',Object.keys(now).length,'parts unchanged')
 }
