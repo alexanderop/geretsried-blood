@@ -38,6 +38,8 @@ class Tile:
         # The cells of the atlas of shop signs, and where each sign hangs, by the id of the shop.
         self.cells, self.signs = [], {}
         self.sign_source = "OpenStreetMap names"
+        # Bus stops on it and just beside it, and the shelters there.
+        self.stops, self.shelters = [], []
         # Roofs and crowns, past which places.py looks for a free view.
         self.roofs, self.crowns, self.floor = [], [], 0
         # Distance from the middle to each edge. Neighbours meet exactly.

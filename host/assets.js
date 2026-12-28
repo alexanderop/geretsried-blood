@@ -5,6 +5,7 @@ export const PICTURES=[
   ['tower','tower.svg','image/svg+xml'],
   ['signs','signs.svg','image/svg+xml'],
   ['verkehr','verkehr.svg','image/svg+xml'],
+  ['boards','boards.svg','image/svg+xml'],
   ['sky','sky.jpg','image/jpeg'],
   ['materials','materials.jpg','image/jpeg'],
   ['leaves','leaves.webp','image/webp']

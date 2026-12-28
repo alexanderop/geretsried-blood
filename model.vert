@@ -68,6 +68,17 @@ void main(){
             vec2 q=v.xy-vec2(-.06,.28);
             v.xy=vec2(-.06,.28)+vec2(cos(a)*q.x-sin(a)*q.y,sin(a)*q.x+cos(a)*q.y);
         }
+        if(part==PART_TYRE){
+            float a=rowB.y/.48;
+            uv=mat2(cos(a),-sin(a)*sign(vertex.z),sin(a)*sign(vertex.z),cos(a))*uv;
+        }
+        if(part==PART_DOOR){
+            // A leaf swings inwards round its outer edge. rowB.w says how far, see door_state() in engine/traffic.blood.
+            float a=1.45*clamp((floor(rowB.w)-4.)/40.,0.,1.), away=v.x-surface.x;
+            v.x=surface.x+away*cos(a);
+            v.z-=abs(away)*sin(a);
+            n=vec3(sin(a)*sign(away),0.,cos(a));
+        }
         if(part==3){
             // Wheels turn with the distance driven.
             float r=vertex.y>.0?.34:.34, a=rowB.y/r;

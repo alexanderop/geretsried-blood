@@ -137,6 +137,7 @@ export function createRenderer(programs,world,camera){
     for(const prop of world.meshes.props) copies(prop,model.at)
     if(!shadow) copies(world.meshes.birds,model.at)
     world.meshes.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.meshes.parked[style],model.at,shadow)})
+    copies(world.meshes.buses,model.at,shadow)
     gl.useProgram(body.program)
     gl.uniform2f(body.at('shown'),0,1)
     for(const levels of world.people){gl.uniform1i(body.at('first'),levels[0].first);copies(levels,body.at)}

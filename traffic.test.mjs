@@ -1,10 +1,13 @@
 // Follows everyone through the compiled engine, on all tiles and for a whole timetable. Cars may only
 // enter or leave at the edge of the model or below ground on the garage ramp, and must never overlap.
 // They keep clear of parked cars, walls, trees and everything built by hand. Riders and walkers may only enter or leave at the edge.
+// Buses are followed in the same way. They call at every stop of their lines, and people get on and off only while they stand.
 // The centre is followed once more on its own, as in Geretsried.html.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
+import {BUS,BUS_LINES} from './traffic/tuning.mjs'
+import {local} from './traffic/survey.mjs'
 const read=name=>readFileSync(new URL('./'+name,import.meta.url))
 const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))
 e.__wasm_call_ctors?.()
@@ -87,7 +90,7 @@ for(const {timetable:[at]} of tiles){
   const f=new Float32Array(e.memory.buffer,at), first=8+f[3]*14
   for(let k=0;k<f[4];k++){const [x,z,u,v,group]=f.subarray(first+k*5);lines.push({x,z,u:-u,v:-v,group:Math.floor(group),later:(group%1)*100,left:4,right:0})}
 }
-const front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
+const stopLines=lines, front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
 const shows=({group,later=0},t)=>{const s=(((t-later)%cycle+cycle)%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
 
 // Customers at Am Stern have numbers from 600. They may only appear beside a standing car or in the door of a shop,
@@ -120,6 +123,75 @@ function customers(map){
   assert.ok(most>5)
   assert.deepEqual(list(wrong),[],'a customer appears or vanishes in the open')
   assert.deepEqual(list(met),[],'a customer walks through something or is run over')
+}
+
+// ---- Buses ----
+const atBus=(b,q)=>{const dx=q.x-b.x, dz=q.z-b.z;return [dx*b.u+dz*b.v,-dx*b.v+dz*b.u]}
+// Is someone inside a bus that stands at a stop? There the body hides who comes or goes.
+const aboard=(buses,q)=>buses.some(b=>{const [along,side]=atBus(b,q);return b.state>=4 && Math.abs(along)<BUS.half-.5 && Math.abs(side)<BUS.wide-.4})
+// Is the same person still, or already, within a step of here? With a map and a time, or in a bus that stands there?
+const stays=(people,q,map,t)=>people.some(p=>p.seed===q.seed && Math.hypot(p.x-q.x,p.z-q.z)<.9) || map!==undefined && aboard(span(e.buses,map,t),q)
+function calls(stands){
+  // What the timetable owes: every stop on the map of every line that runs.
+  const {stops,lines}=JSON.parse(read('src/data/towns/geretsried-buses.json')), where=new Map(stops.map(s=>[s.osm,{...s,at:local(s.at)}])), missed=[]
+  let made=0
+  for(const line of lines.filter(l=>BUS_LINES.includes(l.ref))) for(const osm of line.stops){
+    const {name,at:[x,z]}=where.get(osm)
+    if(!tiles.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)) continue
+    // The pole is on the right of the bus, near its front, and it stands there for at least 12 seconds.
+    const met=stands.filter(b=>b.ref===line.ref).filter(b=>{const [along,side]=atBus(b,{x,z});return along>-6 && along<20 && side>.4 && side<11})
+    if(met.some(b=>b.until-b.from>=BUS.hold[0]-.3)) made++;else missed.push(line.ref+' '+line.to+': '+name+' '+Math.round(x)+','+Math.round(z)+' ('+met.length+')')
+  }
+  return {made,missed}
+}
+function buses(map,title,whole){
+  const on=(x,z)=>map.some(({at})=>Math.max(Math.abs(x-at[0]*TILE),Math.abs(z-at[1]*TILE))<=TILE/2)
+  // Over the edge of the model nobody sees it any more. Every part of it must be out there.
+  const seen=b=>[-1,-.5,0,.5,1].some(a=>[-1,1].some(s=>on(b.x+b.u*a*BUS.half-b.v*s*BUS.wide,b.z+b.v*a*BUS.half+b.u*s*BUS.wide)))
+  const {lines}=JSON.parse(read('src/data/towns/geretsried-buses.json')), wrong=Object.fromEntries(['jumps','hits','scrapes','lights','moving','doors'].map(k=>[k,new Map])), stands=[], waits=new Map
+  let before=null, most=0, people=null, entered=0, left=0
+  const step=.1
+  for(let i=0;i<=PERIOD/step+1;i++){
+    const t=i*step, list=span(e.buses,map,t).map(b=>({...b,long:BUS.half,wide:BUS.wide})), cars=span(e.cars,map,t), all=span(e.people,map,t).filter(q=>q.seed>58 && q.seed<99)
+    most=Math.max(most,list.length)
+    if(before) for(const [from,to] of [[before,list],[list,before]]) for(const b of from) if(seen(b) && !to.some(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<2.4)) note(wrong.jumps,b,t)
+    list.forEach((b,k)=>{
+      for(const c of [...cars,...list.slice(k+1)]) if(Math.abs(c.x-b.x)<12.5 && Math.abs(c.z-b.z)<12.5 && c.y>-1.4 && !boxed(b,c)) note(wrong.hits,b,t)
+      for(const a of [-5,0,5]) for(const p of solid.get(square(b.x+b.u*a,b.z+b.v*a))??[]) if(Math.hypot(p.x-b.x,p.z-b.z)<7+p.long && !boxed(b,p)) note(wrong.scrapes,b,t)
+      if(i%5===0 && inside(b,BUS.half-.1,BUS.wide-.12)) note(wrong.scrapes,b,t)
+      const o=before?.find(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<2.4), moved=o?Math.hypot(o.x-b.x,o.z-b.z):0
+      for(const l of o?stopLines:[]) if(Math.abs(b.x-l.x)<14 && Math.abs(b.z-l.z)<14 && o.u*l.u+o.v*l.v>.8 && beside(o,l)<l.right && beside(o,l)>-l.left){
+        const nose=c=>front(c,l)-2.08+BUS.half
+        if(nose(o)<0 && nose(b)>=0 && !shows(l,t-step)) note(wrong.lights,b,t)
+      }
+      // At 4 it has come to its stop, above that the doors are open.
+      if(b.state>4 && moved>.001) note(wrong.doors,b,t)
+      for(const q of all){
+        const [along,side]=atBus(b,q)
+        if(Math.abs(along)<BUS.half+.05 && Math.abs(side)<BUS.wide+.05 && (moved>.001 || b.state<4)) note(wrong.moving,q,t)
+      }
+      // One entry per stand.
+      const key=b.seed+':'+Math.round(b.x)+':'+Math.round(b.z)
+      if(b.state>=4){
+        if(!waits.has(key)){waits.set(key,{...b,ref:lines[Math.floor((b.seed-1000)/10)].ref,from:t});stands.push(waits.get(key))}
+        waits.get(key).until=t
+      }
+    })
+    if(people) for(const q of all) if(!stays(people,q) && aboard(list,q)) left++
+    if(people) for(const q of people) if(!stays(all,q) && aboard(before,q)) entered++
+    before=list;people=all
+  }
+  const {made,missed}=calls(stands)
+  console.log(`${title}: up to ${most} buses, ${made} calls at stops, ${entered} people get on and ${left} off`)
+  assert.deepEqual(list(wrong.jumps),[],'a bus appears or vanishes in view')
+  assert.deepEqual(list(wrong.hits),[],'a bus touches a car or another bus')
+  assert.deepEqual(list(wrong.scrapes),[],'a bus drives through a parked car, a wall, a tree or furniture')
+  assert.deepEqual(list(wrong.lights),[],'a bus passes a red light')
+  assert.deepEqual(list(wrong.doors),[],'a bus drives with open doors')
+  assert.deepEqual(list(wrong.moving),[],'someone boards a moving bus or is touched by one')
+  if(!whole) return
+  assert.deepEqual(missed,[],'a bus leaves out a stop')
+  assert.ok(entered>100 && left>100)
 }
 
 function follow(map,title){
@@ -161,7 +233,7 @@ function follow(map,title){
       for(const q of all) if(q.seed>58 && inside(q,.08,.08)) note(bumped,q,t)
     }
     if(earlier) for(const [from,to] of [[earlier,all],[all,earlier]]) for(const q of from)
-      if(within(q) && !to.some(d=>d.seed===q.seed && Math.hypot(d.x-q.x,d.z-q.z)<.9)) note(lost,q,t)
+      if(within(q) && !stays(to,q,map,t)) note(lost,q,t)
     earlier=all
     for(const q of all) for(const c of cars){
       const dx=q.x-c.x, dz=q.z-c.z
@@ -179,6 +251,8 @@ function follow(map,title){
   return most
 }
 customers(tiles.filter(({at})=>at[0]>=3 && at[0]<=5 && at[1]>=3 && at[1]<=5))
+for(const tile of tiles) tile.sides=open(tile,tiles)
+buses(tiles,`All ${tiles.length} tiles`,true)
 follow(tiles,`All ${tiles.length} tiles`)
-if(tiles.length>1) follow([tiles[0]],'The centre alone')
+if(tiles.length>1){follow([tiles[0]],'The centre alone');buses([tiles[0]],'The centre alone',false)}
 console.log('Standing:',Object.entries(counts).map(([k,n])=>n+' '+k).join(', ')+', furniture on',Math.round(furniture.size*CELL**2),'m².','Rows: up to',used,'of',size,'floats')

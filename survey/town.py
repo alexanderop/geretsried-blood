@@ -15,6 +15,7 @@ class Town:
         self.atlas, self.details = read(""), read("-details")
         roads = read("-roads")
         self.ways, self.paths = roads["ways"], read("-paths")["paths"]
+        self.stops = read("-buses")["stops"]
         self.gardens = read("-gardens")["rows"] if (source/"geretsried-gardens.json").exists() else []
         self.ground = Ground(source)
         # Drawn streets as (kind, width in decimetres, points), see streets.py.

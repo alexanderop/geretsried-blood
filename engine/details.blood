@@ -258,6 +258,21 @@ fn street_item(mut dst:[f32],mut n:u64,x:f32,z:f32,kind:u64,fx:f32,fz:f32,size:f
     } else if kind == ITEM_PORTAL {
         for k in 0..2 { block(mut dst,mut n,x,z,-fz,fx,k.to_f32()*4.6-2.3,0.0,0.05,0.05,0.0,2.25,MAT_ZINC) }
         for k in 0..8 { block(mut dst,mut n,x,z,-fz,fx,k.to_f32()*0.60-2.1,0.0,0.30,0.06,2.0,2.2,if k%2 == 0 { MAT_RED } else { MAT_IVORY }) }
+    } else if kind == ITEM_STOP_SIGN {
+        // The H of a bus stop, seen by those who come along on this side, and by those who look for it from the other.
+        ring(mut dst,mut n,x,z,0.05,2.95,0.03,0.03,MAT_ZINC)
+        for k in 0..2 {
+            let s = k.to_f32()*2.0-1.0
+            panel(mut dst,mut n,x-fz*0.035*s,2.68,z+fx*0.035*s,-fz*s,fx*s,0.50,0.50,MAT_SIGN+11.0)
+        }
+        block(mut dst,mut n,x,z,-fz,fx,0.0,0.0,0.25,0.012,2.17,2.39,MAT_IVORY)
+    } else if kind == ITEM_TIMETABLE {
+        for k in 0..2 { block(mut dst,mut n,x,z,fx,fz,k.to_f32()*0.62-0.31,0.0,0.02,0.02,0.05,1.95,MAT_ZINC) }
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.29,0.03,1.0,1.92,MAT_DARK)
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.032,0.25,0.004,1.05,1.74,MAT_IVORY)
+        block(mut dst,mut n,x,z,fx,fz,0.0,0.032,0.25,0.004,1.78,1.88,MAT_BOTTLE)
+    } else if kind == ITEM_SHELTER {
+        bus_shelter(mut dst,mut n,x,z,fx,fz)
     } else {
         block(mut dst,mut n,x,z,fx,fz,0.0,0.0,0.17,0.14,0.05,1.62,MAT_DARK)
         block(mut dst,mut n,x,z,fx,fz,0.0,0.145,0.11,0.01,1.18,1.42,MAT_BLUE)

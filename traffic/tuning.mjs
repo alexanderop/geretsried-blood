@@ -2,12 +2,18 @@
 import {CAR,AXLES} from './roads.mjs'
 import {PERSON,RIDER} from './paths.mjs'
 
-// Everything about driving. gaps are ticks before and after that the place must be free.
-export const DRIVER={half:CAR[0],wide:CAR[1],axles:AXLES,sideways:2.4,brake:1.9,pull:1.8,nose:2.7,gaps:[0,-3,3,-6,6,-11,11],follow:6,long:.6,side:.1,slots:8,patience:62,budget:90,eases:6}
+// Everything about driving. gaps are ticks before and after that the place must be free. blind, looks and boards are for buses and
+// those around them, see meets() in timetable.mjs. All kinds have the same fields, which keeps the planner fast.
+export const DRIVER={half:CAR[0],wide:CAR[1],axles:AXLES,sideways:2.4,brake:1.9,pull:1.8,nose:2.7,gaps:[0,-3,3,-6,6,-11,11],follow:6,long:.6,side:.1,slots:8,patience:62,budget:90,eases:6,soft:false,blind:0,looks:null,boards:0}
 // Backing out of a drive.
 export const REVERSE={...DRIVER,eases:0,pull:.9,brake:1,sideways:1}
+// A bus of 12 m on wheels 6 m apart. It pulls away gently, so that people can stand in it. turn is the tightest bend it can drive,
+// hold how many seconds it stands at a stop.
+export const BUS={...DRIVER,half:6,wide:1.28,axles:3,sideways:1.1,brake:1.2,pull:1.1,nose:6.7,side:.12,looks:[-4,0,4],eases:0,turn:8,hold:[12,20]}
+// Which of the mapped lines run.
+export const BUS_LINES=['310','370','378']
 // Whoever is soft waits at the kerb until the street is free.
-export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,patience:40,soft:true}
+export const WALKER={half:PERSON[0],wide:PERSON[1],axles:.3,sideways:.9,brake:1.2,pull:1.2,nose:.35,gaps:[0,-4,4,-8,8],follow:8,long:.3,side:.24,patience:40,soft:true,blind:0,looks:null,boards:0}
 export const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1.7,brake:1.6,pull:.9,nose:1.1}
 
 // Customers squeeze past parked cars. How many come to each car park within one timetable is invented.

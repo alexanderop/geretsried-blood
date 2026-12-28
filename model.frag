@@ -4,7 +4,7 @@ in vec2 uv;
 flat in int part;
 flat in vec2 tag;
 flat in float away, breeze, cloudy;
-uniform sampler2D leaves;
+uniform sampler2D leaves, boards;
 uniform int shape; // 0 hatchback, 1 estate, 2 SUV, 3 van
 out vec4 color;
 float hash(float x){return fract(sin(x*12.9898+4.137)*43758.547);}
@@ -137,6 +137,139 @@ void car(vec3 n,vec3 v,float shade){
     float occlusion=smoothstep(-.1,.75,y)*.55+.45;
     color=finish(lit(c*dark,n,pos,shade,occlusion*dark,gloss,f0)+glow,pos);
 }
+// The light dots of a destination board, see tools/boards.py. q runs from the lower left to the upper right corner.
+float dots(vec2 q,float board){
+    vec2 k=clamp(q,vec2(.004,.03),vec2(.996,.97));
+    return texture(boards,vec2(k.x,(board+1.-k.y)*72./float(textureSize(boards,0).y))).a*step(abs(q.x-.5),.5)*step(abs(q.y-.5),.5);
+}
+const vec3 AMBER=vec3(1.,.36,.03);
+// A bus, painted by position. x points forward, z to the right, where its doors are.
+void bus(vec3 n,vec3 v,float shade){
+    float number=floor(tag.x+.5)-1000., board=floor(number/10.), state=floor(tag.y+.01), x=local.x, y=local.y, z=local.z, side=abs(z);
+    bool navy=mod(number,10.)>.5, stops=state>3.5, braking=state>.5;
+    vec3 glow=vec3(0.);
+    float open=clamp((state-4.)/40.,0.,1.), inside=mode==0?.10:mode==1?.34:.19;
+    const vec3 WARM=vec3(1.,.82,.55);
+    if(dot(n,v)<0. && part!=PART_SHELL) n=-n;
+    if(part==PART_TYRE){
+        float r=length(uv), a=atan(uv.y,uv.x);
+        vec3 c=vec3(.016);
+        if(r<.68){
+            // A steel disc with ten holes and as many nuts.
+            float hole=smoothstep(.075,.06,length(vec2(r-.50,(abs(fract(a/6.2831853*10.)-.5)-.0)*r*.62)));
+            c=navy?vec3(.30,.31,.33):vec3(.045,.16,.44);
+            c=mix(c,vec3(.02),hole*step(.42,r));
+            if(r<.30) c*=.55+.45*step(.10,abs(r-.22));
+        }
+        color=finish(lit(c,n,pos,shade,.65,r<.68?.4:.12,.05),pos);
+        return;
+    }
+    if(part==PART_CABIN){
+        int what=int(uv.x+.5);
+        vec3 c=what==0?vec3(.10,.11,.12):what==1?vec3(.50,.50,.47):what==2?vec3(.03,.09,.24):what==3?vec3(.80,.52,.02):vec3(.012);
+        if(what==1 && z<-1.1 && y>1.3) c=vec3(.10,.12,.14);
+        color=finish(lit(c,n,pos,shade,what==4?.5:.55,what==3?.5:.15,.04)+(what==4?vec3(0.):c*WARM*inside*2.2*(.4+.3*y)),pos);
+        return;
+    }
+    if(part==PART_DOOR){
+        // Black frame around a tall pane.
+        float a=abs(x-uv.x), pane=box(vec2(a,y),vec2(.05,.50),vec2(.555,2.36)), grip=box(vec2(a,y),vec2(.45,.95),vec2(.49,1.75));
+        vec3 c=mix(vec3(.018),vec3(.014,.017,.019),pane);
+        c=mix(c,vec3(.80,.52,.02),grip);
+        color=finish(lit(c,n,pos,shade,.9,mix(.35,1.,pane),mix(.04,.07,pane))+WARM*pane*inside*.8*(1.-grip)*smoothstep(.4,2.2,y),pos);
+        return;
+    }
+    bool top=y>2.995 || n.y>.8, flank=side>1.22 && !top, face=x>0. && !flank && !top, back=x<0. && !flank && !top;
+    float wheel=min(length(vec2(x-3.,y-.48)),length(vec2(x+3.,y-.48)));
+    if(flank && wheel<.60) discard;
+    vec2 gap=vec2(min(abs(x-BUS_DOOR_FRONT),abs(x-BUS_DOOR_REAR)),y);
+    bool right=flank && z>0.;
+    // Only the version close by has doors of its own.
+    if(right && uv.x>.5 && gap.x<.6 && y>.34 && y<2.46) discard;
+    if(dot(n,v)<-.05){color=finish(vec3(.25,.25,.23)*(.05+inside),pos);return;}
+    vec3 roof=navy?vec3(.47,.62,.022):vec3(.010,.27,.085), low=navy?vec3(.022,.027,.115):vec3(.018,.085,.42), belly=navy?vec3(.105,.115,.185):vec3(.80,.81,.80);
+    vec3 c=roof;
+    float gloss=.85, f0=.05, glass=0., dark=1.;
+    if(flank){
+        // From below: skirt, belly with a line, windows, edge of the roof.
+        float stripe=navy?box(vec2(y,x),vec2(1.02,-3.6),vec2(1.17,5.6)):0.;
+        c=mix(low,belly,smoothstep(-.5,.5,(y-(navy?.80:.86))/max(fwidth(y),.004)));
+        c=mix(c,roof,stripe);
+        c=mix(c,navy?vec3(.012):roof,step(2.58,y)*(1.-step(navy?2.78:3.2,y)));
+        c=mix(c,roof,step(2.78,y));
+        glass=box(vec2(x,y),vec2(-5.72,1.34),vec2(5.62,2.60));
+        float seam=abs(fract((x+.15)/1.52)-.5)*1.52;
+        c=mix(c,vec3(.010),glass);
+        glass*=smoothstep(.022,.04,seam)*step(1.42,y)*step(y,2.54);
+        if(!navy) c=mix(c,vec3(.022,.12,.50),box(vec2(x,y),vec2(-5.9,2.63),vec2(5.8,2.70)));
+        // Grille of the engine, flaps of the skirt and lights along the side.
+        if(z<0. && x<-3.9 && x>-5.5 && y>.95 && y<1.26) dark*=.35+.4*step(.5,fract(y*22.));
+        dark*=1.-.35*(1.-smoothstep(.004,.004+fwidth(x),abs(fract(x/1.52+.3)-.5)*1.52))*step(y,.86);
+        glow+=vec3(1.,.30,.02)*box(vec2(abs(fract(x/2.9+.5)-.5)*2.9,y),vec2(-1.,.55),vec2(.05,.59))*(mode==0?.25:1.);
+        if(right){
+            float doors=(1.-smoothstep(.62,.63,gap.x))*step(.32,y)*step(y,2.50);
+            c=mix(c,vec3(.015),doors);
+            glass=mix(glass,smoothstep(.03,.05,min(gap.x,.6-gap.x))*step(.5,y)*step(y,2.36),doors);
+        }
+        // The line and where it goes, behind the first pane.
+        float start=right?2.55:2.15, lamp=dots(vec2((right?x-start:start+1.5-x)/1.5,(y-2.33)/.19),board);
+        glass*=1.-box(vec2(x,y),vec2(start-.05,2.31),vec2(start+1.55,2.54));
+        glow+=AMBER*lamp*(mode==0?1.9:3.2);
+    }else if(face){
+        // Windscreen up to the board, the coloured frame around it and the bumper.
+        float curve=.10*(side/1.2)*(side/1.2);
+        c=mix(low,navy?roof:mix(roof,belly,box(vec2(z,y),vec2(-.98,.98-curve),vec2(.98,1.16))),smoothstep(-.5,.5,(y-.76+curve)/max(fwidth(y),.004)));
+        glass=box(vec2(z,y),vec2(-1.14,1.18),vec2(1.14,2.86));
+        c=mix(c,vec3(.010),glass);
+        float field=box(vec2(z,y),vec2(-1.02,2.545),vec2(1.02,2.83));
+        glass*=1.-field;
+        glow+=AMBER*dots(vec2((.98-z)/1.96,(y-2.565)/.245),board)*(mode==0?2.4:3.8);
+        float lamp=box(vec2(side,y+(1.-side)*.12),vec2(.70,.56),vec2(1.12,.74)), beam=smoothstep(.075,.05,length(vec2(side-.96,y-.65)))+smoothstep(.06,.04,length(vec2(side-.80,y-.63)));
+        c=mix(c,vec3(.30,.32,.34),lamp);
+        glow+=vec3(1.,.96,.88)*lamp*beam*(mode==0?1.3:5.);
+        float plate=box(vec2(z,y),vec2(-.26,.42),vec2(.26,.53));
+        c=mix(c,vec3(.78),plate*(1.-.8*step(.5,fract(z*17.+hash(floor(z*17.))*.4))*step(side,.21)*step(abs(y-.475),.03)));
+        // Two wipers rest at the lower edge.
+        dark*=1.-.7*glass*(1.-smoothstep(.008,.02,abs(y-1.27-.06*side)))*step(side,.95);
+    }else if(back){
+        c=mix(low,belly,smoothstep(-.5,.5,(y-.86)/max(fwidth(y),.004)));
+        c=mix(c,roof,step(2.66,y));
+        glass=box(vec2(z,y),vec2(-1.02,1.62),vec2(1.02,2.56));
+        c=mix(c,vec3(.010),glass);
+        float field=box(vec2(z,y),vec2(-.42,2.24),vec2(.42,2.48));
+        glass*=1.-field;
+        glow+=AMBER*dots(vec2((z+.40)/.80*.30,(y-2.26)/.20),board)*(mode==0?1.9:3.2)*field;
+        float lamp=box(vec2(side,y),vec2(1.0,.98),vec2(1.16,1.52));
+        c=mix(c,vec3(.30,.006,.006),lamp);
+        glow+=vec3(1.,.02,.01)*lamp*((mode==0?.25:1.)+(braking?3.2*step(1.24,y):0.));
+        if(side<.8 && y>.95 && y<1.4) dark*=.45+.4*step(.5,fract(y*18.));
+        float plate=box(vec2(z,y),vec2(-.26,.60),vec2(.26,.71));
+        c=mix(c,vec3(.78),plate);
+    }else{
+        // Dust on the roof, hatches, and seams of the housings.
+        c=mix(roof,vec3(.42,.44,.42),.10+.10*grain(pos.xz*3.));
+        float hatch=min(abs(abs(x+.9)-.45),abs(abs(x-4.2)-.4));
+        dark*=1.-.4*(1.-smoothstep(.012,.012+fwidth(x),hatch))*step(side,.42);
+        if(y>3.1) dark*=.90+.10*step(.5,fract(x*5.));
+        gloss=.45;
+    }
+    if(glass>.01){
+        // Seats and a few heads behind reflecting glass. After dark the lamps under the ceiling light them from above.
+        float along=face?z*2.:x, place=floor(along/.82), low=y-1.32;
+        float backs=smoothstep(.04,.0,abs(fract(along/.82)-.5)-.24)*(1.-smoothstep(.30,.36,low));
+        // Whoever sits there shows a head and shoulders, the driver on the left.
+        vec2 sits=face?vec2(z+.55,low-.42):vec2((fract(along/.82)-.5)*.82,low-.42);
+        float taken=face?1.:step(.62,hash(place+floor(number)*3.));
+        float head=taken*smoothstep(.025,.0,length(sits*vec2(1.15,1.))-.105), body=taken*smoothstep(.03,.0,length((sits+vec2(0.,.36))*vec2(1.,.85))-.22);
+        if(face) backs=0.;
+        float solid=max(max(backs,head),body);
+        c=mix(c,mix(vec3(.013,.016,.018),mix(mix(vec3(.02,.03,.055),vec3(.03),body),vec3(.075,.050,.037),head),solid),glass);
+        if(mode!=0) glow+=WARM*glass*inside*(face?.35:1.)*mix(.30+.85*smoothstep(1.3,2.5,y),.10,solid);
+        gloss=mix(gloss,1.,glass);f0=mix(f0,.075,glass);dark=mix(dark,1.,glass);
+    }
+    float occlusion=smoothstep(-.1,.9,y)*.55+.45;
+    color=finish(lit(c*dark,n,pos,shade,occlusion*dark,gloss,f0)+glow,pos);
+}
 void bicycle(vec3 n,float shade){
     float pick=hash(floor(tag.x)+9.);
     vec3 paint=pick<.3?vec3(.02,.022,.025):pick<.5?vec3(.05,.11,.22):pick<.65?vec3(.38,.03,.03):pick<.8?vec3(.62,.62,.60):vec3(.07,.17,.12);
@@ -237,7 +370,7 @@ void main(){
         return;
     }
     if(part==8){
-        if(shadowPass || mode==0 || tag.y>1.5 || pos.y<.10 || outside(pos.xz)) discard;
+        if(shadowPass || mode==0 || tag.y>1.5 && tag.y<3. || pos.y<.10 || outside(pos.xz)) discard;
         // Two dipped beams that widen and fade. Alpha 0 adds light to the road below.
         float reachOut=clamp(uv.x,0.,1.), spread=.10+.42*reachOut;
         float side=abs(uv.y)-.17;
@@ -279,6 +412,7 @@ void main(){
     // Hide foliage cards seen edge-on, where the photo smears into blades.
     if(part==0 && abs(dot(normalize(cross(dFdx(pos),dFdy(pos))),v))<.20+.12*fract(uv.x*173.+uv.y*91.)) discard;
     float shade=shadowed(light,n);
+    if(part>=PART_SHELL){bus(n,v,shade);return;}
     if(part>=PART_IRON){
         vec3 c=vec3(.022,.026,.032);
         if(part==PART_OAK) c=vec3(.37,.145,.041)*(.83+.24*grain(local.xz*vec2(99.,10.)));

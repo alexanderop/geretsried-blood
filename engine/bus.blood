@@ -1,0 +1,167 @@
+namespace isar
+
+// ---- Buses ----
+// A low-floor bus of 12 m with two doors on its right, built once and drawn many times like the cars in models.blood. x points forward
+// and z to the right. model.frag paints it by position: two paint schemes, windows and destination boards.
+const BUS_LONG: f32 = 6.0
+const BUS_WIDE: f32 = 1.275
+const BUS_AXLE: f32 = 3.0
+const BUS_WHEEL: f32 = 0.48
+const BUS_CORNER: f32 = 0.34
+const BUS_ROOF: f32 = 3.0
+// What a face of the inside is made of, as the first surface coordinate.
+const BUS_FLOOR: f32 = 0.0
+const BUS_LINING: f32 = 1.0
+const BUS_SEAT: f32 = 2.0
+const BUS_RAIL: f32 = 3.0
+const BUS_DARK: f32 = 4.0
+
+// A flat face given by three of its corners, and a normal.
+priv fn face(mut dst:[f32],mut n:u64,a:P,b:P,d:P,normal:P,u:f32,part:f32) {
+    let c = p(b.x+d.x-a.x,b.y+d.y-a.y,b.z+d.z-a.z)
+    for q in [a,b,c,c,d,a] { point(mut dst,mut n,q,normal,u,0.0,part) }
+}
+// A box between two corners.
+priv fn chest(mut dst:[f32],mut n:u64,a:P,b:P,u:f32,part:f32) {
+    face(mut dst,mut n,p(a.x,b.y,a.z),p(b.x,b.y,a.z),p(a.x,b.y,b.z),p(0.0,1.0,0.0),u,part)
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        let x = if k == 0 { a.x } else { b.x }
+        let z = if k == 0 { a.z } else { b.z }
+        face(mut dst,mut n,p(x,a.y,a.z),p(x,a.y,b.z),p(x,b.y,a.z),p(s,0.0,0.0),u,part)
+        face(mut dst,mut n,p(a.x,a.y,z),p(b.x,a.y,z),p(a.x,b.y,z),p(0.0,0.0,s),u,part)
+    }
+}
+// A point of the outer skin: k goes round the body in plan, with turns steps at each corner. inset is how far the roof curves in.
+priv fn rim(k:u64,turns:u64,y:f32,inset:f32) -> P {
+    let corner = (k/(turns+1))%4
+    let a = (corner.to_f32()+(k%(turns+1)).to_f32()/turns.to_f32())*1.57079633
+    let r = BUS_CORNER-inset
+    let cx = (BUS_LONG-BUS_CORNER)*if corner == 0 || corner == 3 { 1.0 } else { -1.0 }
+    let cz = (BUS_WIDE-BUS_CORNER)*if corner < 2 { 1.0 } else { -1.0 }
+    let x = cx+r*a.cos()
+    // The windscreen leans back.
+    p(x-0.17*ease(5.0,6.0,x)*((y-1.1)/1.9).max(0.0),y,cz+r*a.sin())
+}
+// fine is 2 near the camera, 1 further away and 0 for a bus a few pixels long. Only the first has doors that open and something behind them.
+fn bus_body(mut dst:[f32],mut n:u64,fine:u64) {
+    let turns:u64 = if fine == 2 { 6 } else if fine == 1 { 2 } else { 1 }
+    let near:f32 = if fine == 2 { 1.0 } else { 0.0 }
+    let count = 4*(turns+1)
+    // Height and inset of the rings from the sill to the roof.
+    let rings:[f32; 16] = [0.30,0.0, 1.10,0.0, 2.62,0.0, 2.76,0.02, 2.86,0.06, 2.94,0.13, 2.985,0.21, BUS_ROOF,0.30]
+    let step:u64 = if fine == 2 { 1 } else if fine == 1 { 2 } else { 7 }
+    let r:u64 = 0
+    while r < 7 {
+        // The simpler versions leave out rings, but not the lowest and the highest.
+        let next = if r+step > 7 { 7 } else { r+step }
+        for k in 0..count {
+            let e = [0u64,1,1,1,0,0]
+            let g = [r,r,next,next,next,r]
+            for c in 0..6 {
+                let q = rim(k+e[c],turns,rings[g[c]*2],rings[g[c]*2+1])
+                let along = add(rim(k+e[c],turns,rings[g[c]*2],0.0),rim(k+e[c],turns,rings[g[c]*2],BUS_CORNER),-1.0)
+                let rise = if fine == 0 { 0.2 } else { rings[g[c]*2+1]*3.0 }
+                let flat = unit(p(along.x,0.0,along.z))
+                point(mut dst,mut n,q,unit(p(flat.x,rise,flat.z)),near,0.0,PART_SHELL)
+            }
+        }
+        r = next
+    }
+    let up = p(0.0,1.0,0.0)
+    for k in 0..count {
+        point(mut dst,mut n,p(0.0,BUS_ROOF+0.02,0.0),up,near,0.0,PART_SHELL)
+        for e in 0..2 { point(mut dst,mut n,rim(k+e,turns,BUS_ROOF,0.30),up,near,0.0,PART_SHELL) }
+    }
+    // Housings on the roof.
+    chest(mut dst,mut n,p(-5.0,BUS_ROOF,-0.86),p(-2.3,3.24,0.86),near,PART_SHELL)
+    if fine > 0 { chest(mut dst,mut n,p(0.7,BUS_ROOF,-0.80),p(3.3,3.20,0.80),near,PART_SHELL) }
+    face(mut dst,mut n,p(-5.9,0.30,-1.2),p(5.9,0.30,-1.2),p(-5.9,0.30,1.2),p(0.0,-1.0,0.0),BUS_DARK,PART_CABIN)
+    for side in 0..2 {
+        let m = side.to_f32()*2.0-1.0
+        for front in 0..2 {
+            let x = BUS_AXLE*(front.to_f32()*2.0-1.0)
+            // The dark box behind the wheel.
+            face(mut dst,mut n,p(x-0.66,0.30,m*0.86),p(x+0.66,0.30,m*0.86),p(x-0.66,1.12,m*0.86),p(0.0,0.0,m),BUS_DARK,PART_CABIN)
+            face(mut dst,mut n,p(x-0.66,1.12,m*0.86),p(x+0.66,1.12,m*0.86),p(x-0.66,1.12,m*1.27),p(0.0,-1.0,0.0),BUS_DARK,PART_CABIN)
+            for k in 0..2 {
+                let end = x+k.to_f32()*1.32-0.66
+                face(mut dst,mut n,p(end,0.30,m*0.86),p(end,0.30,m*1.27),p(end,1.12,m*0.86),p(1.0,0.0,0.0),BUS_DARK,PART_CABIN)
+            }
+            bus_wheel(mut dst,mut n,x,m,if fine == 2 { 24 } else if fine == 1 { 12 } else { 7 })
+        }
+        if fine > 0 {
+            chest(mut dst,mut n,p(5.88,2.05,m*1.44-0.06),p(5.98,2.42,m*1.44+0.06),BUS_DARK,PART_CABIN)
+            chest(mut dst,mut n,p(5.70,2.42,(m*1.2).min(m*1.46)),p(5.94,2.46,(m*1.2).max(m*1.46)),BUS_DARK,PART_CABIN)
+        }
+    }
+    if fine == 2 { bus_inside(mut dst,mut n) }
+    let x = [-1.0f32,1.0,1.0,1.0,-1.0,-1.0]
+    let z = [-1.0f32,-1.0,1.0,1.0,1.0,-1.0]
+    // Soft shadow on the road, and the light of the headlamps.
+    for c in 0..6 { point(mut dst,mut n,p(x[c]*6.4,0.125,z[c]*1.72),up,x[c],z[c],4.0) }
+    for c in 0..6 { point(mut dst,mut n,p(5.9+(x[c]+1.0)*7.0,0.17,z[c]*3.8),up,x[c]*0.5+0.5,z[c],8.0) }
+}
+priv fn bus_wheel(mut dst:[f32],mut n:u64,x:f32,m:f32,spokes:u64) {
+    let ring_r = [0.0f32,0.34,0.44,0.62,0.66,0.97,1.0,1.0]
+    let ring_z = [1.20f32,1.20,1.14,1.15,1.20,1.20,1.18,0.93]
+    for i in 0..spokes {
+        for j in 0..7 {
+            if spokes == 7 && j != 0 && j != 4 { continue }
+            let e = [0u64,1,1,1,0,0]
+            let g = [0u64,0,1,1,1,0]
+            for c in 0..6 {
+                let a = (i+e[c]).to_f32()*6.2831853/spokes.to_f32()
+                let q = j+g[c]
+                let flat = if j < 6 { 1.0f32 } else { 0.0f32 }
+                point(mut dst,mut n,p(x+BUS_WHEEL*ring_r[q]*a.cos(),BUS_WHEEL+BUS_WHEEL*ring_r[q]*a.sin(),ring_z[q]*m),
+                    p(a.cos()*(1.0-flat),a.sin()*(1.0-flat),flat*m),ring_r[q]*a.cos()*m,ring_r[q]*a.sin(),PART_TYRE)
+            }
+        }
+    }
+}
+// Two doors with two leaves each, which swing inwards, and what is seen through them.
+priv fn bus_inside(mut dst:[f32],mut n:u64) {
+    let right = p(0.0,0.0,1.0)
+    for k in 0..2 {
+        let x:f32 = if k == 0 { BUS_DOOR_FRONT } else { BUS_DOOR_REAR }
+        for j in 0..2 {
+            let m = j.to_f32()*2.0-1.0
+            // The first surface coordinate is where the leaf is hinged.
+            face(mut dst,mut n,p(x,0.34,BUS_WIDE-0.02),p(x+m*0.6,0.34,BUS_WIDE-0.02),p(x,2.46,BUS_WIDE-0.02),right,x+m*0.6,PART_DOOR)
+            let q = x+m*0.66
+            chest(mut dst,mut n,p(q-0.022,0.36,0.98),p(q+0.022,2.5,1.02),BUS_RAIL,PART_CABIN)
+        }
+        chest(mut dst,mut n,p(x-0.62,0.30,1.0),p(x+0.62,0.35,BUS_WIDE),BUS_RAIL,PART_CABIN)
+    }
+    face(mut dst,mut n,p(-5.6,0.36,-1.2),p(5.6,0.36,-1.2),p(-5.6,0.36,1.2),p(0.0,1.0,0.0),BUS_FLOOR,PART_CABIN)
+    face(mut dst,mut n,p(-5.6,2.56,-1.2),p(5.6,2.56,-1.2),p(-5.6,2.56,1.2),p(0.0,-1.0,0.0),BUS_LINING,PART_CABIN)
+    face(mut dst,mut n,p(-5.6,1.14,-1.2),p(5.6,1.14,-1.2),p(-5.6,2.56,-1.2),right,BUS_LINING,PART_CABIN)
+    // Seats on the far side, a wall on wheels and engine at the back, and the place of the driver.
+    for k in 0..7 {
+        let x = k.to_f32()*0.82-2.3
+        chest(mut dst,mut n,p(x-0.22,0.70,-1.12),p(x+0.24,0.82,-0.28),BUS_SEAT,PART_CABIN)
+        chest(mut dst,mut n,p(x-0.30,0.82,-1.12),p(x-0.20,1.48,-0.28),BUS_SEAT,PART_CABIN)
+    }
+    chest(mut dst,mut n,p(-5.5,0.36,-0.84),p(-3.4,1.0,0.84),BUS_LINING,PART_CABIN)
+    chest(mut dst,mut n,p(4.1,0.36,-1.18),p(4.2,1.9,-0.1),BUS_DARK,PART_CABIN)
+    chest(mut dst,mut n,p(5.2,0.36,-1.18),p(5.6,1.25,0.2),BUS_DARK,PART_CABIN)
+}
+
+test "a bus is closed all round, 12 m long and as wide as a bus may be, in every version" {
+    for fine in 0..3 {
+        let mesh = [0.0f32; 60000]
+        let n:u64 = 0
+        bus_body(mut mesh,mut n,fine)
+        let long:f32 = 0.0
+        let wide:f32 = 0.0
+        let high:f32 = 0.0
+        for k in 0..n/9 {
+            if mesh[k*9+8] != PART_SHELL { continue }
+            long = long.max(mesh[k*9].abs())
+            high = high.max(mesh[k*9+1])
+            wide = wide.max(mesh[k*9+2].abs())
+        }
+        assert (long-6.0).abs() < 0.01 && (wide-1.275).abs() < 0.01 && high > 3.0 && high < 3.3
+    }
+}

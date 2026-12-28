@@ -66,6 +66,8 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if within(kind,FORM_CAR,FORM_CAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR).to_u64(),2) }
     if within(kind,FORM_CAR_MIDDLE,FORM_CAR_MIDDLE_END) { car_body(mut dst,mut n,(kind-FORM_CAR_MIDDLE).to_u64(),1) }
     if within(kind,FORM_CAR_FAR,FORM_CAR_FAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR_FAR).to_u64(),0) }
+    // A bus in the same three versions.
+    if within(kind,FORM_BUS,FORM_BUS_END) { bus_body(mut dst,mut n,2-(kind-FORM_BUS).to_u64()) }
     (n/9).to_u32()
 }
 

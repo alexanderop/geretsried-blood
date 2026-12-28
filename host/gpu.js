@@ -5,7 +5,7 @@ export const canvas=document.querySelector('canvas')
 export const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'})
 export const coarse=matchMedia('(pointer: coarse)').matches
 // Texture unit of every sampler.
-const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14,terrain:15,glow:16}
+const UNITS={depth:0,field:1,ortho:2,tower:3,signs:4,verkehr:5,laeden:6,sky:7,materials:8,leaves:9,poses:10,scene:11,former:12,distance:13,cover:14,terrain:15,glow:16,boards:17}
 
 export const show=(unit,texture)=>{gl.activeTexture(gl.TEXTURE0+UNITS[unit]);gl.bindTexture(gl.TEXTURE_2D,texture)}
 

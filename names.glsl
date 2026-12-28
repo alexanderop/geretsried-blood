@@ -158,7 +158,13 @@
 #define PART_RUBBER 62
 #define PART_FEATHER 63
 #define PART_PINION 64
-#define SHUTTLE 180
+#define PART_SHELL 65
+#define PART_DOOR 66
+#define PART_CABIN 67
+#define PART_TYRE 68
+#define SHUTTLE 178
+#define BUS_DOOR_FRONT 4.9
+#define BUS_DOOR_REAR -1.6
 #define SWING_BEAM 2.05
 #define WEATHER_LOOP 3600.0
 #define WEATHER_PUFF 12.0

@@ -9,6 +9,7 @@ from survey.planting import draw_water, plant_gardens, plant_trees
 from survey.shapes import outline
 from survey.shops import hang_signs
 from survey.signals import place_signals
+from survey.stops import draw_bays, place_stops
 from survey.streets import draw_paths, draw_streets
 from survey.tile import HOME, TILES, Tile, tile_of
 from survey.town import Town
@@ -16,8 +17,8 @@ import places
 
 # What is put on a tile, one after the other. Each step may look at what the earlier ones left there. Those of
 # centre.py only do something at the Rathaus.
-STEPS = (build_houses, centre.check_hall, centre.build_new_houses, draw_streets, draw_paths, draw_water, plant_trees, centre.plant_young_trees,
-         hang_fittings, centre.hang_gabled_balconies, place_signals, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build, stern.build, rows.build)
+STEPS = (build_houses, centre.check_hall, centre.build_new_houses, draw_streets, draw_paths, draw_water, draw_bays, plant_trees, centre.plant_young_trees,
+         hang_fittings, centre.hang_gabled_balconies, place_signals, place_stops, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build, stern.build, rows.build)
 
 def crop(town, at):
     tile = Tile(town, at)

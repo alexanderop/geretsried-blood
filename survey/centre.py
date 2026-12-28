@@ -7,7 +7,7 @@ from names import names, R
 from survey.facades import GABLED, house_seed
 from survey.fittings import STOREY, walls_of
 from survey.houses import roof_edges, tag
-from survey.shapes import corners, covers, footprint, sides, slopes
+from survey.shapes import corners, covers, footprint, segment_gap, sides, slopes
 from survey.tile import HOME, House
 
 def only_here(step):
@@ -75,6 +75,11 @@ def furnish(tile):
     for item in tile.town.details["street"]:
         x, z = local(*item["at"])
         _, fx, fz, *_ = tile.toward_road(x, z)
+        # Some are mapped on the carriageway by a hand's breadth. They belong on the pavement.
+        if item["kind"] in ("bin", "hydrant"):
+            for r in tile.records(R.road):
+                gap = segment_gap((x, z), r[:2], r[2:4])
+                if r[5] < 3 and gap < r[4]+.3: x, z = x-fx*(r[4]+.3-gap), z-fz*(r[4]+.3-gap)
         tile.emit(R.item, x, z, names["items"].index(item["kind"]), fx, fz, item.get("size", 0))
     for k, (a, b, turn) in enumerate(tile.town.details["cars"]):
         x, z = local(a, b)

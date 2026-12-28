@@ -30,6 +30,9 @@ export const aisles=frames.flatMap(({name,plan,at})=>plan.ways.map((list,k)=>({o
   // The network begins with the metres of the town snapshot. A number stands for a node of a street there.
   points:list.map(p=>{const node=plan.junctions[p];if(typeof node==='number') return nodeAt(node);const [x,z]=at(node??p);return [x+54,253-z]})})))
 
+// Bays and lanes for buses only (geretsried-buses.json). They are drawn like any street. Cars leave them alone.
+export const busways=json('src/data/towns/geretsried-buses.json').bays.map(b=>({...b,highway:'service',maxspeed:30,lot:'bus'}))
+
 export const posts=[], garages=[], paths=[]
 const drawn=[]
 // Boxes: x, z, direction, half length, half width.
@@ -116,11 +119,24 @@ export function street(x,z){
 // How far a point lies outside the nearest carriageway. Below zero it is on it.
 export function outside(x,z){
   let best=99
-  for(const i of [-8,0,8]) for(const j of [-8,0,8]) for(const {a,b,half} of shelf.get(cell(x+i,z+j))??[]){
-    const d=far(a,b)**2, t=Math.min(1,Math.max(0,((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/d))
-    best=Math.min(best,Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z)-half)
+  const list=close.get(patch(x,z))
+  if(list) for(const {a,b,half,square} of list){
+    const u=b[0]-a[0], v=b[1]-a[1], t=Math.min(1,Math.max(0,((x-a[0])*u+(z-a[1])*v)/square)), dx=a[0]+u*t-x, dz=a[1]+v*t-z
+    best=Math.min(best,Math.sqrt(dx*dx+dz*dz)-half)
   }
   return best
+}
+// Streets by squares of 10 m, each with everything within 14 m of it.
+const close=new Map, patch=(x,z)=>Math.floor(x/10)*65536+Math.floor(z/10)
+for(const {a,b,half} of drawn){
+  const d=far(a,b), n=Math.ceil(d/5), one={a,b,half,square:Math.max(d*d,1e-6)}, seen=new Set
+  for(let k=0;k<=n;k++) for(const i of [-14,-7,0,7,14]) for(const j of [-14,-7,0,7,14]){
+    const key=patch(a[0]+(b[0]-a[0])*k/n+i,a[1]+(b[1]-a[1])*k/n+j)
+    if(seen.has(key)) continue
+    seen.add(key)
+    const list=close.get(key)
+    if(list) list.push(one);else close.set(key,[one])
+  }
 }
 // Moves a line aside where something stands in the way, as a driver goes round a parked car. left and right
 // are the most it may move.

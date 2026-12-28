@@ -212,5 +212,5 @@ export function footpaths(stands){
     }
     return {line,spots,limits:[[0,()=>speed]],ramps:[],halt:stays,blocked:free(line,...box) || stays && far(line.at(0),line.at(line.length))>.2 || stays && [0,line.length/2].some(s=>{const [gap,,half]=street(...line.at(s));return gap<half+.4})}
   }
-  return {edges,through,track}
+  return {edges,through,track,spread,chain}
 }

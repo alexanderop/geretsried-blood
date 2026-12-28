@@ -5,8 +5,8 @@ import {far} from './geometry.mjs'
 import {PERIOD,rows,keys} from './timetable.mjs'
 import {tiles,TILE,HALF,posts,tileOf} from './survey.mjs'
 
-// Movers that reach over the edge are kept until they are this far outside.
-const OVER=3.2
+// Movers that reach over the edge are kept until they are this far outside. The second number is for buses.
+const OVER=[3.2,9.5]
 // Leaves out points that lie on a straight line.
 function thin(points,least=.012){
   if(points.length<3) return points
@@ -18,6 +18,11 @@ function thin(points,least=.012){
     if(g>worst){worst=g;at=i}
   }
   return worst<least?[a,b]:[...thin(points.slice(0,at+1),least).slice(0,-1),...thin(points.slice(at),least)]
+}
+// How far one stretch may reach into those before and after it: half of them, or all where the map ends.
+function room(stretches,n,end,exists){
+  const {name,from,to}=stretches[n], last=stretches[n-1], next=stretches[n+1], share=other=>exists(other.name)?.5:1
+  return [!last?0:last.name===name?from:Math.ceil(from-(from-last.from)*share(last)),!next?end:next.name===name?to:Math.floor(to+(next.to-to)*share(next))]
 }
 // legs: {track, drive, kind, seed, parked}. parked is how long it stood there before the leg began.
 export function save(legs){
@@ -49,8 +54,8 @@ export function save(legs){
       const file=files.get(name)
       if(!file || leave<=enter) return
       // A little more on both sides: at the edge of the model there is no other tile to take over.
-      const [c,r]=name.split(',').map(Number), near=i=>{const [x,z]=pose(seen[i][1]);return Math.max(Math.abs(x-c*TILE),Math.abs(z-r*TILE))<HALF+OVER}
-      const last=stretches[n-1], next=stretches[n+1], first=!last?0:last.name===name?from:Math.ceil((last.from+from)/2), final=!next?end:next.name===name?to:Math.floor((to+next.to)/2)
+      const [c,r]=name.split(',').map(Number), near=i=>{const [x,z]=pose(seen[i][1]);return Math.max(Math.abs(x-c*TILE),Math.abs(z-r*TILE))<HALF+OVER[kind===6?1:0]}
+      const [first,final]=room(stretches,n,end,name=>files.has(name))
       let i=from, j=to
       while(i>first && near(i-1)) i--
       while(j<final && near(j+1)) j++
@@ -60,7 +65,7 @@ export function save(legs){
       let a=0, b=points.length-1
       while(a+1<points.length && points[a+1][0]<=begin-start) a++
       while(b>0 && points[b-1][0]>=stop-start) b--
-      const used=points.slice(a,b+1), base=Math.max(0,seen[i][1]-3), top=Math.min(line.length,seen[j][1]+3)
+      const used=points.slice(a,b+1), reach=kind===6?4:3, base=Math.max(0,seen[i][1]-reach), top=Math.min(line.length,seen[j][1]+reach)
       const shape=thin(line.part(base,top)), key=shape.map(q=>q.map(v=>v.toFixed(2))).join()
       if(!file.known.has(key)){file.known.set(key,file.lines.length);file.lines.push(shape)}
       const ramp=track.ramps[0], turn=t=>((t%PERIOD)+PERIOD)%PERIOD

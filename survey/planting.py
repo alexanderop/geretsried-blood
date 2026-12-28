@@ -56,4 +56,4 @@ def plant_gardens(tile):
     """Hedges, fences and what stands in the gardens, from tools/gardens.py."""
     for x, z, turn, kind in tile.town.gardens:
         at = local(x, z)
-        if tile_of(*at) == tile.at: tile.emit(R.garden, *at, math.cos(math.radians(turn)), math.sin(math.radians(turn)), kind)
+        if tile_of(*at) == tile.at and all(math.dist(at, s) > 3.2 for s in tile.shelters): tile.emit(R.garden, *at, math.cos(math.radians(turn)), math.sin(math.radians(turn)), kind)

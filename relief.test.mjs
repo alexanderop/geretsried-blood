@@ -63,6 +63,7 @@ const {bag,parcel}=JSON.parse(read('names.json')).forms, PURCHASES=[bag,parcel]
 let below=0
 for(let t=0;t<600;t+=3.7){
   moving('cars',([x,y,z])=>{if(ramp(x,z) && y-ground(x,z)<.09) below++;else stands('car',x,y,z,.1,.1)},t)
+  moving('buses',([x,y,z])=>stands('bus',x,y,z,.1,.1),t)
   moving('bikes',([x,y,z])=>stands('bicycle',x,y,z,.085,.09),t)
   // The water carriers of the fountain stand in the channel.
   // Purchases are carried in the hand or lie in a trolley.

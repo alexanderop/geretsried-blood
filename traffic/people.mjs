@@ -104,11 +104,11 @@ function intrudes(s){
 function blocked(s){
   if(intrudes(s)) return true
   if(keys(s,key=>occupied.get(key)?.some(other=>conflict(s,other)))) return true
-  // Check unmarked driveways and shared lanes too. The car grid extends
-  // 5.6 metres around each car, enough to cover the whole short stretch.
+  // Check unmarked driveways and shared lanes too. The grid extends
+  // 3.5 metres around each car or bus, enough to cover the whole short stretch.
   if(nearCars(s.x,s.z)) for(let tick=s.begin;tick<s.end;tick++){
     const [x,z,u,v]=body(s,tick)
-    if(meets(tick,x,z,u,v,0,s.kind,-1)) return true
+    if(meets(tick,x,z,u,v,0,s.kind,s.kind.boards||-1)) return true
   }
   return false
 }
@@ -162,6 +162,17 @@ export function planVisit(there,back,begin,end){
     return [...first.drives,...last.drives]
   }
   return null
+}
+// Off a bus, for a walk and back to the stop, and at a given time into the next bus. off ends where this person waits, and on begins there.
+export function planPassenger(off,on,begin,board,latest){
+  const list=[], first=journey(off.pace,kerbs(off,off.kind),off.kind,begin,true), last=journey(on.pace,[],on.kind,board,true)
+  if(!first || !last || first.end>board-2 || last.end>latest) return null
+  const hold={pose:'wait',at:off.pace.n,t0:first.end,duration:board-first.end}
+  if(!first.steps.every(step=>stretches(off,off.kind,step,list)) || !stretches(off,{...off.kind,boards:0},hold,list) || !last.steps.every(step=>stretches(on,on.kind,step,list))) return null
+  first.steps.push(hold)
+  first.end=board
+  remember(list)
+  return [first,last]
 }
 function remember(list){
   for(const s of list) keys(s,key=>{

@@ -20,7 +20,7 @@ function distribute(rows,tile,part,sides,into){
 }
 
 export function createMoving({engine,tiles,meshes,people}){
-  const {cars,wheels,props,birds}=meshes, flying=new Pile, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
+  const {cars,wheels,props,birds,buses}=meshes, calling=new Pile, flying=new Pile, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}, glass=new Float32Array(65536)
   // The pile of someone in the simulation, or of what they carry: things have a negative number.
   function pileOf(rows,i){
@@ -43,7 +43,7 @@ export function createMoving({engine,tiles,meshes,people}){
   // Only tiles with detail count, not the whole town.
   function drive(time,eye,mode){
     flock(time,eye,mode)
-    for(const pile of [...driving,...walking,...objects,riding]) pile.size=0
+    for(const pile of [...driving,...walking,...objects,riding,calling]) pile.size=0
     const limit=metres(FADES.TRAFFIC)[1], crowd=metres(FADES.CROWD)[1], small=metres(FADES.SMALL)[1]
     let count=0
     for(const tile of tiles){
@@ -52,6 +52,7 @@ export function createMoving({engine,tiles,meshes,people}){
       const sides=tile.beside.map(other=>other?presence(other):1)
       engine.timetable((tile.current.timetable?tile.current:tile.former).timetable)
       distribute(engine.moving('cars',tile.open,time),tile,part,sides,(rows,i)=>driving[styleOf(rows,i)])
+      distribute(engine.moving('buses',tile.open,time),tile,part,sides,()=>calling)
       if(away<crowd) distribute(engine.moving('people',tile.open,time),tile,part,sides,(rows,i)=>{
         const id=rows[i+6]
         // The simulated market winds down at dusk. Keep the stone carriers.
@@ -71,6 +72,7 @@ export function createMoving({engine,tiles,meshes,people}){
     lenses.count=count/5
     const all=pile=>everyRow(pile.data,pile.size)
     cars.forEach((levels,style)=>share(levels,carEnds(),eye,all(driving[style]),0))
+    share(buses,carEnds(),eye,all(calling),0)
     people.forEach((levels,kind)=>share(levels,[metres(FADES.PEOPLE),metres(FADES.CROWD)],eye,all(walking[kind]),0))
     props.forEach((levels,i)=>share(levels,[metres(FADES.CROWD)],eye,all(objects[i]),0))
     share(wheels,[metres(FADES.SMALL)],eye,all(riding),0)

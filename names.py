@@ -52,9 +52,9 @@ if weather["WEATHER_LOOP"]%weather["WEATHER_PUFF"]: raise ValueError("The puffs 
 parts = {"PART_"+name.upper(): k+40 for k, name in enumerate(names["parts"])}
 
 if __name__ == "__main__":
-    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **sites, "SHUTTLE_START":names["shuttleStart"], "SWING":names["swing"]["chain"], "SWING_BEAM":names["swing"]["beam"], **{k: weather[k] for k in ("WEATHER_LOOP", "WEATHER_FLOCK")}, **numbers, **gardens, **actions, **parts}.items()),
+    write("engine/names.blood", ["namespace isar", "", *(f"const {k}: f32 = {float(v)}" for k, v in {**edges, **sites, "SHUTTLE_START":names["shuttleStart"], "BUS_DOOR_FRONT":names["busDoors"][0], "BUS_DOOR_REAR":names["busDoors"][1], "SWING":names["swing"]["chain"], "SWING_BEAM":names["swing"]["beam"], **{k: weather[k] for k in ("WEATHER_LOOP", "WEATHER_FLOCK")}, **numbers, **gardens, **actions, **parts}.items()),
                                  *(f"const {k}: u64 = {v}" for k, v in items.items()), *(f"const {k}: i32 = {v}" for k, v in forms.items()), *plan])
-    write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in {**numbers, **actions, **parts, "SHUTTLE":names["shuttle"], "SWING_BEAM":names["swing"]["beam"], **{k: float(v) for k, v in weather.items()}}.items())])
+    write("names.glsl", [f"#define TILE {float(names['tile'])}", *(f"#define {k} {v}" for k, v in {**numbers, **actions, **parts, "SHUTTLE":names["shuttle"], "BUS_DOOR_FRONT":float(names["busDoors"][0]), "BUS_DOOR_REAR":float(names["busDoors"][1]), "SWING_BEAM":names["swing"]["beam"], **{k: float(v) for k, v in weather.items()}}.items())])
     (root/"host").mkdir(exist_ok=True)
     write("host/names.js", [f"export const TILE={names['tile']}, HALF=TILE/2", f"export const POSE_COUNT={36+len(names['poses'])}, SHUTTLE={names['shuttle']}, SHUTTLE_START={names['shuttleStart']}, WEATHER_LOOP={weather['WEATHER_LOOP']}", "// Meshes that form() in engine/models.blood makes. Of a block this is the first.",
                              "export const FORMS={"+",".join(f"{k.removeprefix('FORM_').lower()}:{v}" for k, v in forms.items() if not k.endswith("_END"))+"}"])

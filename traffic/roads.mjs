@@ -2,7 +2,7 @@
 // speed limits, signs and turn restrictions come from OpenStreetMap (geretsried-roads.json), widths
 // from the drawn streets, and the lanes of the B11 junction from geretsried-lanes.json.
 import {Line,bend,shifted,rounded,far,clamp} from './geometry.mjs'
-import {json,local,onMap,street,outside,solid,posts,dodged,aisles} from './survey.mjs'
+import {json,local,onMap,street,outside,solid,posts,dodged,aisles,busways} from './survey.mjs'
 
 export const CAR=[2.08,.88], AXLES=1.3
 const RANKS={motorway:6,trunk:6,primary:6,secondary:5,tertiary:4,unclassified:2.5,residential:2,living_street:1,service:.5}
@@ -33,11 +33,11 @@ function pieces(line,test,least){
 export function network(){
   const town=json('src/data/towns/geretsried-roads.json'), closed=['private','no','permit','delivery','customers']
   // ---- Streets between junctions ----
-  const ways=[...town.ways,...aisles].filter(w=>RANKS[w.highway.replace('_link','')] && ![w.access,w.motor_vehicle,w.vehicle].some(v=>closed.includes(v)) && w.tunnel===undefined
+  const ways=[...town.ways,...aisles,...busways].filter(w=>RANKS[w.highway.replace('_link','')] && ![w.access,w.motor_vehicle,w.vehicle].some(v=>closed.includes(v)) && w.tunnel===undefined
     && w.points.some(p=>onMap(...local(p),60))).map(w=>{
     const back=w.oneway==='-1', turn=list=>back?[...list].reverse():list
     const rank=RANKS[w.highway.replace('_link','')]-(w.highway.endsWith('_link')?.5:0)+(w.highway==='residential' && Number(w.maxspeed)>=50?.5:0)
-    return {id:w.osm,rank,lot:w.lot===true,once:back || ['yes','true','1'].includes(w.oneway) || w.junction==='roundabout',ring:w.junction==='roundabout',
+    return {id:w.osm,rank,lot:w.lot,once:back || ['yes','true','1'].includes(w.oneway) || w.junction==='roundabout',ring:w.junction==='roundabout',
       speed:(Number(w.maxspeed)||LIMITS[Math.ceil(rank)] || 30)/3.6*.92,nodes:turn(w.nodes),points:turn(w.points).map(local)}
   })
   const degree=new Map

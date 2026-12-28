@@ -29,6 +29,8 @@ export function createMeshes(engine){
   const hedges=[FORMS.hedge,FORMS.hedge_sparse].map(kind=>shape(kind))
   // Four body styles near the lens and simpler ones further away. Parked cars have their own copies, which rarely change.
   const bodies=[0,1,2,3].map(style=>{const plainest=form(FORMS.car_far+style);return [FORMS.car,FORMS.car_middle,FORMS.car_far].map((kind,k)=>shape(kind+style,k===1?plainest:null))})
+  // Buses have the same three versions.
+  const plain=form(FORMS.bus+2), buses=[0,1,2].map(k=>shape(FORMS.bus+k,k===1?plain:null))
   const fruit=()=>[FORMS.fruit,FORMS.fruit_far].map(prototype)
   return {
     // Makers for the copies of one tile. Tiles without detail only have the last versions of each tree.
@@ -36,6 +38,6 @@ export function createMeshes(engine){
     // Shared by the whole map.
     props:Array.from({length:FORMS.swing-FORMS.bag+1},(_,i)=>[prototype(FORMS.bag+i)]),
     birds:[prototype(FORMS.bird)],
-    tuft:prototype(FORMS.tuft),crates:fruit(),beds:fruit(),wheels:[prototype(FORMS.bicycle)],cars:bodies.map(make),parked:bodies.map(make)
+    tuft:prototype(FORMS.tuft),crates:fruit(),beds:fruit(),wheels:[prototype(FORMS.bicycle)],cars:bodies.map(make),buses:make(buses),parked:bodies.map(make)
   }
 }

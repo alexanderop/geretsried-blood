@@ -120,7 +120,7 @@ for(const {at:[column,row],traffic} of tiles){
   if(raw.length/4>plan[1]) throw Error(traffic+' overflows its buffer')
   new Uint8Array(e.memory.buffer,plan[0],raw.length).set(raw)
   for(const seconds of [0,17.3,59.5,1234.5]){
-    for(const name of ['cars','people','bikes']) note(`tile ${column},${row} ${name} at ${seconds}`,rows,e[name](...timetable,...rows,...relief,seconds,15)*8)
+    for(const name of ['cars','buses','people','bikes']) note(`tile ${column},${row} ${name} at ${seconds}`,rows,e[name](...timetable,...rows,...relief,seconds,15)*8)
     const floats=e.signals(...timetable,...rows,...relief,seconds)*5
     note(`tile ${column},${row} signals at ${seconds}`,rows,floats)
     paint(rows,floats)

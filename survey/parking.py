@@ -2,6 +2,7 @@
 import math
 from names import R
 from survey.shapes import heading, segment_gap
+from survey.stops import CLEAR
 
 # Metres per plot.
 PLOT = 6.5
@@ -9,7 +10,8 @@ PLOT = 6.5
 def park_cars(tile):
     # Those of the centre were counted on the aerial, see centre.py.
     if tile.home: return
-    gates = [r[:2] for r in tile.records(R.garage_door)]
+    # Keep clear of garages and bus stops.
+    gates = [(r[:2], 7) for r in tile.records(R.garage_door)]+[(stop, CLEAR) for stop in tile.stops]
     roads = tile.records(R.road)
     paths = [(r[:2], r[2:4], 3) for r in tile.records(R.path)]
     for road in roads:
@@ -25,5 +27,5 @@ def park_cars(tile):
             o = half+.75
             x, z = a[0]+ux*t-uz*o*side, a[1]+uz*t+ux*o*side
             if not tile.holds(x, z) or not tile.beside_house(x, z) or not tile.free(x, z): continue
-            if any(segment_gap((x, z), c, d) < gap for c, d, gap in blocked) or any(math.dist((x, z), gate) < 7 for gate in gates): continue
+            if any(segment_gap((x, z), c, d) < gap for c, d, gap in blocked) or any(math.dist((x, z), gate) < room for gate, room in gates): continue
             tile.emit(R.parked_car, x, z, ux*side*-1, uz*side*-1, k*7+int(line)*3, 1)

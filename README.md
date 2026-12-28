@@ -261,6 +261,7 @@ moves it to the edge.
   | `facades.py` | Plaster, patterns and railings of single houses, by survey number |
   | `fittings.py` | Doors, garage doors and balconies |
   | `streets.py`, `signals.py`, `parking.py` | Streets and paths, traffic lights, cars at the kerb |
+  | `stops.py` | Bus stops: sign, timetable, shelter or bench, and the bays on the B11 |
   | `planting.py` | Water, trees and gardens |
   | `shops.py` | Shop signs and their atlas |
   | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
@@ -273,7 +274,7 @@ moves it to the edge.
   | `shapes.py` | Geometry of walls, roofs and lines |
 - `places.py` writes the search index for `crop.py`, see [Search](#search).
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
-  `tools/roads.py` downloads the streets of the whole town.
+  `tools/roads.py` downloads the streets of the whole town, `tools/buses.py` its bus lines and stops.
 - `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
   that again when roads, paths or a photo change. Where a front is built by hand, the distant mesh keeps the plain surveyed wall (`far_wall` in `names.json`). In the distant mesh, each triangle corner
   refers back to a vertex by its index relative to the next unused vertex. Distances below 255
@@ -281,7 +282,7 @@ moves it to the edge.
 - `engine/engine.blood` owns lighting and mesh generation.
 - `engine/square.blood` owns the handmade details around Karl-Lederer-Platz.
 - `engine/junction.blood` owns the B11 junction: paint, signals, signs and the signal plan.
-- `engine/models.blood` owns the tree, car and fruit meshes and the row format.
+- `engine/models.blood` owns the tree, car and fruit meshes and the row format, `engine/bus.blood` the mesh of the buses.
 - `traffic/` plans the traffic, see [Traffic](#traffic). `engine/traffic.blood` reads the timetables and owns
   the Böhmwiese car park.
 - `engine/paths.blood` owns foot and cycle paths, pavements, guard rails, hedges and bicycles.
@@ -293,6 +294,7 @@ moves it to the edge.
   over 6 km it takes five seconds. A short one stays low.
 - `laeden.svg` and `tiles/*.svg` hold the shop names of one tile each. `crop.py` generates them from the place index. They are loaded with
   the detail of the tile, which may have up to 64 shops.
+- `boards.svg` holds the destination boards of the buses, one row of 128 by 18 light dots per line.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
 - `smoke.*` draw the smoke of the chimneys. `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
@@ -376,12 +378,13 @@ second. The same moment always looks the same, and nothing is simulated while yo
    cross the pavement is not used.
 2. The B11 junction, the square, the garage ramp and the car park have several lanes that no map describes.
    They are traced in `geretsried-lanes.json` and replace the mapped streets there.
-3. `plan.mjs` sends cars through, the B11 first and the quiet streets last. `timetable.mjs` finds for each one
+3. Buses come first, because they have one way each and must stop at the right places, see [Buses](#buses). Then `plan.mjs` sends cars through, the B11 first and the quiet streets last. `timetable.mjs` finds for each one
    a drive that keeps clear of everyone planned before. It may wait only where the rules allow it: at a red
    light, at a stop or give-way sign, before a street of higher rank, for traffic from the right between equal
    streets, for oncoming traffic when turning left, and in a queue. It may also drop back behind a slower car.
    On the main roads a drive is repeated every minute, like the signals. So only a few have to be found, however
-   long the way is. Some minutes are left out, so that no two look the same. The signals along the B11 follow
+   long the way is. Some minutes are left out, so that no two look the same. In a minute in which a bus is in the way, the
+   car stays behind it, and so do those behind that car (`behind()`), or nobody drives. The signals along the B11 follow
    the junction in the centre with a delay that lets most of the cars through in one go (`waves()`).
 4. Riders and walkers come after the cars. `paths.mjs` looks for nearby exits along mapped paths,
    pavements and quiet streets. Where the edge is too far away, people take shorter circuits and turn
@@ -403,7 +406,7 @@ second. The same moment always looks the same, and nothing is simulated while yo
 `tuning.mjs` holds the numbers: how cars, riders and walkers move, and how many there are. `report.mjs` prints the progress.
 The order of the steps is at the end of `plan.mjs`. Whoever has the fewest options is planned first.
 
-Nobody appears or vanishes in view, except customers at their car or in the door of a shop. Journeys begin and end at the edge of the map or on the garage ramp.
+Nobody appears or vanishes in view, except customers at their car or in the door of a shop, and passengers inside a bus. Journeys begin and end at the edge of the map or on the garage ramp.
 Residents live in the model: their car stands in front of the garage, backs out, runs an errand and comes
 home. That is also how dead ends get their traffic, since a car could not turn there. A path that leads nowhere
 gets walkers who turn round.
@@ -420,7 +423,7 @@ Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions 
 (read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
 of the signals outside the centre, with a main and a side phase in the 60 seconds of the B11. The mapped speed
 limits are driven at 92 %. Simplified: drivers do not stop for people at zebra crossings, there are no
-buses or lorries, and private roads, yards and service roads stay empty, except the car parks at [Am Stern](#am-stern). Some short dead ends have no usable
+lorries and nobody overtakes, and private roads, yards and service roads stay empty, except the car parks at [Am Stern](#am-stern). Some short dead ends have no usable
 drive and therefore no cars. A few mapped paths stay empty because a surveyed wall stands on them.
 
 `traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may
@@ -429,6 +432,48 @@ pass a red light, and nobody on a path may be run over.
 
 `people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
 side-by-side waits and overtaking on a shared path.
+
+### Buses
+
+Lines 310, 370 and 378 run, 370 and 378 as in the regional network of the MVV. Each has one bus every ten minutes, because the timetable repeats after that
+time. A trip takes longer than that (78 minutes for the 310, there and back), so several buses of a line are on the way at once.
+
+- **Mapped**, from OpenStreetMap, read on 28 December 2026 with `tools/buses.py`: the course of the lines, 92 stops on the map with the side of the street, shelters and
+  benches, and the bay for buses at the Schulzentrum. They are in `src/data/towns/geretsried-buses.json`. The names and the order of the stops agree with the
+  [MVV network map](https://www.mvv-muenchen.de/fileadmin/mediapool/downloads/plaene/netzplaene/2027/2026_12_layout_Netz_Wolfr_Geretsried_SCREEN.pdf) of December 2026.
+  That the stops on the B11 have bays is seen in DOP20.
+- **Invented**: all times, how long a bus stands (12 to 20 seconds), the passengers, the size of the bays, which side of the sign the shelter is on, and which line has which colours.
+  Also the way between the edge of the map and a stop where a line begins or ends in the town: the 370 to Wolfratshausen begins in Stein, the 378 ends there, and the 310 stays in the town.
+  Its bus comes in at the south, turns round at Erikaweg and leaves in the south again.
+- **Not running**: X970 and 374 stay on the B11 for its whole length. With them too few cars got through the junction, so the stops Rathaus B11, Sankt Nikolaus and Stein B11 have
+  no bus. 371, 376 and 379 mostly share the streets of the 370 and the 378. All of them are in the data. Which lines run is `BUS_LINES` in `tuning.mjs`.
+- One stop in OpenStreetMap has neither a name nor a line and is left out. The planner puts 89 of the 92 on a lane. Förderschule and both stops at Achmühle
+  lie at drives or side roads that are not among its streets. The three lines call at 78 of them. The rest are the six on the B11, both at Verdiweg and Föhrenwaldstraße, where none of the lines stops,
+  and two more at the Schulzentrum.
+
+`buses.mjs` puts each stop on the nearest lane that has it on its right, and looks for the quickest way from stop to stop along the mapped course. Then it bends that way
+like a rod: a bus of 12 m needs a radius of about 8 m, so it swings out before a tight corner. It keeps its body clear of everything that
+stands there and its wheels on the asphalt, except for up to 45 cm at a few corners. At a stop it pulls over to the kerb. If a turn remains impossible, it is closed and the way goes round it. A line that finds no way does not run, and the planner says so.
+Turns of less than 8 m remain at some sharp corners, because the survey draws them without a rounded kerb.
+
+At a stop the doors open when the bus stands and close before it leaves. `boarding.mjs` plans the passengers: everyone gets off at the rear door, goes for a walk on the pavement nearby, comes back, waits at the
+stop and gets on the next bus at the front door. So as many get on as get off, and nobody appears in view. Two to six wait where there is room.
+Where a pavement is narrow or missing it can be one or nobody. Cars behind a bus wait, or are planned so that they do not meet it.
+
+`engine/bus.blood` builds the bus and `bus()` in `model.frag` paints it. There are two versions of the colours of the MVV, green, white and blue, and the newer navy and lime. The vehicle is generic: no make, logo or slogan. The boards
+are drawn dot by dot by `tools/boards.py` into `boards.svg`. Run it again after `tools/buses.py`.
+`survey/stops.py` places sign, timetable, shelter and bench, draws the bays on the B11 and keeps parked cars 17 m away. Where a shelter finds no room beside houses, trees and paths
+(Johannisplatz, one at Waldfriedhof, and Alleebüchelweg in Gelting) it is left out. In the centre and at Am Stern signs and shelters were built by hand already.
+
+These photographs were looked at only, none is in the repository. They were taken elsewhere in the MVV area. The town shows a bus in green, white and blue
+on its [page about the X970](https://www.geretsried.de/expressbus). Which colours each line has today is not known.
+
+| Seen | Photograph |
+|---|---|
+| Green, white and blue, front and doors | [MVV regional bus, 2015](https://commons.wikimedia.org/wiki/File:MVV-Citaro-Regionalbus_2.jpeg), Aisano, CC BY-SA 3.0 |
+| Green, white and blue, left side | [Markt Schwaben, 2019](https://commons.wikimedia.org/wiki/File:EBE-LA_27.jpg), German Perfectionist, CC BY-SA 4.0 |
+| Navy and lime, front and doors | [Munich, 2024](https://commons.wikimedia.org/wiki/File:M%C3%BCnchen,_MVV-Bus_auf_Linie_204,_1.jpeg), Renardo la vulpo, CC BY-SA 4.0 |
+| Navy and lime with open doors at a stop | [Freising, 2024](https://commons.wikimedia.org/wiki/File:Freising,_MVV-Bus_auf_Linie_635_am_Bahnhof,_2.jpeg), Renardo la vulpo, CC BY-SA 4.0 |
 
 ### Planning time
 
@@ -445,6 +490,9 @@ before writing the timetables. It assigned 865 riders and 1,099 walkers. Of 1,40
 sections longer than eight metres, 67 saw nobody.
 
 With the west, 142 tiles take 213 seconds to the same point: 1,033 riders, 1,194 walkers, and 84 of 1,641 sections without anyone.
+
+Before the buses a whole run for 142 tiles, timed with `time node traffic/plan.mjs` on 28 December 2026, took 208 seconds. With them it takes 285: 5 for the ways and drives of the buses, 30 for the passengers,
+and most of the rest for cars that have to find a place behind a bus. There are fewer cars on the B11 than before, 118 instead of 160 in ten minutes straight on through the junction in the centre.
 
 A new plan gives the cars other numbers. `life.test.mjs` then asks for another car for the shuttle scene (`shuttle` and `shuttleStart` in `names.json`).
 
@@ -702,8 +750,8 @@ They are simplified drawings of the German StVO designs. Do not use them for nav
 
 - Traffic volume: the town's [mobility plan](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/verkehr/mobiliaetskonzept/Mobilitaetskonzept%20Stadt%20Geretsried.pdf)
   reports about 37,000 vehicles a day on the B11, counted in September 2019. That is
-  roughly 26 per minute on average. The simulation sends 23 a minute through the
-  junction. The report does not say where on the B11 the count took place.
+  roughly 26 per minute on average. The simulation sends 18 a minute through the
+  junction, because a bus on the B11 leaves a gap in front of it. The report does not say where on the B11 the count took place.
 - Buildings: photographs in the [2025 development study](https://www.geretsried.de/user_uploads/de/bauen-verkehr-umwelt/stadtentwicklung/Integriertes-staedtebauliches-Entwicklungskonzept/Integriertes-staedtebauliches-Entwicklungskonzept-mit-Vorbereitenden-Untersuchung-2025.pdf)
   (pp. 40, 54, 60, 64 and 80) informed the white parapet balconies of PulsG, the plaster
   colours, the concrete ramp walls and the disc-shaped street lamps. Other houses get a colour
