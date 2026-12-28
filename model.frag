@@ -3,7 +3,7 @@ in vec3 pos, bend, local, light;
 in vec2 uv;
 flat in int part;
 flat in vec2 tag;
-flat in float away;
+flat in float away, breeze, cloudy;
 uniform sampler2D leaves;
 uniform int shape; // 0 hatchback, 1 estate, 2 SUV, 3 van
 out vec4 color;
@@ -223,6 +223,7 @@ void person(vec3 n,float shade){
     color=finish(lit(c,n,pos,shade,occlusion,gloss,.04),pos);
 }
 void main(){
+    overcast=cloudy;
     // Traffic of a tile that comes or goes carries its share in the fraction of the last number, see Pile in host/levels.js.
     float hidden=vehicle || part>=10?fract(tag.y)/.45:0.;
     dissolve(away,moment(tag.x),hidden>0.?vec2(0.,1.-hidden):shown);
@@ -294,6 +295,10 @@ void main(){
         if(part==PART_GOLD) c=vec3(.67,.35,.095);
         if(part==PART_BLUE) c=vec3(.11,.15,.25);
         if(part==PART_WING) c=vec3(.29,.32,.38);
+        if(part==PART_FEATHER || part==PART_PINION){
+            // A gull with grey wings and dark tips, or a rook.
+            c=tag.y<1.?vec3(.022,.024,.030):part==PART_FEATHER?vec3(.80,.80,.78):abs(local.z)>.40?vec3(.05):vec3(.50,.53,.57);
+        }
         if(part==PART_LEAF) c=vec3(.04,.24,.055);
         if(part==PART_ROSE) c=vec3(.77,.045,.15);
         if(part==PART_FUR || part==PART_TAIL || part==PART_PAW) c=vec3(.46,.19,.038);
@@ -338,7 +343,7 @@ void main(){
     float t=tag.x;
     bool fir=tag.y>1.5;
     c*=fir?vec3(.42,.56,.50):mix(vec3(.44,.56,.36),vec3(.62,.66,.34),fract(t*5.7));
-    c*=.62+.76*twig.z;
+    c*=(.62+.76*twig.z)*sheen(breeze);
     n=normalize(n+1.1*(twig-.5));
     float inside=smoothstep(.04,.34,length(local.xz)+.5*max(0.,local.y-.55))*(.55+.45*smoothstep(-.7,.6,n.y));
     float occlusion=.38+.62*inside;

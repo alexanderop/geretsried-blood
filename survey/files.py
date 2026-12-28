@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 from names import R
+from survey.flocks import flocks
 from survey.shops import atlas_of
 from survey.tile import HOME
 
@@ -23,6 +24,7 @@ def write_tile(tile):
     print(files["data"], len(tile.houses), "houses", tile.count(R.tree), "trees", tile.count(R.road), "roads", len(tile.data)//40, "records")
 
 def write_manifest(tiles):
+    birds = flocks(tiles)
     path = root/"tiles.json"
     # The colours of the ground while its photo is on the way, from tools/far.py.
     looks = {tuple(t["at"]): t["look"] for t in json.loads(path.read_text()) if "look" in t} if path.exists() else {}
@@ -30,6 +32,7 @@ def write_manifest(tiles):
     for tile in tiles:
         entry = {"at":list(tile.at), **files_of(tile.at)}
         if not tile.cells: del entry["signs"]
+        if tile.at in birds: entry["flock"] = birds[tile.at]
         if tile.at in looks: entry["look"] = looks[tile.at]
         entries.append(entry)
     path.write_text("[\n"+",\n".join(map(json.dumps, entries))+"\n]\n")

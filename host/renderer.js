@@ -2,6 +2,7 @@
 import {TILE} from './names.js'
 import {canvas,gl,coarse,show} from './gpu.js'
 import {FOCAL,FADES,NEVER,metres,distanceTo} from './levels.js'
+import {airtime} from './moving.js'
 
 const EXPOSURES=[.54,.72,1.75]
 
@@ -19,9 +20,24 @@ function lightScene(programs,camera,lighting,time){
     gl.uniformMatrix4fv(at('sun'),false,camera.sun)
     gl.uniform1i(at('mode'),lighting)
     gl.uniform1f(at('clock'),time)
+    gl.uniform1f(at('air'),airtime(time))
+    gl.uniform2f(at('still'),...metres(FADES.SWAY))
     gl.uniform1f(at('reach'),camera.span)
     gl.uniform3f(at('eye'),camera.eyeX,camera.eyeY,camera.eyeZ)
   })
+}
+
+// Smoke lies over everything else that is drawn. It leaves no depth, because contact.frag would darken the air around it.
+function chimneys({smoke},{tiles},camera,copies){
+  gl.useProgram(smoke.program)
+  gl.uniformMatrix4fv(smoke.at('camera'),false,camera.view)
+  gl.depthMask(false)
+  for(const tile of tiles) if(tile.seen) for(const [version,part] of [[tile.current,tile.turn],[tile.former,1-tile.turn]]){
+    if(!version?.plumes) continue
+    gl.uniform1f(smoke.at('part'),part)
+    copies(version.plumes,smoke.at)
+  }
+  gl.depthMask(true)
 }
 
 export function createRenderer(programs,world,camera){
@@ -119,6 +135,7 @@ export function createRenderer(programs,world,camera){
     gl.uniform1i(model.at('vehicle'),1)
     copies(world.meshes.wheels,model.at)
     for(const prop of world.meshes.props) copies(prop,model.at)
+    if(!shadow) copies(world.meshes.birds,model.at)
     world.meshes.cars.forEach((levels,style)=>{gl.uniform1i(model.at('shape'),style);copies(levels,model.at,shadow);copies(world.meshes.parked[style],model.at,shadow)})
     gl.useProgram(body.program)
     gl.uniform2f(body.at('shown'),0,1)
@@ -240,6 +257,7 @@ export function createRenderer(programs,world,camera){
     gl.enable(gl.DEPTH_TEST)
     scene(camera.view,false)
     meadow()
+    chimneys(programs,world,camera,copies)
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,drawing)
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,resolve)
     gl.blitFramebuffer(0,0,wide,high,0,0,wide,high,gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT,gl.NEAREST)

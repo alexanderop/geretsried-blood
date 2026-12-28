@@ -13,7 +13,7 @@ Shift, or use the arrow keys to turn and tilt. Double-click to fly closer. On a 
 screen, pinch to zoom, twist to turn and slide two fingers to tilt. The buttons fly to
 the Rathaus, the market and the B11 junction. The magnifying glass finds districts, streets
 and places (see [Search](#search)). The tag button shows and hides the [names](#names-on-the-model). The half-moon button runs a day and
-night cycle of 26 seconds per lighting. Pause freezes traffic and people. Reduced
+night cycle of 26 seconds per lighting. Pause freezes traffic, people and the weather. Reduced
 motion starts paused and replaces flights and fades with cuts.
 
 ## Street life
@@ -167,7 +167,7 @@ pnpm check
 ```
 
 The check lints the code, runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
-offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic, tests the search and visits every flight, control and lighting at desktop and phone widths.
+offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic, checks the weather, tests the search and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 `pnpm lint` alone takes a few seconds. It fails on mistakes, on code that nothing uses, and on functions that are too large:
@@ -268,6 +268,7 @@ moves it to the edge.
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
   | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
+  | `flocks.py` | Where birds circle, and how high |
   | `files.py` | File names of the tiles, and `tiles.json` |
   | `shapes.py` | Geometry of walls, roofs and lines |
 - `places.py` writes the search index for `crop.py`, see [Search](#search).
@@ -286,13 +287,14 @@ moves it to the edge.
 - `engine/paths.blood` owns foot and cycle paths, pavements, guard rails, hedges and bicycles.
 - `engine/details.blood` owns doors, balconies, street furniture, solar rows, dormers, the
   water basin and the paving bands of the new centre.
+- `engine/weather.blood` owns the birds and says which chimneys smoke, see [Wind, clouds, birds and smoke](#wind-clouds-birds-and-smoke).
 - `engine/relief.blood` owns the ground heights and puts everything on them.
 - `engine/camera.blood` owns the camera, flights and clearance over roofs and slopes. A long flight rises, travels and descends;
   over 6 km it takes five seconds. A short one stays low.
 - `laeden.svg` and `tiles/*.svg` hold the shop names of one tile each. `crop.py` generates them from the place index. They are loaded with
   the detail of the tile, which may have up to 64 shops.
 - `verkehr.svg` holds the traffic sign atlas, five by five cells in the order used by `signs()`.
-- `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
+- `smoke.*` draw the smoke of the chimneys. `model.*` and `figure.vert` shade the instanced meshes, `sky.*` the sky and horizon.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
 - `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `levels.js` holds the
   detail for each distance, `renderer.js` the drawing passes, `controls.js` mouse, touch and keys, `panel.js` the buttons,
@@ -473,6 +475,31 @@ Cuttings, walls and kerbs finer than 20 m are missing. Which side of a house is 
 `relief.test.mjs` compares the slopes with the survey and measures cars, people, plants, surfaces, walls and
 the borders between tiles against the ground.
 
+## Wind, clouds, birds and smoke
+
+All of it is invented. No weather, bird or chimney was observed; only the trees, roofs and rivers they belong to are surveyed or mapped,
+and where the chimneys stand is a rule. Everything depends on the place on the map and on the shared clock alone. So new tiles have it at
+once, no tile border can show, the same second always looks the same, and Pause and reduced motion stop it.
+
+- **Wind** blows to the east-north-east. `wind()` in `light.glsl` gives its strength at a place: a slow wave over the map with gusts of about
+  75 × 190 m in it, which travel at 11 m/s. Trees, hedges, bushes and grass all use it, so a gust crosses a meadow and then reaches the trees behind it.
+  A crown bends by the square of its height, the foot of the trunk stays where it is, and conifers bend half as far. The pass for the
+  shadows runs the same `model.vert`. From where a pixel covers 0.35 m to 0.7 m the bending fades out (`SWAY` in `host/levels.js`). Further away
+  a gust is a paler band over grass and crowns (`sheen()`), because leaves and blades turn their light side up.
+- **Shadows of clouds** are soft noise that drifts at 6.5 m/s. `sunlight()` takes at most 35 % off the sun by day and 16 % at dusk. There are none at night, and the photo of the sky does not move.
+- **Birds** circle in 29 flocks of 7 to 11: rooks over houses, gulls over the Isar, the Loisach and the canal. `survey/flocks.py` gives every
+  two by two tiles at most one, where a tile has 40 houses or 6,000 m² of water, and writes it into `tiles.json` with the height of the highest roof and
+  tree below. They fly at least 8 m above that, and not at night. `engine/weather.blood` works out their way. They are drawn up to 800 m away, where at most
+  60 can be in view, and dissolve before a pixel covers 0.4 m. They cast no shadow.
+- **Smoke** rises from about one house in eight, chosen by the seed that also decides on its plaster. `smoke.vert` moves 18 soft cards per chimney,
+  strongest at dusk. It dissolves before a pixel covers 0.22 m.
+
+The clock of the weather starts again every hour (`weather.loop` in `names.json`). Everything in it repeats a whole number of times in that
+hour, so nothing jumps, and the numbers stay small enough for the shaders however long the page is open.
+
+`weather.test.mjs` runs the shader code on the graphics card and looks for edges between tiles, for jumps in time and at the 35 %. It also checks the
+heights of the birds, their number and the share of chimneys. `smoke.mjs` compares pictures of the same second.
+
 ## Water
 
 `land.py` reads rivers, brooks and ponds from the town snapshot, where they were mapped in OpenStreetMap, and `crop.py` cuts them into
@@ -552,6 +579,7 @@ What counts is how many metres one pixel covers. `host/levels.js` holds the limi
 | Distance | What is drawn |
 |---|---|
 | Near | Everything |
+| A pixel covers 0.2 to 0.4 m | Smoke goes first, then the birds |
 | Middle, a pixel covers 0.4 m | Buildings, roofs, chimneys, lamps, simpler trees, cars and people, photo at half size. No bushes, bicycles, fruit or parts thinner than 20 cm |
 | A pixel covers 0.6 m | Trees as closed crowns without single leaves. Cars and people fade out until it covers 1 m |
 | Far, a pixel covers 1 m | The distant version: plain building blocks and trees on a small photo |

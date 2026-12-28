@@ -5,8 +5,10 @@ import {canvas,coarse} from './gpu.js'
 export const FOCAL=3.7320508
 // Each part fades out while a pixel grows from the first to the second size in metres.
 // TRIM is everything thinner than 20 cm, PARTS are eaves, chimneys and lamps (see sorted() in engine.blood).
-// TRAFFIC and CROWD are the last of the cars and people.
-export const FADES={TRIM:[.2,.4],PARTS:[1,1.7],SMALL:[.18,.3],CARS:[.2,.3],PEOPLE:[.06,.09],FRUIT:[.02,.03],HEDGES:[.2,.3],BUSHES:[.2,.3],TRAFFIC:[.75,1],CROWD:[.6,.9]}
+// TRAFFIC and CROWD are the last of the cars and people. SWAY is how far the wind moves a tree: beyond that it stands still.
+export const FADES={TRIM:[.2,.4],PARTS:[1,1.7],SMALL:[.18,.3],CARS:[.2,.3],PEOPLE:[.06,.09],FRUIT:[.02,.03],HEDGES:[.2,.3],BUSHES:[.2,.3],TRAFFIC:[.75,1],CROWD:[.6,.9],SWAY:[.35,.7],BIRDS:[.25,.4],SMOKE:[.13,.22]}
+// Birds are never drawn beyond this many metres, however large the screen is. So there are at most 60 of them.
+export const FLIGHT=800
 // The versions of a tree, finest first. Each ends where a pixel covers more than until, or at a distance of within metres.
 // shade: its shadow comes from the closed crown, which costs far less. distant: tiles without detail have it as well.
 // meshes.js says which mesh a species has for each. A species may lack some of them.
@@ -37,6 +39,8 @@ export const metres=([from,to])=>{const k=FOCAL*Math.sqrt(canvas.height*canvas.c
 // Where the versions end, in metres from the camera.
 export const treeEnds=()=>new Map(TREES.map(level=>[level,level.within ?? metres(level.until)]))
 export const carEnds=()=>[[75,75],metres(FADES.CARS),metres(FADES.TRAFFIC)]
+
+export const birdEnds=()=>[metres(FADES.BIRDS).map((away,k)=>Math.min(away,[FLIGHT*.75,FLIGHT][k]))]
 
 // Distance from a point to the nearest part of a square of the ground.
 export function distanceTo([x,y,z],tile,reach){

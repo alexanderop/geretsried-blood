@@ -28,7 +28,7 @@ export function createPrograms(glsl){
   }
   const world={city:build('city.vert','city.frag'),model:build('model.vert','model.frag'),
     figure:build('figure.vert','model.frag'),sky:build('sky.vert','sky.frag'),
-    grass:build('grass.vert','grass.frag')}
+    grass:build('grass.vert','grass.frag'),smoke:build('smoke.vert','smoke.frag')}
   const contact=build('post.vert','contact.frag'), post=build('post.vert','post.frag')
   // Sets uniforms on all programs that draw the world.
   const each=set=>{for(const p of Object.values(world)){gl.useProgram(p.program);set(p.at)}}

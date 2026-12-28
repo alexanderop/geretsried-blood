@@ -22,6 +22,8 @@ const KOENIGSBERGER_ANGLE: f32 = 0.775
 const SHUTTLE_START: f32 = 59.1
 const SWING: f32 = 1.74
 const SWING_BEAM: f32 = 2.05
+const WEATHER_LOOP: f32 = 3600.0
+const WEATHER_FLOCK: f32 = 82.0
 const MAT_GROUND: f32 = 0.0
 const MAT_BUILDING: f32 = 1.0
 const MAT_ROAD: f32 = 2.0
@@ -185,6 +187,8 @@ const PART_FOAM: f32 = 59.0
 const PART_HANDLE: f32 = 60.0
 const PART_CHAIN: f32 = 61.0
 const PART_RUBBER: f32 = 62.0
+const PART_FEATHER: f32 = 63.0
+const PART_PINION: f32 = 64.0
 const ITEM_BIN: u64 = 0
 const ITEM_STANDS: u64 = 1
 const ITEM_HYDRANT: u64 = 2
@@ -254,6 +258,8 @@ const FORM_BREAD: i32 = 61
 const FORM_PLATE: i32 = 62
 const FORM_TROLLEY: i32 = 63
 const FORM_SWING: i32 = 64
+const FORM_BIRD: i32 = 65
+const FORM_SMOKE: i32 = 66
 fn cycle_time() -> f32 { 60.0 }
 fn green_start(group:u64) -> f32 { if group == 0 { 0.0 } else if group == 1 { 30.0 } else if group == 2 { 45.0 } else if group == 3 { 0.0 } else { 42.0 } }
 fn green_end(group:u64) -> f32 { if group == 0 { 25.0 } else if group == 1 { 40.0 } else if group == 2 { 54.0 } else if group == 3 { 36.0 } else { 54.0 } }

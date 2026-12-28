@@ -10,7 +10,7 @@ out vec3 pos, bend, local, light;
 out vec2 uv;
 flat out int part;
 flat out vec2 tag;
-flat out float away;
+flat out float away, breeze, cloudy;
 void main(){
     part=int(surface.z+.5);
     uv=surface.xy;
@@ -19,6 +19,9 @@ void main(){
     local=vertex;
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(-ahead.y,ahead.x);
     vec3 v=vertex, n=normal;
+    vec2 bow=vec2(0.);
+    breeze=0.;
+    cloudy=shadowPass?0.:clouds(rowA.xz,air);
     if(part>=PART_AMBER && part<=PART_HANDLE){
         // Tilt the rim towards the drinker once the handle reaches the mouth.
         float angle=.61*smoothstep(.72,1.,rowB.y);
@@ -42,6 +45,18 @@ void main(){
         v.xy=vec2(.13,.33)+mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(v.xy-vec2(.13,.33));
     }
     if(part==PART_WING) v.y+=abs(v.z)*sin(clock*27.)*rowB.y;
+    if(part==PART_FEATHER || part==PART_PINION){
+        // Gulls are larger and beat more slowly. rowB.y is 0 while a bird glides. It leans into the bend of its way.
+        bool gull=rowB.w>=1.;
+        float own=floor(fract(rowB.z*.618)*8.), turn=(gull?10800.:15300.)*ROUND*air+(own*360.)*ROUND*air+rowB.z*2.4;
+        float far=abs(v.z), beat=sin(turn);
+        if(part==PART_PINION){
+            v.y+=far*(.16+.85*rowB.y*beat)+max(0.,far-.24)*rowB.y*.8*sin(turn-1.2);
+            v.z*=1.-.16*rowB.y*beat*beat;
+        }else v.y-=.03*rowB.y*beat;
+        v.y-=.17*v.z;
+        v*=gull?1.12:.92;
+    }
     if(vehicle){
         if(part==33){
             float a=rowB.y*5./.34;
@@ -62,13 +77,19 @@ void main(){
     else{
         float wide=.88+.3*fract(rowB.z*7.3);
         v*=rowB.y*vec3(wide,1.,wide);
-        if(part==0){
-            float gust=sin(clock*1.3+rowA.x*.11+rowA.z*.07)+.5*sin(clock*3.1+v.x*2.+v.z);
-            v.xz+=gust*.012*v.y*.35;
-            v.y+=.012*sin(clock*4.+v.x*5.+v.z*4.)*uv.x;
+        // The whole tree leans with the wind at its foot. The trunk stands still there, the top moves most, and conifers
+        // are stiffer. Every version does the same at the same height, and so does the mesh that throws the shadow.
+        float moves=1.-smoothstep(still.x,still.y,away);
+        if(moves>0. || !shadowPass) breeze=wind(rowA.xz,air);
+        if(moves>0.){
+            float k=clamp(vertex.y,0.,1.);
+            bow=sway(rowA.xz,breeze,air)*k*k*rowB.y*(rowB.w>1.5?.045:.085)*moves;
+            v.y-=.5*dot(bow,bow)/max(rowB.y,.1);
+            if(part==0) v+=moves*(.35+breeze)*vec3(.030,.022,.030)*sin(vec3(2280.,2640.,2460.)*ROUND*air+v.yxy*vec3(3.1,5.,2.7)+v.zzx*vec3(2.,4.,3.3))*uv.x;
         }
     }
     pos=vec3(rowA.x+ahead.x*v.x+side.x*v.z,v.y,rowA.z+ahead.y*v.x+side.y*v.z);
+    pos.xz+=bow;
     lift=rowA.y;
     // Vehicles stand on the slope with every wheel, plants only with their foot: they grow upright.
     // From further away nobody can see the difference.

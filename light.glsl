@@ -17,6 +17,8 @@ uniform int mode;
 uniform bool shadowPass;
 uniform float reach; // width of the shadow map in metres
 uniform float clock;
+uniform float air; // the same clock for the weather. It starts again after WEATHER_LOOP seconds, and nothing jumps there
+uniform vec2 still; // distances over which the swaying of a tree fades, because it becomes smaller than a pixel
 uniform vec4 span; // distances over which something fades in and out again, in metres
 uniform highp sampler2D terrain; // ground heights, one every grid.z metres
 uniform vec4 grid; // west and north of the first height, step in metres, lowest ground
@@ -46,6 +48,43 @@ bool outside(vec2 at){
     ivec2 k=ivec2(floor((at-area.xy)/TILE));
     return k.x<0 || k.y<0 || k.x>31 || k.y>31 || (sheet[k.y]>>k.x&1u)==0u;
 }
+float noise(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+}
+// ---- Weather ----
+// All of it depends on the place on the map and on the time alone, so it knows no tiles and no versions of them.
+const vec2 WIND=vec2(.9397,-.342); // blows to the east-north-east
+const float ROUND=6.2831853/WEATHER_LOOP; // times a whole number, this is a frequency that fits into the loop
+// Smooth noise that travels with the wind. size is that of a patch along and across the wind, in metres. In one loop
+// a whole number of patches passes, and the pattern repeats after them.
+float drifting(vec2 at,vec2 size,float patches,float clock){
+    vec2 p=vec2(dot(at,WIND),dot(at,vec2(-WIND.y,WIND.x)))/size;
+    p.x-=clock*patches/WEATHER_LOOP;
+    vec2 i=floor(p), f=p-i;
+    f*=f*f*(f*(f*6.-15.)+10.);
+    float a=mod(i.x,patches), b=mod(i.x+1.,patches);
+    return mix(mix(noise(vec2(a,i.y)),noise(vec2(b,i.y)),f.x),mix(noise(vec2(a,i.y+1.)),noise(vec2(b,i.y+1.)),f.x),f.y);
+}
+// Strength of the wind, 0 to 1: a slow wave over the map at 8 m/s, and gusts that run through it at 11 m/s.
+float wind(vec2 at,float clock){
+    float wave=drifting(at,vec2(420.,600.),69.,clock);
+    // The front of a gust is ragged: the wave pushes it forwards and aside.
+    float gust=drifting(at+wave*vec2(150.,190.),vec2(75.,190.),528.,clock);
+    return clamp(.08+.36*wave+(.34+.5*wave)*smoothstep(.48,.86,gust),0.,1.);
+}
+// Which way and how far something bends in it. blow is wind() at the same place. It rocks more the harder it blows.
+vec2 sway(vec2 at,float blow,float clock){
+    float rock=sin(1500.*ROUND*clock-dot(at,vec2(.35,.21))), shake=sin(2130.*ROUND*clock+dot(at,vec2(.17,-.41)));
+    return blow*((1.+.24*rock)*WIND+.20*shake*vec2(-WIND.y,WIND.x));
+}
+// Leaves and blades show their pale side where a gust passes.
+float sheen(float blow){return 1.+.30*(blow-.36);}
+// How much of the sun a cloud takes away, 0 to 1. They drift at 6.5 m/s.
+float clouds(vec2 at,float clock){
+    return smoothstep(.45,.63,.66*drifting(at,vec2(640.,500.),37.,clock)+.34*drifting(at+900.,vec2(240.,210.),97.,clock));
+}
 vec3 linear(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 sunward(){return -normalize(vec3(sun[0].z,sun[1].z,sun[2].z));}
 vec3 viewer(vec3 at){return normalize(eye-raised(at));}
@@ -66,7 +105,12 @@ vec3 skylight(vec3 d,float blur){
     vec3 ground=mode==0?vec3(.20,.21,.18):mode==1?vec3(.13,.10,.09):vec3(.008,.010,.014);
     return mix(ground,c,smoothstep(-.06,.02,d.y));
 }
-vec3 sunlight(){return mode==0?vec3(3.05,2.78,2.36):mode==1?vec3(3.3,1.62,.66):vec3(.055,.075,.13);}
+// Above the clouds.
+vec3 sunshine(){return mode==0?vec3(3.05,2.78,2.36):mode==1?vec3(3.3,1.62,.66):vec3(.055,.075,.13);}
+// On the ground. The shadow of a cloud takes at most 35 % by day, less from the low sun, and there is none at night.
+// overcast is clouds() here. Every shader sets it once: city.frag per pixel, the others per tree, car or blade.
+float overcast=0.;
+vec3 sunlight(){return sunshine()*(1.-(mode==0?.35:mode==1?.16:0.)*overcast);}
 vec3 ambient(vec3 n){
     vec3 top=mode==0?vec3(.66,.80,1.04):mode==1?vec3(.34,.35,.50):vec3(.044,.060,.112);
     vec3 low=mode==0?vec3(.42,.40,.34):mode==1?vec3(.27,.19,.14):vec3(.020,.022,.032);
@@ -122,12 +166,12 @@ vec3 lamps(vec3 at,vec3 n){
 vec3 lit(vec3 albedo,vec3 n,vec3 at,float shade,float occlusion,float gloss,float f0){
     vec3 v=viewer(at), s=sunward(), h=normalize(v+s);
     float nl=max(dot(n,s),0.), nv=max(dot(n,v),.02);
-    vec3 c=albedo*(ambient(n)*occlusion+sunlight()*nl*shade+lamps(at,n));
+    vec3 direct=sunlight()*nl*shade, c=albedo*(ambient(n)*occlusion+direct+lamps(at,n));
     float fresnel=f0+(1.-f0)*pow(1.-nv,5.)*gloss;
     float power=exp2(2.+9.*gloss);
     c*=1.-fresnel*gloss;
     c+=skylight(reflect(-v,n),mix(7.,.5,gloss))*fresnel*gloss*occlusion;
-    c+=sunlight()*pow(max(dot(n,h),0.),power)*(power+8.)*.035*fresnel*nl*shade*gloss;
+    c+=direct*pow(max(dot(n,h),0.),power)*(power+8.)*.035*fresnel*gloss;
     return c;
 }
 // Linear light. post.frag applies exposure and the tone curve.
@@ -136,11 +180,6 @@ vec4 finish(vec3 c,vec3 at){return vec4(min(c,vec3(60.)),1.);}
 vec3 relief(vec2 uv,int layer){
     vec3 m=texture(materials,vec3(uv,float(layer))).rgb;
     return vec3(m.r*2.,m.gb*2.-1.);
-}
-float noise(vec2 p){
-    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
 }
 // Smooth value noise for natural surfaces.
 float soft(vec2 p){

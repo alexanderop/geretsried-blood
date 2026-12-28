@@ -59,6 +59,8 @@ pub fn form(kind:i32,mut dst:[f32]) -> u32 {
     if kind == FORM_FRUIT { ball(mut dst,mut n,1) }
     if kind == FORM_FRUIT_FAR { ball(mut dst,mut n,2) }
     if kind >= FORM_BAG && kind <= FORM_SWING { prop_mesh(mut dst,mut n,kind) }
+    if kind == FORM_BIRD { bird(mut dst,mut n) }
+    if kind == FORM_SMOKE { puffs(mut dst,mut n) }
     if kind == FORM_BICYCLE { bicycle(mut dst,mut n) }
     // One car of each body style. Further away with a quarter of the triangles, and as a few boxes.
     if within(kind,FORM_CAR,FORM_CAR_END) { car_body(mut dst,mut n,(kind-FORM_CAR).to_u64(),2) }
@@ -242,6 +244,41 @@ fn crown(mut dst:[f32],mut n:u64,rings:[f32]) {
         }
     }
 }
+
+// ---- In the air, see engine/weather.blood ----
+// A bird with a span of one metre that flies along x. model.vert beats its wings, which bend at the elbow.
+fn bird(mut dst:[f32],mut n:u64) {
+    let ring = [0.25f32,0.004,0.19,0.024,0.13,0.037,0.0,0.05,-0.13,0.026,-0.17,0.014]
+    for r in 0..ring.len()/2-1 {
+        bough(mut dst,mut n,p(ring[r*2],0.0,0.0),p(ring[r*2+2],0.0,0.0),ring[r*2+1],ring[r*2+3],6,PART_FEATHER)
+    }
+    let up = p(0.0,1.0,0.0)
+    corners(mut dst,mut n,[p(-0.13,0.006,-0.02),p(-0.13,0.006,0.02),p(-0.29,0.0,0.065),p(-0.29,0.0,-0.065)],up,PART_FEATHER)
+    // Front and back edge of a wing at the shoulder, before and at the elbow, and near the tip.
+    let front = [0.085f32,0.115,0.10,-0.01]
+    let back = [-0.085f32,-0.075,-0.045,-0.055]
+    let reach = [0.02f32,0.14,0.27,0.50]
+    for side in 0..2 {
+        let s = side.to_f32()*2.0-1.0
+        for k in 0..3 {
+            corners(mut dst,mut n,[p(front[k],0.012,s*reach[k]),p(front[k+1],0.012,s*reach[k+1]),p(back[k+1],0.012,s*reach[k+1]),p(back[k],0.012,s*reach[k])],up,PART_PINION)
+        }
+    }
+}
+fn corners(mut dst:[f32],mut n:u64,at:[P],normal:P,part:f32) {
+    for k in [0u64,1,2,2,3,0] { point(mut dst,mut n,at[k],normal,0.0,0.0,part) }
+}
+// Cards for the smoke of one chimney: the corner of the card, and which of the puffs it is. smoke.vert moves them.
+fn puffs(mut dst:[f32],mut n:u64) {
+    let up = p(0.0,1.0,0.0)
+    for k in 0..PUFFS {
+        let age = k.to_f32()/PUFFS.to_f32()
+        for j in [0u64,1,2,2,3,0] {
+            point(mut dst,mut n,p(if j == 0 || j == 3 { -1.0 } else { 1.0 },if j < 2 { -1.0 } else { 1.0 },age),up,0.0,0.0,0.0)
+        }
+    }
+}
+const PUFFS: u64 = 18
 
 // ---- Cars ----
 // Side profile from the front bumper over the roof to the rear bumper, as x and

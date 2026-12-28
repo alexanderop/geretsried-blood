@@ -1,0 +1,92 @@
+namespace isar
+
+// What the air carries: birds and smoke. The wind itself is in light.glsl.
+// seconds is the shared clock, starting again after WEATHER_LOOP. Everything turns a whole number of times in it.
+fn cycle(times:f32,seconds:f32,start:f32) -> f32 {
+    let t = times*seconds/WEATHER_LOOP+start
+    (t-t.floor())*6.2831853
+}
+// One bird: k is its number in the flock. The flock flies a circle that widens and narrows, and every bird has its own
+// place in it, which it changes slowly. top is the highest roof or tree within WEATHER_FLOCK of the middle, see survey/flocks.py.
+fn aloft(x:f32,z:f32,top:f32,seed:f32,k:f32,seconds:f32) -> P {
+    let own = chance(seed*3.1+k*1.7)
+    let other = chance(seed*1.3+k*2.9)
+    let bend = 54.0+12.0*cycle(31.0,seconds,seed).sin()
+    let r = bend+13.0*(own-0.5)+2.5*cycle(170.0+(own*40.0).floor(),seconds,other).sin()
+    let behind = 0.34*(other-0.5)+0.04*cycle(140.0+(other*40.0).floor(),seconds,own).sin()
+    let a = cycle(88.0+(seed*9.0).floor(),seconds,seed*1.7)-behind
+    let rise = 8.0+9.0*(0.5+0.5*cycle(23.0,seconds,seed*2.3).sin())+5.0*chance(seed*5.3+k)+1.2*(1.0+cycle(210.0+(own*50.0).floor(),seconds,own).sin())
+    p(x+r*a.cos(),top+rise,z+r*a.sin())
+}
+// Beats its wings or glides, 1 to 0. Gulls glide more.
+fn effort(seed:f32,k:f32,gull:bool,seconds:f32) -> f32 {
+    let own = chance(seed*2.7+k*4.1)
+    let s = cycle(420.0+(own*160.0).floor(),seconds,own).sin()+0.5*cycle(23.0,seconds,seed*2.3+0.25).sin()
+    if gull { 0.75*ease(0.1,0.7,s) } else { 0.25+0.75*ease(-0.7,0.0,s) }
+}
+// A flock at a point of time: x, height, z, heading, effort, seed and kind of every bird, as rows for model.vert.
+// kind is 0 for rooks above the houses and 1 for gulls above the water.
+@export("birds")
+pub fn birds(mut dst:[f32],seconds:f32,x:f32,z:f32,top:f32,count:f32,kind:f32,seed:f32) -> u32 {
+    let n:u64 = 0
+    for i in 0..count.to_u64() {
+        let k = i.to_f32()
+        let a = aloft(x,z,top,seed,k,seconds)
+        let b = aloft(x,z,top,seed,k,seconds+0.1)
+        let ahead = p(b.x-a.x,0.0,b.z-a.z)
+        let u = unit(ahead)
+        row(mut dst,mut n,a.x,a.y,a.z,u.x,u.z,effort(seed,k,kind > 0.5,seconds),k+(seed*1000.0+0.5).floor()*12.0,kind)
+    }
+    (n/8).to_u32()
+}
+
+// Which chimneys smoke: those of about every eighth house. The seed of the house decides, which its roof carries, see
+// tag() in survey/houses.py. A house on a border has the same seed on both tiles, and the tile that holds the chimney shows it.
+@export("smoke")
+pub fn smoke(src:[f32],mut dst:[f32],column:i32,tile_row:i32) -> u32 {
+    let n:u64 = 0
+    let floor:f32 = 0.0
+    let seed:f32 = 0.0
+    // Only one chimney of a house.
+    let fresh = false
+    for k in 0..src.len()/10 {
+        let i = k*10
+        let m = src[i]
+        if m == REC_FLOOR {
+            floor = src[i+1]
+            fresh = true
+        }
+        if m >= REC_ROOF && m < REC_ROOF+1.0 { seed = m-REC_ROOF }
+        if m != REC_CHIMNEY || !fresh { continue }
+        fresh = false
+        let x = src[i+1]
+        let z = src[i+3]
+        if chance(seed*731.0) > SMOKING || beyond(x,column) || beyond(z,tile_row) { continue }
+        // The top of the stack, see chimney() in paths.blood.
+        row(mut dst,mut n,x,floor+src[i+2]+0.78,z,0.0,0.0,1.0,chance(seed*977.0+3.0),0.0)
+    }
+    (n/8).to_u32()
+}
+// Not every house has a chimney, so it is a few more of those that do.
+const SMOKING: f32 = 0.16
+fn beyond(at:f32,tile:i32) -> bool { ((at+HALF_TILE)/TILE).floor() != tile.to_f32() }
+
+test "birds keep to their circle, above everything and without a jump at the end of the loop" {
+    for flock in 0..12 {
+        let seed = flock.to_f32()/12.0
+        for step in 0..2000 {
+            let t = step.to_f32()*1.8
+            for k in 0..9 {
+                let a = aloft(0.0,0.0,20.0,seed,k.to_f32(),t)
+                assert a.y > 27.9 && a.y < 46.0
+                assert (a.x*a.x+a.z*a.z).sqrt() < WEATHER_FLOCK
+                let b = aloft(0.0,0.0,20.0,seed,k.to_f32(),t+0.1)
+                let far = ((a.x-b.x)*(a.x-b.x)+(a.z-b.z)*(a.z-b.z)).sqrt()
+                assert far > 0.4 && far < 1.7
+            }
+        }
+        let first = aloft(0.0,0.0,20.0,seed,3.0,0.0)
+        let last = aloft(0.0,0.0,20.0,seed,3.0,WEATHER_LOOP)
+        assert (first.x-last.x).abs() < 0.05 && (first.y-last.y).abs() < 0.05 && (first.z-last.z).abs() < 0.05
+    }
+}

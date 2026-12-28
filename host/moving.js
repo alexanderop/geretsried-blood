@@ -1,10 +1,12 @@
 // Cars, people, bicycles and lit signals at a point in time.
-import {HALF,FORMS} from './names.js'
+import {HALF,FORMS,WEATHER_LOOP} from './names.js'
 import {gl,plain} from './gpu.js'
-import {FADES,Pile,metres,share,everyRow,distanceTo,carEnds} from './levels.js'
+import {FADES,FLIGHT,Pile,metres,share,everyRow,distanceTo,carEnds,birdEnds} from './levels.js'
 import {styleOf} from './meshes.js'
 import {presence} from './tiles.js'
 
+// The clock of the weather. Its loop keeps the numbers small enough for the shaders, however long the page is open.
+export const airtime=time=>time%WEATHER_LOOP
 // Someone who leads over to a tile without detail dissolves on the last metres. Nobody vanishes at once.
 const VERGE=25
 // part is how much of the traffic of this tile is there, sides the same for the tiles beside it. into picks the pile for a row.
@@ -18,7 +20,7 @@ function distribute(rows,tile,part,sides,into){
 }
 
 export function createMoving({engine,tiles,meshes,people}){
-  const {cars,wheels,props}=meshes, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
+  const {cars,wheels,props,birds}=meshes, flying=new Pile, objects=props.map(()=>new Pile), driving=cars.map(()=>new Pile), walking=people.map(()=>new Pile), riding=new Pile
   const lensBuffer=gl.createBuffer(), lenses={vao:plain(lensBuffer),count:0}, glass=new Float32Array(65536)
   // The pile of someone in the simulation, or of what they carry: things have a negative number.
   function pileOf(rows,i){
@@ -29,8 +31,18 @@ export function createMoving({engine,tiles,meshes,people}){
     if(-code===FORMS.car+3) return driving[3]
     return objects[-code-FORMS.bag]
   }
+  // Birds belong to no version of a tile: they are there before its detail comes and after it goes. None fly at night.
+  function flock(time,eye,mode){
+    flying.size=0
+    if(mode!==2) for(const {flock} of tiles) if(flock && Math.hypot(eye[0]-flock[0],eye[2]-flock[1])<FLIGHT+HALF){
+      const rows=engine.birds(airtime(time),flock)
+      for(let i=0;i<rows.length;i+=8) flying.add(rows,i)
+    }
+    share(birds,birdEnds(),eye,everyRow(flying.data,flying.size),0)
+  }
   // Only tiles with detail count, not the whole town.
   function drive(time,eye,mode){
+    flock(time,eye,mode)
     for(const pile of [...driving,...walking,...objects,riding]) pile.size=0
     const limit=metres(FADES.TRAFFIC)[1], crowd=metres(FADES.CROWD)[1], small=metres(FADES.SMALL)[1]
     let count=0

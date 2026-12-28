@@ -39,7 +39,7 @@ const load=(name,block,list)=>{
   view(block).set(list)
   return [block[0],list.length]
 }
-for(const {at:[column,row],data,far,distant,look} of tiles){
+for(const {at:[column,row],data,far,distant,look,flock} of tiles){
   const raw=readFileSync(at(data)), records=[survey[0],raw.length/4], name=`tile ${column},${row} `, home=column===0 && row===0?1:0
   if(raw.length/4>survey[1]) throw Error(data+' overflows the survey buffer')
   new Uint8Array(e.memory.buffer,survey[0],raw.length).set(raw)
@@ -57,7 +57,9 @@ for(const {at:[column,row],data,far,distant,look} of tiles){
   for(const [kind,area] of flat) if(!(Math.abs(area-cut.get(kind))<area*1e-3+.01)) throw Error(`${name}loses triangles of ${kind} when sorted`)
   note(name+'plants',rows,e.plants(...records,...rows,...relief)*8)
   note(name+'hedges',rows,e.hedges(...records,...rows,...relief,home)*8)
+  note(name+'smoke',rows,e.smoke(...records,...rows,column,row)*8)
   note(name+'parked',rows,e.parked(...records,...rows,...relief,home)*8)
+  if(flock) for(const seconds of [0,1234.5]) note(name+'birds at '+seconds,rows,e.birds(...rows,seconds,...flock)*8)
   // Bounds of the loaded tiles, here just this one (see area() in camera.blood).
   const s=view(state)
   s.fill(0)

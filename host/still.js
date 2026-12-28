@@ -13,13 +13,14 @@ export function createStill({engine,tiles,meshes}){
     const at=[...eye,canvas.height*1e3]
     if(seen && Math.hypot(...at.map((v,i)=>v-seen[i]))<SLACK) return
     seen=at
-    const trees=treeEnds(), hedges=[metres(FADES.HEDGES),NEVER], bushes=[metres(FADES.BUSHES)], goods=[metres(FADES.FRUIT),metres(FADES.SMALL)]
+    const trees=treeEnds(), hedges=[metres(FADES.HEDGES),NEVER], bushes=[metres(FADES.BUSHES)], smoke=[metres(FADES.SMOKE)], goods=[metres(FADES.FRUIT),metres(FADES.SMALL)]
     for(const tile of tiles) for(const version of [tile.current,tile.former]){
       if(!version) continue
       for(const {rows,stages,levels} of version.plants) shareTile(levels,stages.map(level=>trees.get(level)),eye,rows,tile,HALF)
       if(!version.timetable) continue
       shareTile(version.greens,hedges,eye,version.clipped,tile,HALF)
       shareTile(version.bushes,bushes,eye,version.shrubs,tile,HALF)
+      shareTile(version.plumes,smoke,eye,version.smoke,tile,HALF)
     }
     parked.forEach((levels,style)=>share(levels,carEnds(),eye,sort=>{
       for(const tile of tiles) for(const version of [tile.current,tile.former]) if(version?.parked){

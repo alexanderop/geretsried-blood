@@ -22,7 +22,7 @@ void main(){
     vec3 v=normalize(vec3(-b*c,d,-a*c)+vec3(a,0.,-b)*at.x*lens.w/lens.z+vec3(b*d,c,a*d)*at.y/lens.z);
     vec3 light=skylight(vec3(v.x,max(v.y,.001),v.z),0.);
     vec3 s=sunward();
-    if(mode!=2) light+=sunlight()*(4.*smoothstep(.99985,.99995,dot(v,s))+.10*pow(max(dot(v,s),0.),220.));
+    if(mode!=2) light+=sunshine()*(4.*smoothstep(.99985,.99995,dot(v,s))+.10*pow(max(dot(v,s),0.),220.));
     else{
         vec2 g=vec2(atan(v.x,v.z),v.y)*260.;
         float star=hash(floor(g));
@@ -36,7 +36,7 @@ void main(){
     float snow=smoothstep(.030,.052,v.y+.012*ridge(turn*130.));
     vec3 rock=mix(haze*.62*vec3(.80,.92,1.10),haze*.95,snow*.6);
     light=mix(light,rock,smoothstep(.0012,-.0012,v.y-alps));
-    vec3 leaves=vec3(.055,.085,.035)*(ambient(vec3(0,1,0))+sunlight()*.35)*(.7+.6*ridge(turn*300.));
+    vec3 leaves=vec3(.055,.085,.035)*(ambient(vec3(0,1,0))+sunshine()*.35)*(.7+.6*ridge(turn*300.));
     light=mix(light,mix(leaves,haze,.42),smoothstep(.0014,-.0014,v.y-wood));
     // Below the backdrop the model stands in a dim hall. The floor catches some light
     // that spills over the edge of the table.

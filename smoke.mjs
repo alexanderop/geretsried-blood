@@ -290,6 +290,38 @@ async function visitNames(page,width){
  await toggle.click()
  await checkNames(page,'market again',width)
 }
+// The same second always looks the same, however the page got there, and another second has other weather. Reduced motion
+// holds the clock at the second that host.js starts with.
+async function checkWeather(visit,all){
+ const at=async second=>{
+  const page=await visit(1440,{reducedMotion:'reduce'},page=>page.route('**/host.js',async route=>{
+   const whole=await readFile(new URL('./host.js',import.meta.url),'utf8'), body=whole.replace('last=0, time=0,',`last=0, time=${second},`)
+   assert.notEqual(body,whole,'host.js should start its clock where this test expects it')
+   await route.fulfill({contentType:'text/javascript',body})
+  }))
+  await all(page)
+  await page.addStyleTag({content:'#names,header,aside,nav,footer,.hint,.views,body:before{display:none!important}'})
+  await arrived(page)
+  await page.waitForTimeout(400)
+  const whole=await page.screenshot({path:`/tmp/isar-weather-${second}.png`})
+  await page.evaluate(()=>document.querySelectorAll('.views button')[1].click())
+  await page.waitForTimeout(400)
+  await arrived(page)
+  await page.waitForTimeout(400)
+  const near=await page.screenshot({path:`/tmp/isar-weather-near-${second}.png`})
+  await page.waitForTimeout(500)
+  assert.ok(near.equals(await page.screenshot()),'With reduced motion the weather should stand still')
+  assert.equal(page.errors.length,0)
+  await page.close()
+  return [whole,near]
+ }
+ const [first,again,later]=[await at(100),await at(100),await at(108)]
+ for(const [k,where] of ['The overview','The Rathaus'].entries()){
+  assert.ok(first[k].equals(again[k]),where+' should look the same at the same second')
+  assert.ok(!first[k].equals(later[k]),where+' should show the wind eight seconds later')
+ }
+ console.log('Weather: the same second looks the same, near and far')
+}
 // The website shows the whole map and loads detail where the camera is.
 if(!process.argv[2]){
  const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}, asked=[]
@@ -411,6 +443,8 @@ if(!process.argv[2]){
   await arrived(good)
   const hall=await points(good)
   await good.close()
+
+  await checkWeather(visit,all)
 
   // Without any tile the ground is there all the same. Later attempts fill it in, also while the animation is paused.
   let down=true

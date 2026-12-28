@@ -460,6 +460,9 @@ void main(){
             base=mix(base,nearby,close);
             n=normalize(mix(n,m,close));
         }
+        // Gusts run over whatever is green, like grass.vert close up.
+        float green=smoothstep(.0,.05,base.g-max(base.r,base.b));
+        if(id==MAT_GROUND && green>0.) base*=mix(1.,sheen(wind(pos.xz,air)),green);
     }else if(id==MAT_BUILDING){
         if(along==vec2(0.)){
             float pitch=sqrt(max(0.,1.-n.y*n.y));
@@ -950,6 +953,7 @@ void main(){
         vec2 slope=vec2(climb.x*toTop.z-climb.y*toRight.z,climb.y*toRight.x-climb.x*toTop.x)/turn;
         n=normalize(vec3(n.x-slope.x*n.y,n.y,n.z-slope.y*n.y));
     }
+    if(!night) overcast=clouds(pos.xz,air);
     float shade=shadowed(light,n);
     vec3 total=lit(linear(base),n,pos,shade,occlusion,gloss,f0)+linear(glow)*(mode==0?1.1:1.9)+linear(rgb*.8);
     color=finish(total,pos);

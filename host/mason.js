@@ -55,7 +55,7 @@ export async function startMason(module,heights){
       e.sorted(city[0],size,...copy,...ends,...relief)
       const levels=[...floats(ends,3)]
       return {mesh:floats(copy,levels[2]*5).slice(),ends:levels,light:baked,plants:list('plants',...records,...rows,...relief),
-        hedges:list('hedges',...records,...rows,...relief,home),parked:list('parked',...records,...rows,...relief,home)}
+        hedges:list('hedges',...records,...rows,...relief,home),parked:list('parked',...records,...rows,...relief,home),smoke:list('smoke',...records,...rows,column,row)}
     },
     // The same tile for a view from far away.
     far(file,at){

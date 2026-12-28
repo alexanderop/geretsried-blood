@@ -25,7 +25,12 @@ void main(){
     // Mown lawn with longer tufts. Blades get wider with distance so they do not flicker.
     float high=(.045+.05*chance(cell*1.7+3.)+.09*step(.94,chance(cell+41.)))*size;
     vec3 v=vec3(turn*vertex.xz*(.06+away*.0012),vertex.y*high).xzy;
-    v.xz+=vertex.y*vertex.y*.012*vec2(sin(clock*1.7+at.x*.6),cos(clock*1.3+at.y*.5));
+    // The same wind as in the trees, see model.vert. Blades are soft: a gust lays them down.
+    float blow=wind(at,air);
+    overcast=clouds(at,air);
+    vec2 lean=sway(at,blow,air)*vertex.y*vertex.y;
+    v.xz+=lean*high*(.8+.5*seed);
+    v.y*=1.-.42*dot(lean,lean);
     vec3 pos=vec3(at.x,0.,at.y)+v;
     float rise=vertex.y;
     gl_Position=camera*vec4(raised(pos),1.);
@@ -33,7 +38,7 @@ void main(){
     n.xz=turn*n.xz;
     n=normalize(n+vec3(0.,1.5,0.));
     vec3 c=lawn(at,textureLod(ortho,(at-tile)/TILE+.5,5.-shrunk.x).rgb);
-    c=linear(c*mix(.85,1.32,rise)*(.88+.24*seed));
+    c=linear(c*mix(.85,1.32,rise)*(.88+.24*seed)*sheen(blow));
     float shade=shaded((sun*vec4(raised(pos),1.)).xyz*.5+.5);
     // Low light shines through the blades.
     float through=pow(max(dot(-viewer(pos),sunward()),0.),3.)*rise*.5;

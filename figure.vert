@@ -10,7 +10,7 @@ out vec3 pos, bend, local, light;
 out vec2 uv;
 flat out int part;
 flat out vec2 tag;
-flat out float away;
+flat out float away, breeze, cloudy;
 vec3 facing(int w){
     int k=w+32768;
     vec2 e=vec2(k>>8,k&255)/127.5-1.;
@@ -102,6 +102,8 @@ void main(){
     uv=vec2(float(action),0.);
     tag=vec2(rowB.z,float(shape)+fract(rowB.w));
     away=length(eye-rowA.xyz);
+    breeze=0.;
+    cloudy=shadowPass?0.:clouds(rowA.xz,air);
     vec2 ahead=vec2(rowA.w,rowB.x), side=vec2(ahead.y,-ahead.x);
     lift=ground(rowA.xz);
     pos=vec3(rowA.x+ahead.x*v.z+side.x*v.x,rowA.y-lift+v.y,rowA.z+ahead.y*v.z+side.y*v.x);

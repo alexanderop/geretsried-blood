@@ -38,7 +38,7 @@ export function createVersions({tiles,tileAt,crew,chores,light,meshes,changed}){
   }
   async function raiseNear(tile,[raw,timetable,photo,ground,signs],signal){
     const files=[new Blob([photo],{type:'image/jpeg'}),new Blob([ground],{type:'image/webp'})]
-    const {mesh,ends,light:field,plants,hedges,parked}=await crew.tile(raw,tile.at)
+    const {mesh,ends,light:field,plants,hedges,parked,smoke}=await crew.tile(raw,tile.at)
     const version={meshes:[],files,shrunk:photoLevel(tile),light:field,parked,timetable:new Float32Array(timetable),plants:[]}
     try{
       signal.throwIfAborted()
@@ -52,6 +52,8 @@ export function createVersions({tiles,tileAt,crew,chores,light,meshes,changed}){
     version.plants=flora(plants,meshes.species)
     version.greens=make(meshes.hedges)
     version.bushes=make(meshes.bushes)
+    version.plumes=make(meshes.smoke)
+    version.smoke=smoke
     version.clipped=ofKind(hedges,0)
     version.shrubs=ofKind(hedges,1)
     tile.near=version
