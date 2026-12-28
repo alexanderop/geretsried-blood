@@ -13,8 +13,8 @@ function thin(points,least=.012){
   const a=points[0], b=points.at(-1), d=far(a,b)
   let worst=0, at=0
   for(let i=1;i<points.length-1;i++){
-    // A round ends where it began.
-    const p=points[i], g=d<.01?far(a,p):Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
+    // A round ends where it began, and someone may walk a step beyond the end and back.
+    const p=points[i], t=d<.01?-1:((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/d/d, g=t<0?far(a,p):t>1?far(b,p):Math.abs((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
     if(g>worst){worst=g;at=i}
   }
   return worst<least?[a,b]:[...thin(points.slice(0,at+1),least).slice(0,-1),...thin(points.slice(at),least)]
@@ -32,7 +32,7 @@ export function save(legs){
     const points=keys(list,start)
     // Lights go out while it is parked.
     if(parked) points.unshift([0,0,0,2],[Math.max(.1,parked-2),0,0,1])
-    const pose=s=>p.poses[Math.min(p.n,Math.round(s/p.step))], seen=parked?[[start,0],...list]:list, end=seen.length-1
+    const pose=s=>{const q=Math.min(p.n,s/p.step), i=Math.min(p.n-1,Math.floor(q)), a=p.poses[i], b=p.poses[i+1];return [a[0]+(b[0]-a[0])*(q-i),a[1]+(b[1]-a[1])*(q-i)]}, seen=parked?[[start,0],...list]:list, end=seen.length-1
     // Stretches on one tile. The next tile takes over at exactly the same moment, a multiple of 1/1024 s.
     const exact=t=>Math.round(t*1024)/1024, stretches=[]
     for(let i=0;i<=end;i++){

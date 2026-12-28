@@ -162,7 +162,7 @@
 #define PART_DOOR 66
 #define PART_CABIN 67
 #define PART_TYRE 68
-#define SHUTTLE 178
+#define SHUTTLE 62
 #define BUS_DOOR_FRONT 4.9
 #define BUS_DOOR_REAR -1.6
 #define SWING_BEAM 2.05

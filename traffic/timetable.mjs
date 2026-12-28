@@ -7,7 +7,7 @@ export const PERIOD=600, TICK=.2, TICKS=Math.round(PERIOD/TICK)
 const {cycle,green}=names.signals, STEP=.5, SIZE=12, DOORS=3
 // Seconds of green left at t, or 0. A little of the amber phase counts.
 // Signals outside the centre run later than the junction by the shift of their post, see waves() in plan.mjs.
-const isGreen=({group,post},t)=>{const s=(((t-(post?.shift??0))%cycle)+cycle)%cycle;return s>=green[group][0]+.3 && s<=green[group][1]+1.2}
+export const isGreen=({group,post},t)=>{const s=(((t-(post?.shift??0))%cycle)+cycle)%cycle;return s>=green[group][0]+.3 && s<=green[group][1]+1.2}
 
 // ---- Who is where and when ----
 // The entries of a square of the map at one tick form a chain: heads holds the newest one, chain the one before it.
@@ -15,11 +15,10 @@ const isGreen=({group,post},t)=>{const s=(((t-(post?.shift??0))%cycle)+cycle)%cy
 const heads=new Map, owners=new Map, FIELDS=8, key=(i,j)=>(i+2048)*4096+j+2048
 let bodies=new Float32Array(FIELDS*65536), chain=new Int32Array(65536), entries=1
 export const numberOf=id=>{if(!owners.has(id)) owners.set(id,owners.size+1);return owners.get(id)}
-// kept is true for a place that nobody takes: see pulse() in plan.mjs.
-export function occupy(id,states,half,wide,kept=false){
+export function occupy(id,states,half,wide){
   // states: tick, x, z, u, v, speed
   // A body is entered in every square from whose middle line someone could touch it: 5.6 m around a car, 9.5 m around a bus.
-  const owner=numberOf(id)*(kept?-1:1), near=half+3.52
+  const owner=numberOf(id), near=half+3.52
   for(const [tick,x,z,u,v,speed] of states){
     const k=((tick%TICKS)+TICKS)%TICKS
     for(let i=Math.floor((x-near)/SIZE);i<=Math.floor((x+near)/SIZE);i++) for(let j=Math.floor((z-near)/SIZE);j<=Math.floor((z+near)/SIZE);j++){
@@ -36,6 +35,8 @@ export function occupy(id,states,half,wide,kept=false){
     }
   }
 }
+// One list for all, because this is asked hundreds of millions of times.
+const them=[0,0,0,0,0,0], boxOf=o=>{for(let k=0;k<6;k++) them[k]=bodies[o+k];return them}
 const around=(x,z)=>heads.get(key(Math.floor(x/SIZE),Math.floor(z/SIZE)))
 
 // ---- One drive ----
@@ -55,40 +56,28 @@ export function pace(track,kind){
   for(let i=1;i<=n;i++) v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*kind.pull*step))
   return {v,poses,step,n,runs:new Map}
 }
-// The same pace, but nowhere faster than someone else drove on the same street: whoever comes up behind a bus stays behind it.
-// Where that one stood, the others creep up to it. steps is its drive as given by states().
-export function trailing(p,kind,steps){
-  const cells=new Map, key=(x,z)=>Math.floor(x/6)*65536+Math.floor(z/6)
-  steps.forEach(([,...at],i)=>{if(i%2) return;const k=key(at[0],at[1]), list=cells.get(k);if(list) list.push(at);else cells.set(k,[at])})
-  const v=p.v.map((most,i)=>{
-    const [x,z,u,w]=p.poses[i]
-    let near=5, other=most
-    for(const a of [-6,0,6]) for(const b of [-6,0,6]) for(const [g,h,c,d,speed] of cells.get(key(x+a,z+b))??[]){const away=Math.hypot(g-x,h-z);if(away<near && c*u+d*w>.8 && Math.abs((g-x)*w-(h-z)*u)<2.4){near=away;other=Math.max(speed,3)}}
-    return Math.min(most,other)
-  })
-  for(let i=p.n-1;i>=0;i--) v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*kind.brake*p.step))
-  for(let i=1;i<=p.n;i++) v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*kind.pull*p.step))
-  return {...p,v,runs:new Map}
-}
+// Seconds from the start of the line to every step.
+const clock=(v,step)=>{const t=new Float64Array(v.length);for(let i=1;i<v.length;i++) t[i]=t[i-1]+2*step/Math.max(v[i-1]+v[i],.05);return t}
 // The drive from one stop to the next, or to the end of the line: seconds since it began and speed per half metre.
 // Without from it begins at full speed, without to it does not stop again. calm lists stretches that are driven
 // slower: [first step, last step, speed].
 export function run(p,kind,from,to,calm=[]){
   const k=from+':'+to+calm, known=p.runs.get(k)
   if(known) return known
-  const first=from??0, last=to??p.n, t=new Float64Array(last-first+1), v=new Float64Array(last-first+1)
-  for(let i=first;i<=last;i++){
-    let most=p.v[i]
-    if(from!==null) most=Math.min(most,Math.sqrt(2*kind.pull*(i-first)*p.step))
-    if(to!==null) most=Math.min(most,Math.sqrt(2*kind.brake*(last-i)*p.step))
-    for(const [a,b,slow] of calm) if(i>=a && i<=b) most=Math.min(most,slow)
-    v[i-first]=most
+  p.most??=Math.max(...p.v);p.times??=clock(p.v,p.step)
+  const first=from??0, last=to??p.n, n=last-first, v=p.v.slice(first,last+1), t=new Float64Array(n+1)
+  // Only near its ends and on the calm stretches does it differ from the pace of the line. until and since bound the part in between.
+  let until=0, since=n
+  if(from!==null) for(let i=0,most;i<=n && (most=Math.sqrt(2*kind.pull*i*p.step))<p.most;i++) if(most<v[i]){v[i]=most;until=i+1}
+  if(to!==null) for(let i=n,most;i>=0 && (most=Math.sqrt(2*kind.brake*(n-i)*p.step))<p.most;i--) if(most<v[i]){v[i]=most;since=i-1}
+  for(const [a,b,slow] of calm){
+    let i=Math.max(0,a-first), j=Math.min(n,b-first)
+    for(let q=i;q<=j;q++) v[q]=Math.min(v[q],slow)
+    for(let most;--i>=0 && (most=Math.sqrt(v[i+1]**2+2*kind.brake*p.step))<v[i];) v[i]=most
+    for(let most;++j<=n && (most=Math.sqrt(v[j-1]**2+2*kind.pull*p.step))<v[j];) v[j]=most
+    until=Math.max(until,j)
   }
-  if(calm.length){
-    for(let i=v.length-2;i>=0;i--) v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*kind.brake*p.step))
-    for(let i=1;i<v.length;i++) v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*kind.pull*p.step))
-  }
-  for(let i=1;i<v.length;i++) t[i]=t[i-1]+2*p.step/Math.max(v[i-1]+v[i],.05)
+  for(let i=1;i<=n;i++) t[i]=i>until+1 && i<since?t[i-1]+p.times[first+i]-p.times[first+i-1]:t[i-1]+2*p.step/Math.max(v[i-1]+v[i],.05)
   const made={first,last,t,v}
   if(p.runs.size>400) p.runs.clear()
   p.runs.set(k,made)
@@ -109,19 +98,9 @@ function travel(p,r,t0,from,to,visit){
   }
   return null
 }
-// The first other mover that comes too close. Something long looks around itself at several places.
+// The first other mover that comes too close.
 export function meets(tick,x,z,u,v,speed,kind,id){
-  if(!kind.looks) return found(tick,x,z,u,v,speed,kind,id,around(x,z))
-  for(const ahead of kind.looks){const b=found(tick,x,z,u,v,speed,kind,id,around(x+u*ahead,z+v*ahead));if(b) return b}
-  return null
-}
-// Whom someone need not look out for. Whoever boards may touch the own bus while it stands. A drive for every minute is looked for
-// without the buses, which come first and so have the lowest numbers, but it minds the places that are only kept, with a number below zero.
-const spared=(o,kind,id)=>{
-  const owner=bodies[o+7]
-  return owner<0?!kind.blind:owner<=kind.blind || owner===id && (!kind.boards || bodies[o+6]===0)
-}
-function found(tick,x,z,u,v,speed,kind,id,square){
+  const square=around(x,z)
   if(!square) return null
   const me=[x,z,u,v,kind.half,kind.wide]
   for(const shift of kind.gaps){
@@ -129,11 +108,12 @@ function found(tick,x,z,u,v,speed,kind,id,square){
     for(let n=square[((tick+shift)%TICKS+TICKS)%TICKS];n;n=chain[n]){
       const o=n*FIELDS, other=bodies[o+4], reach=kind.half+other+2
       if(Math.abs(bodies[o]-x)>reach || Math.abs(bodies[o+1]-z)>reach) continue
-      if(spared(o,kind,id)) continue
+      // Whoever boards may touch the own bus while it stands.
+      if(bodies[o+7]===id && (!kind.boards || bodies[o+6]===0)) continue
       const dot=u*bodies[o+2]+v*bodies[o+3]
       // Long gaps are for crossing paths. In a line of cars a second is enough.
       if(near>kind.follow && (Math.abs(dot)>.8 || speed<.3 && bodies[o+6]<.3)) continue
-      if(touch(me,bodies.subarray(o,o+6),near && !kind.soft?0:kind.long,near && !kind.soft?0:kind.side)) return {dot,cross:u*bodies[o+3]-v*bodies[o+2],tick,owner:bodies[o+7]}
+      if(touch(me,boxOf(o),near && !kind.soft?0:kind.long,near && !kind.soft?0:kind.side)) return {dot,cross:u*bodies[o+3]-v*bodies[o+2],tick,owner:bodies[o+7]}
     }
   }
   return null
@@ -165,13 +145,9 @@ function eased(p,kind,{r,t0,from,sure,calm},{tick,dot}){
   const next=[...calm,[begin,at,most*.75]]
   return {calm:next,r:run(p,kind,from,null,next)}
 }
-// The number of whoever was in the way farthest along when fit() last failed.
-let obstacle=null
-export const inTheWay=()=>obstacle?.owner
 // Finds the stops for one way through the network. first is how long it stands before it starts, null for
 // a flying start. Returns {parts, wait, end} or null.
 export function fit(track,p,start,kind,name,first=null){
-  obstacle=null
   const id=numberOf(name)
   const {spots}=track, index=s=>Math.round(s/p.step), stop=spots.map(s=>Math.floor((s.line-kind.nose)/p.step)), over=spots.map(s=>Math.ceil((s.line-kind.half)/p.step))
   // A long drive has more places at which it may have to wait.
@@ -189,19 +165,17 @@ export function fit(track,p,start,kind,name,first=null){
     }
     blocker=clash(p,r,t0,sure,end,kind,id)
     if(blocker){
-      if(!obstacle || blocker.tick>obstacle.tick) obstacle=blocker
       const slower=eased(p,kind,{r,t0,from,sure:Math.max(sure,kept),calm},blocker), next=slower && solve(i,done,slower.r,t0,from,sure,slower.calm,kept)
       return next?.parts?next:{blocker}
     }
     if(i>=spots.length) return {parts:[...done,{r,t0}],end:t0+r.t.at(-1)}
     const spot=spots[i], settled=Math.max(sure,end), crosses=(q,t)=>t+q.t[Math.max(0,over[i]-q.first)], passes=(q,t)=>spot.group===null || isGreen(spot,crosses(q,t))
-    if(spot.kind!=='stop' && spot.kind!=='halt' && passes(r,t0)){
+    if(spot.kind!=='stop' && passes(r,t0)){
       const next=solve(i+1,done,r,t0,from,settled,calm,Math.max(kept,spot.group===null?0:crosses(r,t0)))
       if(next?.parts) return next
       blocker=next?.blocker
       if(!blocker) return null
     }
-    if(spot.kind==='halt') return call(i,done,r,t0,from,sure,calm)
     if(blocker && !allowed(spot,blocker)) return {blocker}
     const waits=queue(i,done,r,t0,from,sure,calm,passes,crosses)
     return waits===false?{blocker}:waits
@@ -229,18 +203,6 @@ export function fit(track,p,start,kind,name,first=null){
     }
     return false
   }
-  // A bus stops exactly at its place, and stands there for some time.
-  function call(i,done,r,t0,from,sure,calm){
-    const {hold}=spots[i], at=stop[i], come=run(p,kind,from,at,calm), there=t0+come.t.at(-1)
-    if(at<=r.first || clash(p,come,t0,sure,there,kind,id) || stands(p,at,there,there+hold,kind,id)) return null
-    const leave=run(p,kind,at,null), parts=[...done,{r:come,t0,halt:spots[i]}]
-    for(let w=hold;w<hold+kind.patience && budget>0;w+=.4){
-      if(stands(p,at,there+hold,there+w,kind,id)) return null
-      const next=solve(i+1,parts,leave,there+w,at,there+w,[],there+w)
-      if(next?.parts) return next
-    }
-    return null
-  }
   if(first!==null && stands(p,0,start,start+first,kind,id)) return null
   const t0=start+(first??0), free=run(p,kind,first===null?null:0,null), found=solve(0,[],free,t0,first===null?null:0,t0)
   if(!found?.parts) return null
@@ -248,8 +210,16 @@ export function fit(track,p,start,kind,name,first=null){
   return {parts:found.parts,wait:found.end-t0-free.t.at(-1),end:found.end,start,first:first??0}
 }
 // Every tick of a drive.
-export function states(p,{parts,start,first}){
+export function states(p,{parts,start,first,log,tick}){
   const list=[]
+  if(log){
+    // From stream.mjs, with the place and speed at every tick.
+    for(let k=0;k<log.length;k+=2){
+      const q=Math.min(p.n,log[k]/p.step), i=Math.min(p.n-1,Math.floor(q)), f=q-i, a=p.poses[i], b=p.poses[i+1], u=a[2]+(b[2]-a[2])*f, v=a[3]+(b[3]-a[3])*f, l=Math.hypot(u,v)||1
+      list.push([tick+k/2,a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,u/l,v/l,log[k+1]])
+    }
+    return list
+  }
   const hold=(at,from,to)=>{const [x,z,u,v]=p.poses[at];for(let tick=Math.ceil(from/TICK-1e-6);tick*TICK<to-1e-6;tick++) list.push([tick,x,z,u,v,0])}
   if(first) hold(0,start,start+first)
   parts.forEach(({r,t0},k)=>{
@@ -258,8 +228,23 @@ export function states(p,{parts,start,first}){
   })
   return list
 }
+// The same for a drive from stream.mjs, at every tick. A pause has only a beginning and an end. At a stop the doors of a bus open, see movers()
+// in engine/traffic.blood.
+function logged(p,{log,start,end,halts}){
+  const list=[], n=log.length/2, long=p.n*p.step
+  for(let k=0;k<n;k++){
+    const s=log[2*k], v=log[2*k+1], halt=halts.find(h=>h.from===k), last=k===n-1
+    if(k && !last && !v && !log[2*k-1] && !log[2*k+3] && !halt) continue
+    const row=last?[end,Math.min(s,long),v]:[start+k*TICK,s,v]
+    if(halt) row.push(DOORS)
+    list.push(row)
+  }
+  return list
+}
 // Time, position and speed at every half metre.
-export function rows(p,{parts,start,first,steps,rests}){
+export function rows(p,drive){
+  const {parts,start,first,steps}=drive
+  if(drive.log) return logged(p,drive)
   if(steps){
     const rows=[]
     for(const {pose,at,t0,duration,r} of steps){
@@ -272,12 +257,8 @@ export function rows(p,{parts,start,first,steps,rests}){
     }
     return rows
   }
-  const list=first?[rests?[start,0,0,DOORS]:[start,0,0]]:[]
-  for(const {r,t0,halt} of parts){
-    for(let i=0;i<r.t.length;i++) list.push([t0+r.t[i],(r.first+i)*p.step,r.v[i]])
-    // At a stop the doors open, see movers() in engine/traffic.blood.
-    if(halt) list.at(-1).push(DOORS)
-  }
+  const list=first?[[start,0,0]]:[]
+  for(const {r,t0} of parts) for(let i=0;i<r.t.length;i++) list.push([t0+r.t[i],(r.first+i)*p.step,r.v[i]])
   return list
 }
 // Few points in time that describe the same drive: time, position, speed, lights. In between runs a cubic.
@@ -293,10 +274,12 @@ export function keys(rows,origin){
     }
     return worst
   }
+  const rests=k=>k+1<rows.length && !rows[k][2] && !rows[k+1][2]
   for(let i=0;i<rows.length-1;){
     const state=light(i)
     let j=i+1
-    while(j+1<rows.length && rows[j+1][0]-rows[i][0]<25 && light(j)===state && error(i,j+1)<.03) j++
+    // A pause is a part of its own, or the curve would drift in it.
+    while(!rests(j-1) && !rests(j) && j+1<rows.length && rows[j+1][0]-rows[i][0]<25 && light(j)===state && error(i,j+1)<.03) j++
     add(rows[i],state)
     i=j
   }
@@ -315,10 +298,9 @@ export function calendar(poses,kind){
     for(let k=0;k<TICKS;k++){
       for(let n=square[k];n;n=chain[n]){
         const i=n*FIELDS
-        if(bodies[i+7]<0) continue
         const far=bodies[i+4]+2.92
         if(Math.abs(x-bodies[i])>far || Math.abs(z-bodies[i+1])>far) continue
-        if(!touch(box,bodies.subarray(i,i+6),kind.long+.3,kind.side)) continue
+        if(!touch(box,boxOf(i),kind.long+.3,kind.side)) continue
         for(let j=-margin;j<=margin;j++) busy[(k+j+TICKS)%TICKS]=1
         break
       }

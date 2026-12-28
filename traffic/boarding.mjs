@@ -15,8 +15,7 @@ function calls(buses){
   const list=new Map
   for(const {id,track,drive} of buses){
     const add=(stop,[x,z,u,v],arrive,leave)=>list.set(stop.osm,[...list.get(stop.osm)??[],{stop,bus:numberOf(id),arrive,leave,at:([a,b])=>[x+u*a-v*b,z+v*a+u*b]}])
-    if(track.rests) add(track.rests,track.pace.poses[0],drive.start,drive.start+drive.first)
-    drive.parts.forEach(({r,t0,halt},k)=>{if(halt) add(halt.stop,track.pace.poses[r.last],t0+r.t.at(-1),drive.parts[k+1].t0)})
+    for(const {stop,at,arrive,leave} of drive.halts) add(stop,track.pace.poses[at],arrive,leave)
   }
   // By the time within the timetable. The next bus of the last one comes in the next.
   const turn=call=>{const shift=Math.floor(call.arrive/PERIOD)*PERIOD;return {...call,arrive:call.arrive-shift,leave:call.leave-shift}}

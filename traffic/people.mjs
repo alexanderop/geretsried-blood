@@ -75,15 +75,18 @@ function body(s,tick){
   let i=s.i
   while(i+2<r.t.length && r.t[i+1]<=dt) i++
   const q=dt-r.t[i], speed=r.v[i]+(r.v[i+1]-r.v[i])*q/(r.t[i+1]-r.t[i])
-  const distance=(at+i)*track.pace.step+(speed+r.v[i])*q/2
-  return [...track.line.pose(distance,kind.axles),kind.half,kind.wide]
+  // Between two of the places that pace() has worked out.
+  const {poses,n,step}=track.pace, far=at+i+(speed+r.v[i])*q/2/step, k=Math.min(n-1,Math.floor(far)), f=far-k, a=poses[k], b=poses[k+1], u=a[2]+(b[2]-a[2])*f, v=a[3]+(b[3]-a[3])*f, l=Math.hypot(u,v)||1
+  return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,u/l,v/l,kind.half,kind.wide]
 }
 function conflict(s,other){
   if(Math.abs(s.x-other.x)>2*reach || Math.abs(s.z-other.z)>2*reach) return false
   for(const shift of [-TICKS,0,TICKS]){
-    const end=Math.min(s.end,other.end+shift)
-    for(let tick=Math.max(s.begin,other.begin+shift);tick<end;tick++)
-      if(touch(body(s,tick),body(other,tick-shift),s.kind.long,.04)) return true
+    const begin=Math.max(s.begin,other.begin+shift), end=Math.min(s.end,other.end+shift)
+    if(begin>=end) continue
+    // Two who both stand still need to be compared only once.
+    const last=s.step.r || other.step.r?end:begin+1, me=s.step.r?null:body(s,begin), him=other.step.r?null:body(other,begin-shift)
+    for(let tick=begin;tick<last;tick++) if(touch(me??body(s,tick),him??body(other,tick-shift),s.kind.long,.04)) return true
   }
   return false
 }

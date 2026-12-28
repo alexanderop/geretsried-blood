@@ -1,15 +1,18 @@
 // The street network: lanes with a direction, and the turns between them. Streets, one-way rules,
 // speed limits, signs and turn restrictions come from OpenStreetMap (geretsried-roads.json), widths
 // from the drawn streets, and the lanes of the B11 junction from geretsried-lanes.json.
-import {Line,bend,shifted,rounded,far,clamp} from './geometry.mjs'
+import {Line,WIDE,bend,shifted,rounded,far,clamp} from './geometry.mjs'
 import {json,local,onMap,street,outside,solid,posts,dodged,aisles,busways} from './survey.mjs'
 
 export const CAR=[2.08,.88], AXLES=1.3
 const RANKS={motorway:6,trunk:6,primary:6,secondary:5,tertiary:4,unclassified:2.5,residential:2,living_street:1,service:.5}
 const LIMITS={6:70,5:50,4:50,2.5:50,2:30,1:7}
+// The kerbs of the bays for buses there.
+export const kerbs=json('src/data/towns/geretsried-lanes.json').bays.map(points=>new Line(points))
 const hand=json('src/data/towns/geretsried-lanes.json')
 
-const inZone=([x,z])=>{
+// Is a point in the part that is traced by hand?
+export const inZone=([x,z])=>{
   let inside=false
   const ring=hand.zone
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -29,6 +32,9 @@ function pieces(line,test,least){
   }
   return parts
 }
+
+// A main road is driven at full speed, so its corners are as wide as the lane allows.
+const bends=s=>s.rank>=6 && !s.ring?WIDE:14, slightly=(a,b)=>a.rank>=6 && b.rank>=6?[80,40,20,14,9,6]:[14,9,6,20]
 
 export function network(){
   const town=json('src/data/towns/geretsried-roads.json'), closed=['private','no','permit','delivery','customers']
@@ -117,7 +123,7 @@ export function network(){
         const line=way>0?pick:[...pick].reverse(), at=way>0?near:[...near].reverse()
         let best=null
         for(const wish of s.once?[0]:[9,1.3,1.12,1]){
-          const track=aside(new Line(shifted(line,at.map(k=>s.once?0:Math.min(wish,1.75,Math.max(1,halves[k]/2))))),whole[0] && splits(s,0),whole[1] && splits(s,-1))
+          const track=aside(new Line(shifted(line,at.map(k=>s.once?0:Math.min(wish,1.75,Math.max(1,halves[k]/2))),bends(s))),whole[0] && splits(s,0),whole[1] && splits(s,-1))
           const hits=blocked(track)
           if(!best || hits.length<best.hits.length) best={track,hits}
           if(!hits.length) break
@@ -237,7 +243,7 @@ export function network(){
       const cost=hits*50+(a.hand || b.hand?0:astray(test)*4)+(before+after)*.4
       if(!best || cost<best.cost-.05) best={ta,tb,points,hits,angle,cost}
     }
-    for(const radius of slight?[14,9,6,20]:angle>0?[4.6,3.9,3.3,5.4,6.5,9,12]:[7.5,6.4,5.4,9,4.6,12]){consider(radius,0,0);if(best.cost<.3) return best}
+    for(const radius of slight?slightly(a,b):angle>0?[4.6,3.9,3.3,5.4,6.5,9,12]:[7.5,6.4,5.4,9,4.6,12]){consider(radius,0,0);if(best.cost<.3) return best}
     if(angle>.5) for(const radius of [4.2,3.4,5.2]) for(const [before,after] of [[0,.8],[.6,.8],[.6,1.6],[0,1.6],[1.2,1.6],[1.2,2.4],[0,2.4]]) consider(radius,before,after)
     // Too tight to drive without crossing the pavement.
     if(best.cost>8 && Math.abs(angle)>.5) best.hits||=1

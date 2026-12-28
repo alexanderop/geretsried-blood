@@ -378,14 +378,11 @@ second. The same moment always looks the same, and nothing is simulated while yo
    cross the pavement is not used.
 2. The B11 junction, the square, the garage ramp and the car park have several lanes that no map describes.
    They are traced in `geretsried-lanes.json` and replace the mapped streets there.
-3. Buses come first, because they have one way each and must stop at the right places, see [Buses](#buses). Then `plan.mjs` sends cars through, the B11 first and the quiet streets last. `timetable.mjs` finds for each one
-   a drive that keeps clear of everyone planned before. It may wait only where the rules allow it: at a red
-   light, at a stop or give-way sign, before a street of higher rank, for traffic from the right between equal
-   streets, for oncoming traffic when turning left, and in a queue. It may also drop back behind a slower car.
-   On the main roads a drive is repeated every minute, like the signals. So only a few have to be found, however
-   long the way is. Some minutes are left out, so that no two look the same. In a minute in which a bus is in the way, the
-   car stays behind it, and so do those behind that car (`behind()`), or nobody drives. The signals along the B11 follow
-   the junction in the centre with a delay that lets most of the cars through in one go (`waves()`).
+3. The main roads are one simulation, see [Main roads](#main-roads). All buses and all cars that drive through on the B11 or turn at the junction in
+   the centre move on together, tick by tick. Then `plan.mjs` adds everyone else, one after the other: customers, those who only pass through the
+   town, residents, and the quiet streets last. `timetable.mjs` finds for each one a drive that keeps clear of everyone planned before. It may wait only
+   where the rules allow it: at a red light, at a stop or give-way sign, before a street of higher rank, for traffic from the right between equal
+   streets, for oncoming traffic when turning left, behind a bus that stands in the lane, and in a queue. It may also drop back behind a slower car.
 4. Riders and walkers come after the cars. `paths.mjs` looks for nearby exits along mapped paths,
    pavements and quiet streets. Where the edge is too far away, people take shorter circuits and turn
    round. The planner discards routes too long for ten minutes before working out speeds and waits.
@@ -423,7 +420,7 @@ Mapped: streets, paths, one-way streets, speed limits, signs, turn restrictions 
 (read on 26 December 2026). Invented: the number of cars, all journeys, who lives where, and the posts and the plan
 of the signals outside the centre, with a main and a side phase in the 60 seconds of the B11. The mapped speed
 limits are driven at 92 %. Simplified: drivers do not stop for people at zebra crossings, there are no
-lorries and nobody overtakes, and private roads, yards and service roads stay empty, except the car parks at [Am Stern](#am-stern). Some short dead ends have no usable
+lorries and nobody overtakes anyone but a bus in a bay, and private roads, yards and service roads stay empty, except the car parks at [Am Stern](#am-stern). Some short dead ends have no usable
 drive and therefore no cars. A few mapped paths stay empty because a surveyed wall stands on them.
 
 `traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may
@@ -433,22 +430,44 @@ pass a red light, and nobody on a path may be run over.
 `people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
 side-by-side waits and overtaking on a shared path.
 
+### Main roads
+
+Before, every car reserved its whole trip in advance, and one trip was copied into all ten minutes. A bus comes only once in ten minutes, so it
+broke the copies, and cars that found no way round it were left out. Now nobody reserves anything. `mainroads.mjs` chooses who drives where and when they set off,
+and `stream.mjs` lets them all drive at once, in steps of 0.2 seconds:
+
+- **Following.** Everyone keeps so much distance that he could stop if the one in front braked as hard as he can himself (the model of Gipps, 1981). Unlike models that
+  only steer towards a distance it cannot lead to a collision, and nobody has to brake harder than he likes.
+- **Priority** (`priority.mjs`). Everyone tells the places ahead when he will be there. Whoever has to give way goes when the gap is long enough, and with a shorter one after
+  waiting for a while. A stretch that two ways cross can be taken by one side only, and only by someone who can leave it again, so nobody blocks a crossing. The same
+  holds in a street that is too narrow for a bus and a car. A roundabout is never filled up completely.
+- **Buses.** A bus is one of them and waits in the same queues. A car behind one that stands in its lane waits. One in a bay leaves the lane free. When it wants to
+  leave, whoever can still stop lets it in, as drivers in Germany must (StVO § 20). It never leaves a stop before its time, so delays do not grow.
+- **The end of the timetable.** Signals repeat every minute, departures and buses every ten. So after a few rounds of ten minutes the traffic
+  repeats as well. The planner stops when everyone is within a thousandth of a millimetre of where he was a round before, and takes the last round. If it does not
+  settle, or if two would touch or someone would brake with more than 3 m/s², it leaves out some cars and goes on. In the present plan nobody had to be left out.
+
+`crossings.mjs` finds the places where two ways touch, `prepare.mjs` the lines at which one waits. On the B11 a car needs about 8½ minutes from one edge of the map to the
+other, 7.4 km. With an empty road and green lights it would be 7½. The corners of the mapped B11 are now rounded as far as the lane allows. Before, every car braked to 25 km/h at some of them.
+
+Simplified: there are no lanes for turning left except in the centre, so no car turns left off the B11 elsewhere at rush hour unless it finds a gap without waiting. Cars come onto the map in
+groups, as if from a light in the next town. All numbers are in `tuning.mjs`.
+
 ### Buses
 
-Lines 310, 370 and 378 run, 370 and 378 as in the regional network of the MVV. Each has one bus every ten minutes, because the timetable repeats after that
-time. A trip takes longer than that (78 minutes for the 310, there and back), so several buses of a line are on the way at once.
+Lines 310, 370, 374, 378 and the express bus X970 run, all but the 310 as in the regional network of the MVV. Each has one bus every ten minutes, because the timetable repeats after that
+time. A trip takes longer than that (96 minutes for the 310, there and back), so several buses of a line are on the way at once.
 
 - **Mapped**, from OpenStreetMap, read on 28 December 2026 with `tools/buses.py`: the course of the lines, 92 stops on the map with the side of the street, shelters and
   benches, and the bay for buses at the Schulzentrum. They are in `src/data/towns/geretsried-buses.json`. The names and the order of the stops agree with the
   [MVV network map](https://www.mvv-muenchen.de/fileadmin/mediapool/downloads/plaene/netzplaene/2027/2026_12_layout_Netz_Wolfr_Geretsried_SCREEN.pdf) of December 2026.
-  That the stops on the B11 have bays is seen in DOP20.
-- **Invented**: all times, how long a bus stands (12 to 20 seconds), the passengers, the size of the bays, which side of the sign the shelter is on, and which line has which colours.
+  That the stops on the B11 have bays is seen in DOP20, also at the Rathaus, where they are traced in `geretsried-lanes.json`.
+- **Invented**: all times, how long a bus stands (12 to 20 seconds, longer if it is early), the passengers, the size of the bays, which side of the sign the shelter is on, and which line has which colours.
   Also the way between the edge of the map and a stop where a line begins or ends in the town: the 370 to Wolfratshausen begins in Stein, the 378 ends there, and the 310 stays in the town.
   Its bus comes in at the south, turns round at Erikaweg and leaves in the south again.
-- **Not running**: X970 and 374 stay on the B11 for its whole length. With them too few cars got through the junction, so the stops Rathaus B11, Sankt Nikolaus and Stein B11 have
-  no bus. 371, 376 and 379 mostly share the streets of the 370 and the 378. All of them are in the data. Which lines run is `BUS_LINES` in `tuning.mjs`.
+- **Not running**: 371, 376 and 379 mostly share the streets of the 370 and the 378. All of them are in the data. Which lines run is `BUS_LINES` in `tuning.mjs`.
 - One stop in OpenStreetMap has neither a name nor a line and is left out. The planner puts 89 of the 92 on a lane. Förderschule and both stops at Achmühle
-  lie at drives or side roads that are not among its streets. The three lines call at 78 of them. The rest are the six on the B11, both at Verdiweg and Föhrenwaldstraße, where none of the lines stops,
+  lie at drives or side roads that are not among its streets. The five lines call at 84 of them. The rest are both at Verdiweg and Föhrenwaldstraße, where none of the lines stops,
   and two more at the Schulzentrum.
 
 `buses.mjs` puts each stop on the nearest lane that has it on its right, and looks for the quickest way from stop to stop along the mapped course. Then it bends that way
@@ -458,7 +477,7 @@ Turns of less than 8 m remain at some sharp corners, because the survey draws th
 
 At a stop the doors open when the bus stands and close before it leaves. `boarding.mjs` plans the passengers: everyone gets off at the rear door, goes for a walk on the pavement nearby, comes back, waits at the
 stop and gets on the next bus at the front door. So as many get on as get off, and nobody appears in view. Two to six wait where there is room.
-Where a pavement is narrow or missing it can be one or nobody. Cars behind a bus wait, or are planned so that they do not meet it.
+Where a pavement is narrow or missing it can be one or nobody. 
 
 `engine/bus.blood` builds the bus and `bus()` in `model.frag` paints it. There are two versions of the colours of the MVV, green, white and blue, and the newer navy and lime. The vehicle is generic: no make, logo or slogan. The boards
 are drawn dot by dot by `tools/boards.py` into `boards.svg`. Run it again after `tools/buses.py`.
@@ -491,8 +510,15 @@ sections longer than eight metres, 67 saw nobody.
 
 With the west, 142 tiles take 213 seconds to the same point: 1,033 riders, 1,194 walkers, and 84 of 1,641 sections without anyone.
 
-Before the buses a whole run for 142 tiles, timed with `time node traffic/plan.mjs` on 28 December 2026, took 208 seconds. With them it takes 285: 5 for the ways and drives of the buses, 30 for the passengers,
-and most of the rest for cars that have to find a place behind a bus. There are fewer cars on the B11 than before, 118 instead of 160 in ten minutes straight on through the junction in the centre.
+Before the buses a whole run for 142 tiles, timed with `time node traffic/plan.mjs` on 28 December 2026, took 208 seconds, and with three bus lines 285.
+With five lines and the main roads as one simulation it takes 166. The simulation needs 27 of them, about 3 for every ten minutes of traffic, and settles after 6 or 7 rounds. The rest
+goes to those who are planned one after the other: residents 34 seconds, side streets 25, customers 30, passengers 8, riders and walkers 25.
+
+| Cars in ten minutes, straight on through the junction in the centre | |
+|---|---|
+| Before the buses | 160 |
+| With three lines, planned as reservations | 118 |
+| With five lines, simulated | 200, all that are asked for (`share` in `geretsried-lanes.json`) |
 
 A new plan gives the cars other numbers. `life.test.mjs` then asks for another car for the shuttle scene (`shuttle` and `shuttleStart` in `names.json`).
 

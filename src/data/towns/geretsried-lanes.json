@@ -1,7 +1,11 @@
 {
- "source": "Lanes, stop lines and islands traced from the DOP40 aerial. In metres east and south of the Rathaus square. Cars stop at line when their signal is red and give way at the points in gives. Shares are cars per timetable and invented.",
+ "source": "Lanes, stop lines and islands traced from the DOP40 aerial. In metres east and south of the Rathaus square. Cars stop at line when their signal is red and give way at the points in gives. Shares are cars per timetable and invented. Bays are the kerbs beside the bus stops, as in engine/junction.blood.",
  "zone": [
   [-98, -6], [-60, 10], [-20, 29], [8, 20], [24, -2], [20, -21], [24, -30], [48, -20], [70, -6], [66, 6], [64, 30], [80, 70], [128, 118], [128, 150], [60, 130], [-98, 38]
+ ],
+ "bays": [
+  [[95, 109.5], [88, 104.3], [73, 96], [57, 88], [50, 83.2]],
+  [[45, 98.6], [56, 109.5], [66, 114.8], [74, 119.2], [90, 124.6]]
  ],
  "lanes": [
   {
@@ -44,6 +48,9 @@
     [24, -22.4], [37.6, -15.4], [43, -11], [44.4, -4.6], [38.4, 6.6], [32.1, 16.2], [18.9, 34], [15.8, 42], [13.8, 51], [11, 56], [8.9, 60], [8, 64], [8.2, 68], [9.9, 72.4], [13.4, 76.6], [18.6, 80.2], [50, 98.4], [70, 110], [100, 128.2], [118, 138.8]
    ],
    "speed": 8,
+   "gives": [
+    [43.7, -4.1]
+   ],
    "line": [11, 56],
    "signal": 2,
    "rank": 2,
@@ -79,6 +86,7 @@
    ],
    "speed": 9,
    "gives": [
+    [43.7, -4.1],
     [-15, 46.6]
    ],
    "rank": 2,
@@ -134,6 +142,9 @@
     [37.8, 16.7], [34.2, 23.7], [30.6, 30.8], [22, 41.5], [15.7, 49.4], [11, 56], [8.9, 60], [8, 64], [8.2, 68], [9.9, 72.4], [13.4, 76.6], [18.6, 80.2], [50, 98.4], [70, 110], [100, 128.2], [118, 138.8]
    ],
    "speed": 10,
+   "gives": [
+    [14.3, 48.7]
+   ],
    "line": [11, 56],
    "signal": 2,
    "ramp": -16,

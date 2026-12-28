@@ -3,6 +3,7 @@
 import {Heap,Line,clamp,far} from './geometry.mjs'
 import {json,local,onMap,outside,solid} from './survey.mjs'
 import {BUS,BUS_LINES} from './tuning.mjs'
+import {inZone,kerbs} from './roads.mjs'
 import {report} from './report.mjs'
 
 const town=json('src/data/towns/geretsried-buses.json'), roads=new Map(json('src/data/towns/geretsried-roads.json').ways.map(w=>[w.osm,w.points.map(local)]))
@@ -91,6 +92,8 @@ function course(route,net,closed=new Set){
 // A bus cannot follow the line of a car. It needs wider bends, for which it swings out to the other side as far as the
 // carriageway allows, and it stops close to the kerb. So the line of a car is bent, metre by metre, like a rod between rails.
 // pull says how hard the lane holds it.
+// How far a point lies beyond the kerb. The junction in the centre is wide enough everywhere on the way of a bus.
+const beyond=(x,z)=>inZone([x,z])?-9:outside(x,z)
 const TRACK=1.12, BODY=[BUS.half,BUS.wide], soft=t=>{const k=clamp(t,0,1);return k*k*(3-2*k)}
 // Where the middle of a standing bus is: its front door at the pole. Moved a little where the street bends or something is in the way.
 function berth(line,at){
@@ -123,11 +126,11 @@ function called(line,calls){
 function berthed(line,at){
   const [x,z]=line.at(at), [,,u,v]=line.pose(at,3)
   let kerb=0
-  // The junction at the Rathaus is drawn by hand. There the bus stops in its lane.
-  if(outside(x,z)>0) return 0
-  while(kerb<7 && outside(x-v*(kerb+.1),z+u*(kerb+.1))<0) kerb+=.1
+  if(inZone([x,z])) kerb=Math.min(9,...kerbs.map(k=>{const [gap,s]=k.nearest([x,z]), [a,b]=k.at(s);return (b-z)*u-(a-x)*v>0?gap:9}))
+  else while(kerb<7 && outside(x-v*(kerb+.1),z+u*(kerb+.1))<0) kerb+=.1
+  if(kerb===9) return 0
   const near=[-12,-8,-4,0,4,8,12].map(s=>line.pose(at+s,BUS.axles)), clear=d=>!near.some(([x,z,u,v])=>solid.hit([x-v*d,z+u*d,u,v,...BODY],0,.15))
-  let d=clamp(kerb-BUS.wide-.22,-.4,5)
+  let d=clamp(kerb-BUS.wide-.22,-.4,inZone([x,z])?6:5)
   while(d>0 && !clear(d)) d-=.1
   return d
 }
@@ -142,7 +145,7 @@ function rod(line,halts,pull){
   const p=aim.map(q=>[...q]), busy=new Uint8Array(n+1)
   // Only the parts around a bend, or beside something, have to move.
   const wake=(i,reach)=>busy.fill(1,Math.max(3,i-reach),Math.min(n-2,i+reach+1))
-  for(let i=2;i<n-1;i++) if(bent(p,i)>.75/BUS.turn || outside(...p[i])>-TRACK) wake(i,24)
+  for(let i=2;i<n-1;i++) if(bent(p,i)>.75/BUS.turn || beyond(...p[i])>-TRACK) wake(i,24)
   relax(p,aim,busy,800,pull)
   for(let round=0,look=null;round<90;round++){
     const list=beside(p,look)
@@ -172,9 +175,9 @@ function relax(p,aim,busy,rounds,pull){
       else for(const c of [0,1]) q[c]+=(aim[i][c]-q[c])*pull
     }
     for(const i of list){
-      const q=p[i], f=outside(...q)+TRACK
+      const q=p[i], f=beyond(...q)+TRACK
       if(f<=0) continue
-      const gx=outside(q[0]+.1,q[1])+TRACK-f, gz=outside(q[0],q[1]+.1)+TRACK-f, l=Math.hypot(gx,gz)
+      const gx=beyond(q[0]+.1,q[1])+TRACK-f, gz=beyond(q[0],q[1]+.1)+TRACK-f, l=Math.hypot(gx,gz)
       if(l>.001){const m=Math.min(f,.3)*.6/l;q[0]-=gx*m;q[1]-=gz*m}
     }
   }
@@ -214,7 +217,7 @@ function faults(line){
   const found=[]
   for(const s of line.marks(.5)){
     const pose=line.pose(s,BUS.axles), [,,a,b]=line.pose(s-1.5,.7), [,,c,d]=line.pose(s+1.5,.7), bend=Math.abs(Math.atan2(a*d-b*c,a*c+b*d))/3
-    const what=solid.hit([...pose,...BODY],0,.01)?'something in the way':outside(...line.at(s))>.45?'the kerb':bend>1/4?'a bend of '+(1/bend).toFixed(1)+' m':null
+    const what=solid.hit([...pose,...BODY],0,.01)?'something in the way':beyond(...line.at(s))>.45?'the kerb':bend>1/4?'a bend of '+(1/bend).toFixed(1)+' m':null
     if(what) found.push([line.at(s),what])
   }
   return found
@@ -231,7 +234,7 @@ function shut(list,closed,[at]){
 // both ends, it turns at the one from which the edge of the map is farther.
 function services(net){
   const place=id=>stops.find(s=>s.osm===id)?.name, meet=(a,b)=>a.to===b.from && a.to===place(a.stops.at(-1)) && b.from===place(b.stops[0])
-  const join=(a,b)=>({...b,from:a.from,turn:b.stops[0],stops:[...a.stops.slice(0,-1),...b.stops],ways:[...a.ways,...b.ways]})
+  const join=(a,b)=>({...b,from:a.from,stops:[...a.stops.slice(0,-1),...b.stops],ways:[...a.ways,...b.ways]})
   const long=route=>course(route,net)?.list?.reduce((sum,lane)=>sum+lane.line.length,0) ?? Infinity
   const all=town.lines.map((route,board)=>({...route,board}))
   return BUS_LINES.flatMap(ref=>{
@@ -259,13 +262,5 @@ export function fleet(net){
     return []
   })
 }
-// Where the bus of a line turns round, its way is planned in two parts, so that it can rest there until the other side is free.
-export function parted(track,turn){
-  const spot=track.spots.find(s=>s.kind==='halt' && s.stop.osm===turn)
-  if(!spot) return [track]
-  const at=spot.line-BUS.nose, {line,limits:[[,speed]]}=track, [here,there]=[line.part(0,at),line.part(at,line.length)].map(p=>new Line(p))
-  return [{...track,line:here,halt:true,spots:track.spots.filter(s=>s.line<at)},
-    {...track,line:there,rests:spot.stop,limits:[[0,s=>speed(s+at)]],spots:track.spots.filter(s=>s.line>spot.line+4).map(s=>({...s,line:s.line-at}))}]
-}
 // Where the buses stand at their stops: x, z and the way they look.
-export const berths=buses=>buses.flatMap(({track})=>[...track.rests?[0]:[],...track.spots.filter(s=>s.kind==='halt').map(s=>Math.floor((s.line-BUS.nose)/track.pace.step))].map(k=>track.pace.poses[k]))
+export const berths=buses=>buses.flatMap(({track,drive})=>drive.halts.map(h=>track.pace.poses[h.at]))

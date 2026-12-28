@@ -75,14 +75,18 @@ export function shifted(points,offsets,radius=14){
   })
   return rounded(moved,radius)
 }
+// The widest bend that stays within half a metre of a corner. So a driver takes the slight corners of a mapped main road.
+export const WIDE=turn=>Math.max(14,Math.min(400,.5/(1/Math.cos(turn/2)-1)))
+// radius is a number, or a function of the angle.
 export function rounded(points,radius){
   const out=[points[0]], n=points.length
   for(let i=1;i<n-1;i++){
     const [a,b,c]=[points[i-1],points[i],points[i+1]], d=far(a,b), e=far(b,c)
     if(d<.05 || e<.05) continue
     const u=[(b[0]-a[0])/d,(b[1]-a[1])/d], v=[(c[0]-b[0])/e,(c[1]-b[1])/e], turn=Math.acos(clamp(u[0]*v[0]+u[1]*v[1],-1,1))
-    const t=Math.min(d*.48,e*.48,Math.max(1,radius*Math.tan(Math.min(turn,2.6)/2)))
-    if(turn<.03){out.push(b);continue}
+    if(turn<.004){out.push(b);continue}
+    const t=Math.min(d*.48,e*.48,Math.max(1,(typeof radius==='function'?radius(turn):radius)*Math.tan(Math.min(turn,2.6)/2)))
+    if(turn<.03 && typeof radius!=='function'){out.push(b);continue}
     out.push(...bend([b[0]-u[0]*t,b[1]-u[1]*t],u,[b[0]+v[0]*t,b[1]+v[1]*t],v))
   }
   out.push(points[n-1])

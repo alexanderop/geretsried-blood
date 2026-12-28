@@ -1,13 +1,14 @@
 // Works out the traffic of the whole map and writes one timetable per tile: node traffic/plan.mjs
 // Needs the tiles from crop.py. The result is the same in every run.
-import {Line,Shelf,dice,far,touch} from './geometry.mjs'
+import {Line,Shelf,dice,far} from './geometry.mjs'
 import {network,CAR,AXLES} from './roads.mjs'
 import {router} from './routes.mjs'
 import {homes} from './homes.mjs'
 import {places,walks} from './shops.mjs'
-import {berths,fleet,matching,parted} from './buses.mjs'
+import {berths,fleet,matching} from './buses.mjs'
+import {drivers,flowing} from './mainroads.mjs'
 import {passengers} from './boarding.mjs'
-import {PERIOD,TICK,TICKS,pace,fit,occupy,states,meets,trailing,inTheWay,numberOf} from './timetable.mjs'
+import {PERIOD,TICK,pace,fit,occupy,states,meets} from './timetable.mjs'
 import {tileOf,posts,names} from './survey.mjs'
 import {planPerson} from './people.mjs'
 import {footpaths} from './paths.mjs'
@@ -26,10 +27,9 @@ const lineOf=(route,begin=0,halt=false)=>{
   return tracks.get(k)
 }
 // ---- Buses ----
-// They have one way each and must be punctual at every stop, so they are planned before all cars. The same bus comes every ten minutes.
 const fleets=[]
-// Who drove how, by number, for those behind. And where buses stop, by squares of 40 m.
-const drives=new Map, calling=new Map, block=(x,z)=>Math.floor(x/40)+','+Math.floor(z/40)
+// Where buses stop, by squares of 40 m.
+const calling=new Map, block=(x,z)=>Math.floor(x/40)+','+Math.floor(z/40)
 // Behind a bus that stands in the lane cars may wait.
 function queues(line){
   const found=new Map
@@ -39,70 +39,7 @@ function queues(line){
   }
   return [...found.values()]
 }
-// Would it run into itself when the timetable starts again?
-const returns=list=>{
-  const at=new Map
-  for(const [tick,x,z,u,v] of list){
-    const k=tick%TICKS, others=at.get(k)??[], me=[x,z,u,v,BUS.half,BUS.wide]
-    if(others.some(q=>touch(me,q,.6,.12))) return true
-    at.set(k,[...others,me])
-  }
-  return false
-}
-function aboard(route,track,drive){
-  occupy(id,states(track.pace,drive),BUS.half,BUS.wide)
-  drives.set(numberOf(id),()=>states(track.pace,drive))
-  fleets.push({id,route,track,drive})
-  id++
-}
-// A bus that turns round in the town rests there until it meets nobody on its way back where the street is too narrow for two, also
-// not the next bus of its own line.
-function home(route,track,from){
-  track.pace=pace(track,BUS)
-  for(let rest=20;rest<=PERIOD;rest+=10){
-    // It has only just come itself, so nobody looks back here.
-    const drive=fit(track,track.pace,from+TICK*1.5,{...BUS,gaps:[0]},id,rest)
-    if(!drive || returns(states(track.pace,drive))) continue
-    aboard(route,track,Object.assign(drive,{start:from,first:rest+TICK*1.5,rests:true}))
-    return drive
-  }
-  throw Error('The bus '+route.ref+' never gets back from where it turns')
-}
-function buses(){
-  report.stops(matching(net))
-  for(const {route,track,lost} of fleet(net).sort((a,b)=>b.track.line.length-a.track.line.length)){
-    const [there,back]=parted(track,route.turn)
-    let best=null
-    there.pace=pace(there,BUS)
-    for(let k=0;k<30;k++){
-      const drive=fit(there,there.pace,Math.floor(random()*PERIOD),BUS,id)
-      if(drive && (!best || drive.wait<best.wait) && !returns(states(there.pace,drive))) best=drive
-    }
-    if(!best){report.noBus(route,'no time without another bus in the way');continue}
-    aboard(route,there,best)
-    const last=back?home(route,back,best.end):null
-    report.bus(route,{halts:track.spots.filter(s=>s.kind==='halt').length,lost,seconds:(last??best).end-best.start,wait:best.wait+(last?.wait??0),rest:last?.first})
-  }
-  for(const b of berths(fleets)){const k=block(b[0],b[1]);calling.set(k,[...calling.get(k)??[],b])}
-  tracks.clear()
-}
-// The same drive in a minute in which a bus is in the way. Whoever comes up to someone slower keeps to that one's pace, and
-// everyone behind does the same.
-function behind(t,start,most){
-  const known=new Set
-  let one=t
-  for(let round=0;round<7;round++){
-    const drive=fit(one,one.pace,start,DRIVER,id)
-    if(drive) return drive.wait<most?{track:one,drive}:null
-    const other=drives.get(inTheWay())
-    if(!other || known.has(other)) return null
-    known.add(other)
-    one={...one,pace:trailing(one.pace,DRIVER,other())}
-  }
-  return null
-}
 const claim=(trip,routes)=>{
-  drives.set(numberOf(trip.id),()=>trip.legs.flatMap(leg=>states(leg.track.pace,leg.drive)))
   for(const leg of trip.legs) occupy(trip.id,states(leg.track.pace,leg.drive),DRIVER.half,DRIVER.wide)
   for(const route of routes) for(const l of route) if(count.has(l)) count.set(l,count.get(l)+1)
   trips.push(trip)
@@ -110,7 +47,7 @@ const claim=(trip,routes)=>{
 // ---- Green waves ----
 // Without them a drive along the whole B11 waits at every signal. The junction in the centre sets the pace: whoever
 // passes it on green finds the signals before and after it green as well, as far as both directions allow that.
-const weight=l=>wanted(l), trunk=l=>l.rank>=6?1:0, {cycle,green}=names.signals
+const weight=wanted, trunk=l=>l.rank>=6?1:0, {cycle,green}=names.signals
 // How many seconds before or after the junction in the centre cars reach each post, at full speed.
 function arrivals(){
   const seen=new Map
@@ -155,106 +92,37 @@ function waves(){
 }
 const missing=l=>1-count.get(l)/wanted(l)
 // ---- Main roads ----
-// The signals repeat every minute, and so does the traffic on the main roads: a drive that fits once fits in every
-// minute of the timetable. That leaves few drives to look for, however long the way. Some minutes are left out, so
-// that no two look the same.
-const MINUTES=PERIOD/cycle
-// Does it meet its own copy that began a minute or several minutes later? It may have to stand for long, or cross its own way.
-const holdsUp=({pace:p},drive)=>{
-  const at=new Map
-  for(const [tick,x,z] of states(p,drive)){
-    const k=((tick%(cycle/TICK))+cycle/TICK)%(cycle/TICK), others=at.get(k)??[]
-    if(others.some(q=>far(q,[x,z])<8)) return true
-    at.set(k,[...others,[x,z]])
-  }
-  return false
-}
-// Per lane at the edge of the map the start of the latest drive.
-const lead=new Map, vain=new Map
-// The second before a drive on an empty road begins to get through without waiting.
-function greenAt(t){
-  const waits=Array.from({length:cycle},(_,s)=>fit(t,t.pace,s,{...DRIVER,gaps:[]},-1)?.wait??1e3)
-  let best=0
-  for(let s=1;s<cycle;s++) if(waits[s]-waits[(s+1)%cycle]>waits[best]-waits[(best+1)%cycle]) best=s
-  return best
-}
-function pulse(route,need,patient){
-  // It fails again as long as nobody has been added.
-  const t=lineOf(route), tried=route.map(l=>l.id).join()
-  if(!t || vain.get(tried)===trips.length) return false
-  vain.set(tried,trips.length)
-  // The drive for every minute does not look at the buses. They are only there in some.
-  const free={...DRIVER,blind:fleets.length}
-  let best=null
-  // One behind the other: the first where the lights have just turned green, the next ones right behind it.
-  const entry=route[0], first=lead.get(entry)??greenAt(t)
-  for(let k=1;k<=cycle;k++){
-    let start=first+k, found=fit(t,t.pace,start,free,id)
-    if(!found) continue
-    // Close up to the car in front, or the gaps would soon be too short for anyone else.
-    for(let i=0,next;i<60 && (next=fit(t,t.pace,start-.4,free,id)) && next.wait<=found.wait+1;i++){found=next;start-=.4}
-    if((!best || found.wait<best.wait) && !holdsUp(t,found)) best=found
-    if(best?.wait<4+t.line.length*.002) break
-  }
-  if(!best || best.wait>patient+t.line.length*.02) return false
-  lead.set(entry,best.start)
-  // The place is kept in the other minutes as well, or the next drive would only fit in some of them.
-  const others=visits.length || fleets.length
-  const minutes=Array.from({length:MINUTES},(_,k)=>[random(),k]).sort((a,b)=>a[0]-b[0]).map(m=>m[1])
-  let used=0
-  minutes.forEach(k=>{
-    const drive={...best,start:best.start+k*cycle,end:best.end+k*cycle,parts:best.parts.map(q=>({...q,t0:q.t0+k*cycle}))}
-    let own=null
-    // Buses and the customers of Am Stern do not come every minute. Where one is in the way someone else drives, who waits
-    // for them, or this minute stays empty.
-    if(others && states(t.pace,drive).some(([tick,x,z,u,v,speed])=>meets(tick,x,z,u,v,speed,DRIVER,-1))){
-      own=used<need?behind(t,drive.start,best.wait+60):null
-      // The next drive for every minute must not find a gap here that is not there in the others.
-      occupy('gap'+id+'/'+k,states(t.pace,drive),DRIVER.half,DRIVER.wide,true)
-      if(!own) return
-    }
-    if(used++<need) claim({id:id++,legs:[own??{track:t,drive}]},[route]);else occupy('kept'+id+'/'+k,states(t.pace,drive),DRIVER.half,DRIVER.wide)
-  })
-  return true
-}
-// Always the lane that lacks most, until a number of attempts have failed.
-function flow(list,failures,patient=30,part=1){
-  const failed=new Map
-  for(let open;(open=list.filter(l=>wanted(l)*part-count.get(l)>=1 && !l.hits.length && (failed.get(l)??0)<failures)).length;){
-    const lane=open.reduce((a,b)=>missing(b)>missing(a)?b:a), route=ways.through(lane,lane.rank>=6?trunk:weight)
-    // The junction in the centre has its own numbers.
-    const full=route?.some(l=>l!==lane && l.hand && l.share && count.get(l)>=l.share)
-    if(!route || full || !pulse(route,Math.min(MINUTES,Math.ceil(wanted(lane)*part-count.get(lane))),patient)) failed.set(lane,(failed.get(lane)??0)+1)
-  }
-}
+// Everyone there and all buses drive at once, see mainroads.mjs. All others keep clear of them.
 function mainRoads(){
-  const hand=lanes.filter(l=>l.hand && l.share), straight=hand.filter(l=>l.name.endsWith('straight on')), main=lanes.filter(l=>!l.hand && l.rank>=6)
-  const town=lanes.filter(l=>!l.hand && l.rank>=4.5 && l.rank<6)
-  // Whoever turns onto the B11 is stopped by the next signal, in the way of those who come along at full speed.
-  // Half of those who use the garage come first of all, so that somebody does.
-  // The others go before the last tenth of the others, because a later car can wait behind an earlier one, but not the other
-  // way round. Before all of them they would leave too many gaps. The left turn round the square crosses the B11 and finds
-  // no gap that late, so it comes early as well.
-  flow(hand.filter(l=>l.ramp),2,30,.5)
-  flow(hand.filter(l=>l.name.startsWith('left and round')),6)
-  flow(straight,2,30,.9)
-  flow(hand.filter(l=>!straight.includes(l)),14)
-  flow(straight,6)
+  const hand=lanes.filter(l=>l.hand && l.share), main=lanes.filter(l=>!l.hand && l.rank>=6), town=lanes.filter(l=>!l.hand && l.rank>=4.5 && l.rank<6)
+  report.stops(matching(net))
+  const lines=fleet(net), {buses,cars}=flowing(drivers(net,ways,random),lines,net,random)
+  // Buses have the lowest numbers, see allowed() in timetable.mjs.
+  buses.forEach(({track,drive},k)=>{
+    const {route,lost}=lines[k]
+    occupy(id,states(track.pace,drive),BUS.half,BUS.wide)
+    fleets.push({id:id++,route,track,drive})
+    report.bus(route,{halts:drive.halts.length,lost,seconds:drive.end-drive.start})
+  })
+  for(const b of berths(fleets)){const k=block(b[0],b[1]);calling.set(k,[...calling.get(k)??[],b])}
+  // From here on the lines know where buses stop.
+  tracks.clear()
+  for(const {track,drive,route} of cars) claim({id:id++,legs:[{track,drive}]},[route])
   report.junction(hand,count)
-  flow(main,6)
   report.mainRoads(main,count)
   // Whoever wants to park needs gaps on the streets of the town, so they come before those who only pass.
   customers()
-  flow(town,4)
-  fill(hand,40,8)
-  report.through(hand,town,count)
+  fill([...hand,...town],20,4)
+  report.through(hand,main,town,count)
 }
 
 // ---- Side streets ----
+const LONGEST=6000
 // A drive from edge to edge at any time. Tries moments until one leads through without much waiting.
 function pass(route,tries){
   const t=lineOf(route)
-  if(!t) return false
+  // Whoever goes through the whole town drives on the main roads, see mainroads.mjs.
+  if(!t || t.line.length>LONGEST) return false
   let best=null
   const first=random()*PERIOD
   for(let i=0;i<tries;i++){
@@ -266,12 +134,12 @@ function pass(route,tries){
   claim({id:id++,legs:[{track:t,drive:best}]},[route])
   return true
 }
-function fill(list,tries,rounds){
-  for(let left=rounds;left>0;){
-    const open=list.filter(l=>wanted(l) && !l.hits.length && missing(l)>.02).sort((a,b)=>missing(b)-missing(a))
-    if(!open.length) break
-    const lane=open[Math.floor(random()**2*Math.min(open.length,6))], route=ways.through(lane,weight)
-    if(!route || !pass(route,tries)) left--
+// Always the lane that lacks most, until a number of attempts have failed there.
+function fill(list,tries,failures){
+  const failed=new Map
+  for(let open;(open=list.filter(l=>wanted(l) && !l.hits.length && missing(l)>.02 && (failed.get(l)??0)<failures)).length;){
+    const lane=open.reduce((a,b)=>missing(b)>missing(a)?b:a), route=ways.through(lane,weight)
+    if(!route || !pass(route,tries)) failed.set(lane,(failed.get(lane)??0)+1)
   }
 }
 
@@ -404,7 +272,7 @@ function shopping(){
 // ---- Everyone else ----
 function sideStreets(){
   const open=lanes.filter(l=>!l.hand)
-  for(const [low,high] of SIDE_STREETS) fill(open.filter(l=>l.rank>=low && l.rank<high),40,80)
+  for(const [low,high] of SIDE_STREETS) fill(open.filter(l=>l.rank>=low && l.rank<high),14,4)
   report.sideStreets(trips.length,open.filter(l=>!count.get(l)))
 }
 
@@ -468,7 +336,6 @@ function journeys(){
 
 // Whoever has the fewest options goes first. The order counts: everyone keeps clear of those before.
 waves()
-buses()
 mainRoads()
 residents()
 sideStreets()

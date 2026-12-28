@@ -142,7 +142,7 @@
   "stern": {"x": 1689.2, "z": 1864.6, "angle": 0.5388},
   "heininger": {"x": 1872.0, "z": 1899.0, "angle": 0.8788},
   "koenigsberger": {"x": 1738.8, "z": 1804.6, "angle": 0.775},
-  "shuttle": 178,
+  "shuttle": 62,
   "swing": {"chain": 1.74, "beam": 2.05},
   "busDoors": [4.9, -1.6],
   "shuttleStart": 62.5,

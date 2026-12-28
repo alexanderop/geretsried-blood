@@ -192,6 +192,51 @@ function buses(map,title,whole){
   if(!whole) return
   assert.deepEqual(missed,[],'a bus leaves out a stop')
   assert.ok(entered>100 && left>100)
+  // The two lines that stay on the B11 stop there as well.
+  const {stops}=JSON.parse(read('src/data/towns/geretsried-buses.json')), at=name=>stops.filter(s=>s.name===name).map(s=>local(s.at))
+  for(const [name,refs] of [['Rathaus B11',['374','X970']],['Sankt Nikolaus',['374']],['Stein B11',['374']]]) for(const ref of refs)
+    assert.equal(new Set(stands.filter(b=>b.ref===ref && at(name).some(([x,z])=>Math.hypot(b.x-x,b.z-z)<24)).map(b=>Math.round(b.u+b.v))).size,2,`Line ${ref} does not stop at ${name} in both directions`)
+}
+
+// ---- Main roads ----
+// Cars get past a bus in a bay at their own pace, and queue behind one that stands in the lane. Nobody brakes hard, also not when the
+// timetable starts again, and enough cars drive straight on through the junction in the centre.
+const primary=JSON.parse(read('src/data/towns/geretsried-roads.json')).ways.filter(w=>w.highway==='primary').flatMap(({points})=>points.slice(1).map((p,k)=>[local(points[k]),local(p)]))
+// How far a point lies from the middle of the B11 or the other main road in the west.
+const fromMain=({x,z})=>Math.min(...primary.map(([a,b])=>{
+  const u=b[0]-a[0], v=b[1]-a[1], t=Math.min(1,Math.max(0,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1)))
+  return Math.hypot(a[0]+u*t-x,a[1]+v*t-z)
+}))
+function mainRoads(map){
+  const step=.2, straight=lines.filter(l=>l.group===0), passed=[], queued=new Set, resumed=new Set, hard=new Map
+  let before=new Map, through=0, hardest=0
+  for(let i=0;i<=(PERIOD+20)/step;i++){
+    const t=i*step, cars=span(e.cars,map,t), standing=span(e.buses,map,t).filter(b=>b.state>=4), now=new Map
+    for(const c of cars){
+      const o=before.get(c.seed)
+      now.set(c.seed,c)
+      if(!o || Math.hypot(o.x-c.x,o.z-c.z)>6) continue
+      c.speed=Math.hypot(o.x-c.x,o.z-c.z)/step
+      const braking=o.speed===undefined?0:(o.speed-c.speed)/step
+      if(braking>1.9 && fromMain(c)<5){hardest=Math.max(hardest,braking);if(braking>3.2) note(hard,c,t)}
+      if(i<PERIOD/step) for(const l of straight) if(Math.abs(c.x-l.x)<8 && Math.abs(c.z-l.z)<8 && o.u*l.u+o.v*l.v>.8 && Math.abs(beside(o,l))<l.right && front(o,l)<0 && front(c,l)>=0) through++
+      for(const b of standing) if(Math.abs(c.x-b.x)<50 && Math.abs(c.z-b.z)<50 && c.u*b.u+c.v*b.v>.9){
+        const [was,off]=atBus(b,o), [is]=atBus(b,c)
+        // The bus is on the right of those who pass.
+        if(was<0 && is>=0 && off<0 && off>-6) passed.push(c.speed)
+        if(is<-8 && is>-40 && Math.abs(off)<1.3 && c.speed<.1) queued.add(c.seed)
+      }
+      if(queued.has(c.seed) && c.speed>5) resumed.add(c.seed)
+    }
+    before=now
+  }
+  const quick=passed.filter(v=>v>10).length
+  console.log(`Main roads: ${through} cars straight on through the junction, ${passed.length} pass a bus in a bay, ${quick} of them faster than 36 km/h, ${queued.size} queue behind a bus, hardest braking ${hardest.toFixed(1)} m/s²`)
+  assert.ok(through>=150,'too few cars get through the junction')
+  assert.ok(passed.length>=20 && quick>=passed.length/2,'a bus in a bay holds up the cars')
+  assert.ok(queued.size>=5,'nobody queues behind a bus in its lane')
+  assert.deepEqual([...queued].filter(seed=>!resumed.has(seed)),[],'a queue behind a bus does not dissolve')
+  assert.deepEqual(list(hard),[],'someone brakes hard')
 }
 
 function follow(map,title){
@@ -253,6 +298,7 @@ function follow(map,title){
 customers(tiles.filter(({at})=>at[0]>=3 && at[0]<=5 && at[1]>=3 && at[1]<=5))
 for(const tile of tiles) tile.sides=open(tile,tiles)
 buses(tiles,`All ${tiles.length} tiles`,true)
+mainRoads(tiles)
 follow(tiles,`All ${tiles.length} tiles`)
 if(tiles.length>1){follow([tiles[0]],'The centre alone');buses([tiles[0]],'The centre alone',false)}
 console.log('Standing:',Object.entries(counts).map(([k,n])=>n+' '+k).join(', ')+', furniture on',Math.round(furniture.size*CELL**2),'m².','Rows: up to',used,'of',size,'floats')
