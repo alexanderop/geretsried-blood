@@ -24,7 +24,6 @@
     {"files": ["host/renderer.js"], "rules": {"max-lines-per-function": ["error", {"max": 260}]}},
     {"files": ["host/search.js"], "rules": {"max-lines-per-function": ["error", {"max": 140}]}},
     {"files": ["host/stream.js"], "rules": {"complexity": ["error", {"max": 24}]}},
-    {"files": ["host.js"], "rules": {"max-lines-per-function": ["error", {"max": 120}]}},
-    {"files": ["traffic.test.mjs"], "rules": {"complexity": ["error", {"max": 52}]}}
+    {"files": ["host.js"], "rules": {"max-lines-per-function": ["error", {"max": 120}]}}
   ]
 }

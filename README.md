@@ -168,6 +168,13 @@ pnpm check
 
 The check lints the code, runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
 offline file, compares the geometry with its snapshot, checks that everything stands on the ground, plays the traffic scenes, follows the traffic, checks the weather, tests the search and visits every flight, control and lighting at desktop and phone widths.
+It takes about three minutes on a Mac with 12 cores, and about six if the traffic has to be planned again.
+
+`tools/check.mjs` lists the steps with those they need. Steps that do not need each other run at the same time, on all cores but two (`tools/steps.mjs`, which the
+quick check uses as well). A step that fails does not stop the others: only what needs it is left out, and the reports of all failures come at the end. The parts of
+`smoke.mjs` that measure frames per second, the slowest frame and blinking names run last and one at a time, so leave the computer alone meanwhile.
+Each step also runs by itself, such as `node smoke.mjs views-390` or `node traffic.test.mjs buses`.
+
 Run `pnpm test` to test what is already built. While you work, use the [quick check](#quick-check).
 `crop.py` skips its work when its code, `names.json`, the town snapshot and its own results are the same (`survey/stamp.py`), and so does the planner, see [Traffic](#traffic).
 
@@ -450,6 +457,8 @@ drive and therefore no cars. A few mapped paths stay empty because a surveyed wa
 `traffic.test.mjs` follows everyone through a whole timetable, on all tiles and in the centre alone. Nobody may
 appear, vanish or jump. Cars may not touch each other, parked cars, walls, trees or furniture, or
 pass a red light, and nobody on a path may be run over.
+Several workers (`tools/traffic-follow.mjs`) each follow a part of the timetable, 20 to 155 seconds long. Each begins ten steps early without counting them, so that it knows where everyone was.
+The test then puts the parts together in their order. `CORES=1 node traffic.test.mjs` does it with one worker and has to give the same numbers.
 
 `people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
 side-by-side waits and overtaking on a shared path.
