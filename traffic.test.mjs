@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import {TILE} from './host/names.js'
 import {BUS,BUS_LINES} from './traffic/tuning.mjs'
 import {local} from './traffic/survey.mjs'
+import {LIMITS} from './tools/rules.mjs'
 const read=name=>readFileSync(new URL('./'+name,import.meta.url))
 const {instance:{exports:e}}=await WebAssembly.instantiate(read('city.wasm'))
 e.__wasm_call_ctors?.()
@@ -91,7 +92,7 @@ for(const {timetable:[at]} of tiles){
   for(let k=0;k<f[4];k++){const [x,z,u,v,group]=f.subarray(first+k*5);lines.push({x,z,u:-u,v:-v,group:Math.floor(group),later:(group%1)*100,left:4,right:0})}
 }
 const stopLines=lines, front=(c,l)=>(c.x-l.x)*l.u+(c.z-l.z)*l.v+2.08, beside=(c,l)=>(c.z-l.z)*l.u-(c.x-l.x)*l.v
-const shows=({group,later=0},t)=>{const s=(((t-later)%cycle+cycle)%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+3}
+const shows=({group,later=0},t)=>{const s=(((t-later)%cycle+cycle)%cycle+cycle-green[group][0])%cycle;return s<green[group][1]-green[group][0]+LIMITS.amber}
 
 // Customers at Am Stern have numbers from 600. They may only appear beside a standing car or in the door of a shop,
 // and nobody drives into them or their trolleys. A car that stands may be touched, for they get out of it.
@@ -154,18 +155,18 @@ function buses(map,title,whole){
   for(let i=0;i<=PERIOD/step+1;i++){
     const t=i*step, list=span(e.buses,map,t).map(b=>({...b,long:BUS.half,wide:BUS.wide})), cars=span(e.cars,map,t), all=span(e.people,map,t).filter(q=>q.seed>58 && q.seed<99)
     most=Math.max(most,list.length)
-    if(before) for(const [from,to] of [[before,list],[list,before]]) for(const b of from) if(seen(b) && !to.some(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<2.4)) note(wrong.jumps,b,t)
+    if(before) for(const [from,to] of [[before,list],[list,before]]) for(const b of from) if(seen(b) && !to.some(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<LIMITS.bus)) note(wrong.jumps,b,t)
     list.forEach((b,k)=>{
       for(const c of [...cars,...list.slice(k+1)]) if(Math.abs(c.x-b.x)<12.5 && Math.abs(c.z-b.z)<12.5 && c.y>-1.4 && !boxed(b,c)) note(wrong.hits,b,t)
       for(const a of [-5,0,5]) for(const p of solid.get(square(b.x+b.u*a,b.z+b.v*a))??[]) if(Math.hypot(p.x-b.x,p.z-b.z)<7+p.long && !boxed(b,p)) note(wrong.scrapes,b,t)
       if(i%5===0 && inside(b,BUS.half-.1,BUS.wide-.12)) note(wrong.scrapes,b,t)
-      const o=before?.find(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<2.4), moved=o?Math.hypot(o.x-b.x,o.z-b.z):0
+      const o=before?.find(c=>c.seed===b.seed && Math.hypot(c.x-b.x,c.z-b.z)<LIMITS.bus), moved=o?Math.hypot(o.x-b.x,o.z-b.z):0
       for(const l of o?stopLines:[]) if(Math.abs(b.x-l.x)<14 && Math.abs(b.z-l.z)<14 && o.u*l.u+o.v*l.v>.8 && beside(o,l)<l.right && beside(o,l)>-l.left){
         const nose=c=>front(c,l)-2.08+BUS.half
         if(nose(o)<0 && nose(b)>=0 && !shows(l,t-step)) note(wrong.lights,b,t)
       }
       // At 4 it has come to its stop, above that the doors are open.
-      if(b.state>4 && moved>.001) note(wrong.doors,b,t)
+      if(b.state>4 && moved>LIMITS.doors) note(wrong.doors,b,t)
       for(const q of all){
         const [along,side]=atBus(b,q)
         if(Math.abs(along)<BUS.half+.05 && Math.abs(side)<BUS.wide+.05 && (moved>.001 || b.state<4)) note(wrong.moving,q,t)
@@ -218,7 +219,7 @@ function mainRoads(map){
       if(!o || Math.hypot(o.x-c.x,o.z-c.z)>6) continue
       c.speed=Math.hypot(o.x-c.x,o.z-c.z)/step
       const braking=o.speed===undefined?0:(o.speed-c.speed)/step
-      if(braking>1.9 && fromMain(c)<5){hardest=Math.max(hardest,braking);if(braking>3.2) note(hard,c,t)}
+      if(braking>1.9 && fromMain(c)<5){hardest=Math.max(hardest,braking);if(braking>LIMITS.drawn) note(hard,c,t)}
       if(i<PERIOD/step) for(const l of straight) if(Math.abs(c.x-l.x)<8 && Math.abs(c.z-l.z)<8 && o.u*l.u+o.v*l.v>.8 && Math.abs(beside(o,l))<l.right && front(o,l)<0 && front(c,l)>=0) through++
       for(const b of standing) if(Math.abs(c.x-b.x)<50 && Math.abs(c.z-b.z)<50 && c.u*b.u+c.v*b.v>.9){
         const [was,off]=atBus(b,o), [is]=atBus(b,c)
@@ -252,7 +253,7 @@ function follow(map,title){
     const t=i*step, cars=span(e.cars,map,t), shown=cars.filter(c=>!gone(c))
     most=Math.max(most,cars.length)
     if(before) for(const [from,to] of [[before,cars],[cars,before]]) for(const c of from)
-      if(!gone(c) && !to.some(d=>d.seed===c.seed && Math.hypot(d.x-c.x,d.z-c.z)<1.7)) note(jumps,c,t)
+      if(!gone(c) && !to.some(d=>d.seed===c.seed && Math.hypot(d.x-c.x,d.z-c.z)<LIMITS.car)) note(jumps,c,t)
     // Nobody passes a stop line while the light is red.
     if(before && i%5===0){
       const then=new Map(aside.map(c=>[c.seed,c]))

@@ -167,7 +167,7 @@ pnpm check
 ```
 
 The check lints the code, runs Blood tests, crops the district, compiles the engine, plans the traffic, bundles the
-offline file, compares the geometry with its snapshot, checks that everything stands on the ground, follows the traffic, checks the weather, tests the search and visits every flight, control and lighting at desktop and phone widths.
+offline file, compares the geometry with its snapshot, checks that everything stands on the ground, plays the traffic scenes, follows the traffic, checks the weather, tests the search and visits every flight, control and lighting at desktop and phone widths.
 Run `pnpm test` to test the prebuilt HTML alone.
 
 `pnpm lint` alone takes a few seconds. It fails on mistakes, on code that nothing uses, and on functions that are too large:
@@ -429,6 +429,49 @@ pass a red light, and nobody on a path may be run over.
 
 `people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
 side-by-side waits and overtaking on a shared path.
+
+### Scenes
+
+A scene is a tiny world with a few cars and mostly one bus. `pnpm scene` plays all of them in about a second, `pnpm scene bus-in-lane` only one.
+There is one line per rule with the measured value, and after a `FAIL` when, where (x, z) and who. A mistake ends the command with exit code 1. `pnpm test` runs them too.
+`pnpm scene bus-in-lane --picture` also draws six moments from above as an SVG and prints its path. If a rule failed with a place, they are the seconds around it.
+
+| Scene | Expected |
+|---|---|
+| `bus-in-bay` | Cars pass at their own pace, and one of them lets the bus out |
+| `bus-in-lane` | A queue forms behind the bus and dissolves |
+| `red-light` | Nobody passes on red, and the queue leaves on green |
+| `tight-turn` | 12 m of bus get round a corner between walls |
+| `tile-border` | Cars and a standing bus are on exactly one of two tiles at every moment |
+
+Only the world is small, the code is that of the town: `mainroads.mjs` plans, `write.mjs` cuts the timetables, and `city.wasm` says where everyone is. So build the engine first if you changed it.
+`tools/scene-world.mjs` hands the world to `survey.mjs` in place of the files of the town, `tools/scene-play.mjs` plays it, and `tools/rules.mjs` holds the rules and their limits.
+`traffic.test.mjs` takes its limits from there as well.
+
+To write one, add `scenes/<name>.mjs`. It holds data only:
+
+```js
+export default {
+  about:'A bus stands in the lane. A queue forms behind it and dissolves.',
+  // Columns and rows of 440 m. The first reaches from -220 to 220.
+  tiles:[[0,0],[1,0]],
+  // One lane to the east. It begins and ends at least 12 m outside the tiles. bay: metres beside the lane. A light would be light:{at:350,group:0}.
+  street:{from:-232,to:672,cars:90,stops:[{at:300,bay:0,hold:20}]},
+  // seed:3 chooses when everyone sets off.
+  expect:{queue:{least:2},leaves:8},
+  // The part that the picture shows.
+  look:{at:[270,0],wide:150,high:14}
+}
+```
+
+For a bend or a junction give `roads`, `walls`, `stops` and `cars` per entry instead of `street`, as in `tight-turn`. Then lanes, turns and the line of the bus come from `roads.mjs` and
+`buses.mjs`. Use a tile far from the centre, where the engine draws nothing built by hand. Signals and signs are not possible there yet.
+
+The rules for everyone always apply: no contact, no jump, nobody missing or there twice, braking, red lights, standing without a reason, the start of the next timetable, doors,
+the same result twice. `expect` adds what is special: `leaves` (seconds until a bus that is ready gets away, needed with every stop), `passing`, `queue`, `released`, `handover`, `turned` and `wrap`.
+A new expectation is a function in `tools/rules.mjs`. Before you trust a new scene, break the code on purpose and see it fail.
+
+Scenes do not know the real streets. They have no riders, walkers, passengers, parked cars or residents, so the whole town still has to be followed once at the end.
 
 ### Main roads
 
