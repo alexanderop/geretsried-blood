@@ -310,6 +310,20 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
         }
         return o;
     }
+    if(style==11){
+        // Hall beside the stadium: upright boards above a white wall with a ribbon of windows.
+        if(y>3.1){
+            float board=w*7.;
+            o.base=mix(vec3(.30,.135,.075),vec3(.44,.21,.115),noise(vec2(floor(board),3.)))*(.70+.30*smoothstep(.02,.14,fract(board)));
+            return o;
+        }
+        vec2 q=vec2(fract(w/2.4)*2.4,y);
+        if(q.x>.22 && q.x<2.18 && y>1.75 && y<2.75){
+            o.base=pane;o.gloss=1.;o.f0=.09;o.glow=room(vec2(floor(w/2.4),2.));
+            if(q.x<.29 || q.x>2.11 || y<1.82 || y>2.68){o.base=frame*2.5;o.gloss=.3;}
+        }
+        return o;
+    }
     // 5 red and white panels, 6 orange, grey and white strips.
     bool red=style==5;
     float strip_=red?fract(w/6.2):fract(w/9.6);
@@ -346,7 +360,7 @@ void main(){
     bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
     if(!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) discard;
     // These have holes that only the full shader knows.
-    if(prepass && (id==MAT_CLEAR || id==MAT_PERFORATED || id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY)) discard;
+    if(prepass && (id==MAT_CLEAR || id==MAT_PERFORATED || id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY || id==MAT_NET)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
     vec4 plate=vec4(1.);
     // Signs on paths continue the atlas after the road signs.
@@ -486,6 +500,15 @@ void main(){
             }
             if(seed>.88 && seed<.90) base=vec3(.39,.25,.19)*tiles;
             if(seed>.86 && seed<.88) base=vec3(.60,.60,.59)*(.75+.3*relief(pos.xz/2.,0).x);
+            if(seed>.93 && seed<.95){
+                // Ice rink: standing seams that run from the ridge to the eaves, and pavers on its terrace.
+                vec2 rib=vec2(dot(pos.xz,vec2(.786,-.618)),dot(pos.xz,vec2(.618,.786)));
+                float seam=smoothstep(.05,.12,abs(fract(rib.x/.62)-.5)), wide=fwidth(rib.x/.62);
+                base=pitch>.03 || pos.y>10.?vec3(.60,.625,.645)*mix(.74+.26*seam,.96,smoothstep(.15,.6,wide))*(.95+.08*soft(rib*vec2(.12,.5))):slabs(rib,near,n)*.72;
+                gloss=pos.y>5.?.35:0.;f0=.12;
+            }
+            if(seed>.98 && seed<.99) base=vec3(.50,.385,.31)*(.78+.22*smoothstep(.04,.12,abs(fract(dot(pos.xz,vec2(.504,.864))/.5)-.5)));
+            if(seed>.95 && seed<.96) base=vec3(.60,.60,.585)*(.72+.32*relief(pos.xz/3.,4).x);
             if(hall) base=mix(vec3(.40,.235,.185),vec3(.21,.23,.27),step(12.81,pos.y)*step(13.,pos.x))*tiles;
         }else{
             // Below its floor a house on a slope shows a plain foundation.
@@ -617,6 +640,11 @@ void main(){
                 if(mode!=0) glow=mix(glow,vec3(1.,.72,.38)*(shop?.22:.05),melt);
             }
             if(!hall && seed>.70) mask=0.;
+            if(seed>.93 && seed<.96){
+                // Ice rink: white plaster above the terrace, grey below it and on the wing with the changing rooms.
+                bool low=seed>.95 || pos.y<2.38;
+                base=(low?vec3(.36,.375,.40):vec3(.87,.875,.88))*(.82+.20*relief(vec2(width,pos.y)/2.6,3).x);
+            }
             if(seed>.9705 && seed<.98){base=aerial;n=vec3(0.,1.,0.);}
             if(hall && mask>.5){gloss=.9;f0=.08;}
             float mullion=mainWall?1.:step(.011,line.x)*step(.009,abs(q.y-.045));
@@ -765,6 +793,37 @@ void main(){
         if((blurred.x>.4?step(dither,.26):wire)<.5) discard;
         base=vec3(.36,.38,.38);gloss=.3;f0=.2;
     }
+    else if(id==MAT_NET){
+        // White cord. The meshes run along x or z, whichever the net does more.
+        vec2 grid=vec2(abs(n.x)>abs(n.z)?pos.z:pos.x,abs(n.y)>.75?pos.x+pos.z:pos.y)*8., blurred=fwidth(grid);
+        vec2 cord=abs(fract(grid)-.5);
+        float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if((max(blurred.x,blurred.y)>.35?step(dither,.24):max(step(.42,cord.x),step(.42,cord.y)))<.5) discard;
+        base=vec3(.80,.81,.80);
+    }
+    else if(id>=MAT_TARTAN && id<=MAT_BEACH){
+        // Sports grounds. The photo tints the grass, but only its wide average, or its lines and shadows would show twice.
+        vec3 fine=relief(pos.xz/1.1,0);
+        float speck=noise(floor(pos.xz*70.));
+        if(id==MAT_TARTAN) base=vec3(.48,.275,.215)*(.80+.20*fine.x+.16*(speck-.5)*near)*(.94+.12*soft(pos.xz*.3));
+        else if(id==MAT_PITCH || id==MAT_TURF){
+            vec3 turf=relief(pos.xz/2.3,1)*.55+relief(pos.zx/5.3+.3,1)*.45;
+            vec3 tone=lawn(pos.xz,textureLod(ortho,mapUV,max(0.,5.-shrunk.x)).rgb);
+            // Mown grass keeps worn patches, synthetic turf is even and a little blue.
+            base=id==MAT_TURF?vec3(.285,.345,.265)*(.86+.12*turf.x+.10*soft(pos.xz*.8)):tone*(.56+.52*turf.x)*(.90+.2*soft(pos.xz*.16));
+            if(id==MAT_PITCH) base=mix(base,vec3(.40,.37,.24)*(.6+.4*turf.x),.35*smoothstep(.66,.95,.7*soft(pos.xz*.22+31.)+.3*soft(pos.xz*2.7)));
+            n=normalize(vec3(turf.y*.5,1.,-turf.z*.5));
+        }
+        else if(id==MAT_CLAY) base=vec3(.60,.375,.255)*(.80+.18*fine.x)*(.90+.2*soft(pos.xz*.7));
+        else if(id==MAT_COURT) base=vec3(.29,.41,.27)*(.84+.16*fine.x+.08*(speck-.5)*near);
+        else{
+            // Raked sand.
+            base=vec3(.78,.70,.54)*(.74+.28*fine.x)*(.90+.2*soft(pos.xz*1.7));
+            n=normalize(vec3(fine.y*.5,1.,-fine.z*.5));
+        }
+    }
+    else if(id==MAT_SLATS){base=vec3(.16,.13,.11)*(.55+.45*smoothstep(.06,.16,abs(fract((pos.x+pos.z)*4.)-.5)));gloss=.25;}
+    else if(id==MAT_AZURE){base=pos.y<.2?vec3(.23,.35,.55)*(.85+.2*relief(pos.xz/1.1,0).x):vec3(.03,.42,.80);gloss=pos.y<.2?.1:.4;}
     else if(id==MAT_GROUND_COVER){
         // Low ground cover on the island.
         float tuft=soft(pos.xz*7.)*.5+soft(pos.xz*19.)*.5;

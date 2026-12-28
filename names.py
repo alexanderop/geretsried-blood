@@ -30,6 +30,7 @@ if len(set(names["records"].values())) < len(names["records"]): raise ValueError
 numbers |= {"REC_"+name.upper(): number for name, number in names["records"].items()}
 gardens = {"GARDEN_"+name.upper(): k for k, name in enumerate(names["gardens"])}
 items = {"ITEM_"+name.upper(): k for k, name in enumerate(names["items"])}
+items |= {"KIT_"+name.upper(): k for k, name in enumerate(names["kits"])}
 # Edges of the whole model in metres.
 edges = {"TILE":names["tile"], "HALF_TILE":half, "WEST":min(columns)*names["tile"]-half, "NORTH":min(rows)*names["tile"]-half,
          "EAST":max(columns)*names["tile"]+half, "SOUTH":max(rows)*names["tile"]+half}
@@ -44,7 +45,7 @@ def write(name, lines):
     text = "\n".join([note, *lines])+"\n"
     if not (root/name).exists() or (root/name).read_text() != text: (root/name).write_text(text)
 
-sites = {f"{site}_{k}".upper(): v for site in ("alm", "stern", "heininger", "koenigsberger") for k, v in names[site].items()}
+sites = {f"{site}_{k}".upper(): v for site in ("alm", "stern", "heininger", "koenigsberger", "isarau") for k, v in names[site].items()}
 actions = {"ACT_"+name.upper(): k for k, name in enumerate(names["actions"])}
 actions |= {"ACT_"+name.upper(): k+36 for k, name in enumerate(names["poses"])}
 weather = {"WEATHER_"+name.upper(): v for name, v in names["weather"].items()}

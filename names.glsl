@@ -82,6 +82,15 @@
 #define MAT_BRONZE 232
 #define MAT_SAND 234
 #define MAT_NAVY 235
+#define MAT_TARTAN 236
+#define MAT_PITCH 237
+#define MAT_TURF 238
+#define MAT_CLAY 239
+#define MAT_COURT 240
+#define MAT_BEACH 241
+#define MAT_NET 242
+#define MAT_SLATS 243
+#define MAT_AZURE 244
 #define REC_ROOF 1
 #define REC_ROAD 2
 #define REC_TREE 3
@@ -104,6 +113,9 @@
 #define REC_WATER 20
 #define REC_BAY 21
 #define REC_FACADE 22
+#define REC_FIELD 23
+#define REC_STROKE 24
+#define REC_KIT 25
 #define REC_WALL 1000
 #define REC_FAR_WALL 4000
 #define ACT_WALK 0

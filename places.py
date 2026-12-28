@@ -22,7 +22,10 @@ NO_STREET = ("Autobahn", "Lieferantenzufahrt")
 SUN = .51
 
 # Chosen by eye where the rule below fails, by place id: x, z, height, heading, pitch, distance. This shop lies deep under the floors above.
-VIEWS = {"edeka": [91.7, -18.0, 3, 2.08, .42, 64],
+VIEWS = {"isarau-stadion": [744.0, 548.0, 1, .5, .5, 200],
+         "heinz-schneider-eisstadion": [1096.0, 520.0, 3, .2, .34, 118],
+         "esc-river-rats-geretsried": [1086.0, 540.0, 3, .3, .32, 72],
+         "edeka": [91.7, -18.0, 3, 2.08, .42, 64],
          # The shop fronts at Am Stern stand on the car park, see survey/stern.py.
          "edeka-heininger": [1865.6, 1899.1, 3, -0.88, .32, 50],
          "baeckerei-backhupferl": [1862.4, 1895.3, 3, -0.88, .32, 50],

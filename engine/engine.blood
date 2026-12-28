@@ -202,6 +202,12 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
             signal(mut dst,mut n,x,2.95,z,src[i+3],src[i+4],false,false)
         } else if m == REC_FACADE {
             facade_parts(mut dst,mut n,src[i..i+10])
+        } else if m == REC_FIELD {
+            field(mut dst,mut n,src[i..i+10])
+        } else if m == REC_STROKE {
+            stroke(mut dst,mut n,src[i..i+10])
+        } else if m == REC_KIT {
+            kit(mut dst,mut n,src[i..i+10],relief)
         } else if m >= REC_GARAGE_DOOR && m < REC_WALL {
             detail(mut dst,mut n,src[i..i+10])
         } else {
@@ -243,7 +249,7 @@ fn on_house(m:f32) -> bool {
 // than a pixel, 2 for thin parts such as railings, gutters and window frames.
 fn grade(t:[f32]) -> u64 {
     let m = t[3]
-    if surveyed(m) || m <= MAT_DRIVE || m == MAT_RIVER || m == MAT_CANAL || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) { return 0 }
+    if surveyed(m) || m <= MAT_DRIVE || m == MAT_RIVER || m == MAT_CANAL || m == MAT_EDGE || m == MAT_SECTION || (m >= MAT_PATH_ASPHALT && m < MAT_PATH_GRAVEL+1.0) || (m >= MAT_TARTAN && m <= MAT_BEACH) { return 0 }
     let a = p(t[5]-t[0],t[6]-t[1],t[7]-t[2])
     let b = p(t[10]-t[0],t[11]-t[1],t[12]-t[2])
     let c = p(b.x-a.x,b.y-a.y,b.z-a.z)
@@ -344,6 +350,11 @@ pub fn lanterns(src:[f32],mut dst:[f32]) -> u32 {
     if marked { mast_lights(mut dst,mut n) }
     for k in 0..src.len()/10 {
         let i = k*10
+        // Floodlights shine on what lies in front of them.
+        if src[i] == REC_KIT && src[i+5].to_u64() == KIT_MAST {
+            let c = relative(mark(src[i+1],src[i+2],src[i+3]),src[i+6]*1.5,0.0)
+            lantern(mut dst,mut n,c.x,c.z,4.0+src[i+6]*4.0)
+        }
         if src[i] != REC_ROAD || src[i+6] > 2.0 { continue }
         let x = src[i+1]
         let z = src[i+2]

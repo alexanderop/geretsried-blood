@@ -11,18 +11,23 @@ GABLED = 5461, 5655, 5656
 TONES |= dict.fromkeys(GABLED, 0)
 # Own patterns in city.frag: 0 PulsG, 1 C&A block, 2 Aldi block, 3 Sparkasse, 4 its side wing,
 # 5 red panels, 6 coloured strips, 7 corrugated metal, 8 the new block at Karl-Lederer-Platz 7,
-# 10 Edeka on Breslauer Weg. 9 is the Alm, see alm.py.
-STYLES = {8148:0, 8149:0, 5439:1, 8152:2, 8150:3, 8178:4, 7582:5, 5753:6, 6204:7, 9001:8, 9002:8, 10301:10}
+# 10 Edeka on Breslauer Weg, 11 the hall beside the Isarau-Stadion. 9 is the Alm, see alm.py.
+STYLES = {8148:0, 8149:0, 5439:1, 8152:2, 8150:3, 8178:4, 7582:5, 5753:6, 6204:7, 9001:8, 9002:8, 10301:10, 5349:11}
 CORRUGATED = 6204
 # Kinds of balcony railings, see balcony() in engine/details.blood.
 RAILS = {5400:0, 5401:0, 5402:0, 7971:0, 5735:0, 5736:0, 5738:0, 5740:0, 5737:0, 5739:0, 5741:0, 5505:1, 5486:1, 5672:0, 5673:0, 5398:2, 5397:2, 5641:2, 5645:2}
 
 # Seeds pick the look of a wall in city.frag. Houses use up to .95, garages, sheds and ramp walls stay plain.
 CLOCK_TOWER, PLAIN, JOINT = .99999, .965, .973
+# The ice rink with its metal roof, and its wing with the changing rooms.
+ICE_RINK = {8162:.94, 8160:.955}
+# Roofs without a survey: brown sheets and red tiles.
+BROWN_ROOF, RED_ROOF = .985, .5
 # Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.
 # survey/rows.py adds its houses.
-BLANK = {10875, 10876, 10878}
+BLANK = {10875, 10876, 10878, *ICE_RINK, 8095}
 def house_seed(number):
+    if number in ICE_RINK: return ICE_RINK[number]
     if number in BLANK: return PLAIN
     if number in STYLES: return .705+.02*STYLES[number]
     pick = (number*0.618034) % 1

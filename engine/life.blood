@@ -262,6 +262,10 @@ pub fn life(mut dst:[f32],relief:[f32],seconds:f32,mode:i32,column:i32,tile_row:
             if mode != 2 { oval_life(mut dst,mut n,t) }
             raise(mut dst,0,n,relief)
         }
+        if at_isarau(column,tile_row) && mode!=2 {
+            training(mut dst,mut n,t)
+            raise(mut dst,0,n,relief)
+        }
         if column==1 && tile_row==1 && morning {
             pupils(mut dst,mut n,t)
             raise(mut dst,0,n,relief)

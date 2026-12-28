@@ -133,6 +133,54 @@ Behind Penny, at the turning circle, DOP20 shows an oval of sand with a timber f
 `survey/rows.py` lists the houses with their colours, `engine/rows.blood` builds windows, doors, balconies and garages from it. To add a house of this
 kind, give it a line in `ROWS`.
 
+## Sports grounds
+
+[Isarau-Stadion](https://alexanderop.github.io/geretsried-blood/#place=isarau-stadion) on tile 2,1 and the
+[Heinz-Schneider-Eisstadion](https://alexanderop.github.io/geretsried-blood/#place=heinz-schneider-eisstadion) on the border of 2,1 and 3,1 were built by hand.
+All other pitches, tracks and courts of the town, such as those of the [Tennisclub](https://alexanderop.github.io/geretsried-blood/#place=tennisclub-geretsried), follow a rule.
+
+### Isarau-Stadion
+
+- Traced on DOP20: pitch, track, the two half circles with run-ups, landing mats, rings and sand, the discus cage, both parts of the stand roof, terraces, dugouts, spare goals, the hut beside
+  the start and the fence, in metres along the pitch in `src/data/towns/geretsried-isarau.json`. The [town](https://www.geretsried.de/isaraustadion) gives six lanes, 400 m and a field of 70 by 100 m; the photo
+  shows eight lanes on the home straight and lines of 68 by 100 m.
+- Seen in the [Stadtblatt of September 2025](https://www.geretsried.de/user_uploads/de/rathaus/veroeffentlichungen/stadtblatt-geretsriederleben/Final-35-Stadtblatt-September-2025.pdf), page 13, while the stand was
+  being renovated: leaning dark steel posts, timber rafters, new concrete steps, the fence of upright sheets. Seen in the undated photo of the town: terraces, fence and floodlights. It still shows blue half circles, DOP20 red ones.
+  The boarded hall beside it was seen in Street View (September 2023) and Apple Look Around.
+- Estimated: all heights, the benches, the back wall of the stand, the number of floodlights and where the two behind the stand stand, what the scoreboard looks like and where it is (a photo of the athletes shows only a
+  blue board with "Heim" and "Gast"), and everything below the stand. A long jump that OpenStreetMap has there lies in the shade of the photo and is left out.
+- Simulated by day and at dusk: six runners who go round five or six times in ten minutes, a coach and four who stretch. The floodlights are on every night.
+
+### Heinz-Schneider-Eisstadion
+
+- Surveyed: the arched roof, 50 by 78 m, the terrace and the wing with the changing rooms. Since 2020 the hall is closed on all sides, so nothing is built inside.
+- Seen in photographs of the [town](https://www.geretsried.de/de/bauen-verkehr-umwelt/hochbau/eisstadion) (2020 and 2021), its [engineers](https://duschl.de/planung/sportanlagen/heinz-schneider-eisstadion-geretsried/)
+  and [architects](https://kiessler.info/) (published 2021): metal roof, white plaster, grey plinth and wing, two strips of sheet metal in the gable, downpipes, doors, lamps, three flights of steps of which the first has a
+  blue roof, the flight at the corner, the timber hut and rails. The elevations there show the ten bays.
+- Traced on DOP20: the flights, the islands and lamps of the forecourt, the hatches in the roof.
+- Estimated: which bay has a gate, the north side and the far gable. The terrace is 2.4 m above the floor as surveyed, but the forecourt lies a metre lower there, so that the steps are higher than in the photographs.
+  They show no permanent sign with the name, so there is none. The car park is still the one of the general rule.
+
+### The rule for all others
+
+`tools/sports.py` downloads the outlines from OpenStreetMap (read on 28 December 2026) into `src/data/towns/geretsried-sports.json`, with the sport, the surface and floodlights where someone has mapped them. Where the
+surface is missing the colour in DOP20 decides: red, green, pale or grey. `survey/sports.py` turns each outline into a surface, lines and equipment:
+
+| Sport | What it gets |
+|---|---|
+| Football | Lines of full size from 75 m, smaller ones below, goals to match. A small meadow only has goals |
+| Tennis | As many courts as fit, with nets and a fence of 3 m |
+| Basketball, padel, beach volleyball | Lines, baskets or net |
+| Red courts without a sport | Lines for handball, goals, baskets on the long sides, ball fence behind the goals |
+| Running tracks, Bavarian curling | Lanes of 1.22 m and 3.6 m |
+| Riding | Sand and rails |
+
+Lines follow the rules of the sport, not the ones painted there. Fences and the place of the floodlights are by rule as well: floodlights stand where OpenStreetMap says `lit=yes`. A court that a surveyed building has taken the place of
+is left out. Karting, the dirt park, archery, shooting and the traffic training ground keep the ground of the photo. DOP20 is newer than the map at the Karl-Lederer school and at the tennis hall in Stein: those outlines are traced, under
+`seen` in `geretsried-isarau.json`. The town renewed the court at the Karl-Lederer school in summer 2025, after the photo.
+
+`engine/sports.blood` builds the parts. After a change of the outlines run `python3 crop.py` and `tools/ground.py` for the tile, so that no grass grows through a court.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -271,7 +319,7 @@ Neighbouring tiles must agree along their border. `crop.py` therefore looks at a
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours.
 
-Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern) and [Königsberger Weg 4](#königsberger-weg-4), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
+Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern), [Königsberger Weg 4](#königsberger-weg-4) and the [sports grounds](#sports-grounds), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
 has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for schools
@@ -297,6 +345,7 @@ moves it to the edge.
   | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
   | `rows.py` | Colours and fronts of the houses around Königsberger Weg 4 |
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
+  | `sports.py` | [Sports grounds](#sports-grounds): the rule for all of them, and what was traced at the stadium and the ice rink |
   | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `flocks.py` | Where birds circle, and how high |
@@ -304,7 +353,7 @@ moves it to the edge.
   | `shapes.py` | Geometry of walls, roofs and lines |
 - `places.py` writes the search index for `crop.py`, see [Search](#search).
 - `tools/add.py` adds tiles. It calls `tools/tile.py`, which downloads what a new tile needs, and the other tools.
-  `tools/roads.py` downloads the streets of the whole town, `tools/buses.py` its bus lines and stops.
+  `tools/roads.py` downloads the streets of the whole town, `tools/buses.py` its bus lines and stops, `tools/sports.py` its sports grounds.
 - `tools/far.mjs` writes the distant version of every tile, `sh build.sh` runs it. `tools/far.py` makes its photo. Run
   that again when roads, paths or a photo change. Where a front is built by hand, the distant mesh keeps the plain surveyed wall (`far_wall` in `names.json`). In the distant mesh, each triangle corner
   refers back to a vertex by its index relative to the next unused vertex. Distances below 255

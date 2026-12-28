@@ -77,7 +77,16 @@
     "mulch": 231,
     "bronze": 232,
     "sand": 234,
-    "navy": 235
+    "navy": 235,
+    "tartan": 236,
+    "pitch": 237,
+    "turf": 238,
+    "clay": 239,
+    "court": 240,
+    "beach": 241,
+    "net": 242,
+    "slats": 243,
+    "azure": 244
   },
   "records": {
     "roof": 1,
@@ -102,6 +111,9 @@
     "water": 20,
     "bay": 21,
     "facade": 22,
+    "field": 23,
+    "stroke": 24,
+    "kit": 25,
     "wall": 1000,
     "far_wall": 4000
   },
@@ -142,6 +154,8 @@
   "stern": {"x": 1689.2, "z": 1864.6, "angle": 0.5388},
   "heininger": {"x": 1872.0, "z": 1899.0, "angle": 0.8788},
   "koenigsberger": {"x": 1738.8, "z": 1804.6, "angle": 0.775},
+  "isarau": {"x": 736.28, "z": 527.54, "angle": 1.0425},
+  "eisstadion": {"x": 1084.0, "z": 555.0, "angle": -0.6664},
   "shuttle": 62,
   "swing": {"chain": 1.74, "beam": 2.05},
   "busDoors": [4.9, -1.6],
@@ -152,5 +166,6 @@
   "levelled": [[60, -180, 190, -70], [-20, -10, 30, 25]],
   "beside_house": 30,
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
-  "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"]
+  "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"],
+  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "ice_hall"]
 }
