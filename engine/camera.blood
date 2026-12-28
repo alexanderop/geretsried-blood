@@ -61,6 +61,19 @@ fn roof(grid:[u8],relief:[f32],s:[f32],x:f32,z:f32) -> f32 {
     if k >= grid.len() { return h }
     h+grid[k].to_f32()*0.25
 }
+// Does a house stand between a point and the camera? Only houses in the grid count, and not the one right at the point.
+@export("covered")
+pub fn covered(s:[f32],grid:[u8],relief:[f32],x:f32,y:f32,z:f32) -> i32 {
+    let d = p(s[51]-x,s[52]-y,s[53]-z)
+    let far = square_of(d).sqrt().max(1.0)
+    // No roof is higher than the 64 m that fit into the grid.
+    for k in 2..100 {
+        let t = k.to_f32()*1.5/far
+        if t > 0.95 || d.y*t > 64.0 { return 0 }
+        if y+d.y*t < roof(grid,relief,s,x+d.x*t,z+d.z*t)-0.5 { return 1 }
+    }
+    0
+}
 // Is a slope in the way of the camera, looking down at this pitch? Counts the target as free.
 fn hidden(s:[f32],relief:[f32],pitch:f32) -> bool {
     for k in 1..4 {
@@ -353,6 +366,21 @@ test "the camera rises over a roof in its way" {
     s[37] = 0.0
     view(mut s,grid,relief,1.6,0.0,4,0.0,0.0,0)
     assert s[52] > 21.9
+}
+test "a house covers what lies behind it and nothing in front" {
+    let grid = [0u8; 774400]
+    let house = [0.0f32; 30]
+    let n:u64 = 0
+    quad(mut house,mut n,p(-10.0,12.0,-10.0),p(10.0,12.0,-10.0),p(10.0,12.0,10.0),p(-10.0,12.0,10.0),REC_ROOF+0.2)
+    level(mut house,0,n,0.0)
+    let s = [0.0f32; 80]
+    let relief = plain()
+    roofs(house,mut grid,relief,0,0)
+    s[52] = 40.0
+    s[53] = 80.0
+    assert covered(s,grid,relief,0.0,3.0,-14.0) == 1
+    assert covered(s,grid,relief,0.0,3.0,14.0) == 0
+    assert covered(s,grid,relief,0.0,14.0,0.0) == 0
 }
 test "a second tile widens the overview and the limits" {
     let grid = [0u8; 1]

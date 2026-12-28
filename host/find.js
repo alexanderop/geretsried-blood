@@ -27,9 +27,9 @@ function pack(text){
   return {words,starts,whole}
 }
 export function readPlaces(data){
-  return KINDS.flatMap(group=>data[group].map(([name,note,id,...view])=>{
+  return KINDS.flatMap(group=>data[group].map(([name,note,id,...rest])=>{
     const kind=note.split(' · ')[0]
-    return {name,note,group,kind,view,link:`#${group.slice(0,-1)}=${id}`,...pack(name),about:pack([name,note,GERMAN[kind] ?? GERMAN[name] ?? ''].join(' ')).words}
+    return {name,note,group,kind,view:rest.slice(0,6),more:rest[6] ?? {},link:`#${group.slice(0,-1)}=${id}`,...pack(name),about:pack([name,note,GERMAN[kind] ?? GERMAN[name] ?? ''].join(' ')).words}
   }))
 }
 // Is a the beginning of b, apart from a few slips? Counts wrong, missing, extra and swapped letters.

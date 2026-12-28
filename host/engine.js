@@ -31,11 +31,14 @@ export async function startEngine(module,heights){
   const list=(name,...rest)=>floats(rows,e[name](...rest)*8)
   const roofs=k=>new Uint8Array(e.memory.buffer,grid[0]+k*ROOF_CELLS**2,ROOF_CELLS**2)
 
-  const camera={view:matrices.subarray(0,16),sun:matrices.subarray(16,32),
+  const camera={houses:0,view:matrices.subarray(0,16),sun:matrices.subarray(16,32),
     look:(aspect,dt,action,x,y,mode)=>e.view(...eyes,aspect,dt,action,x,y,mode),
     touch:(aspect,kind,x,y,u,v,mode)=>e.touch(...eyes,aspect,kind,x,y,u,v,mode),
     // Starts a flight: x, z and height of the target above the ground, then heading, pitch and distance.
     visit:(aspect,...view)=>e.visit(...state,...relief,aspect,...view),
+    altitude:(x,z)=>e.altitude(...relief,x,z),
+    // Does a house hide this point? Knows the houses of the nine tiles around the camera.
+    covered:(x,y,z)=>e.covered(...eyes,x,y,z)===1,
     // Where the eye will be when the flight under way has landed.
     goal(){
       const [turn,pitch,distance,x,z,y]=matrices.subarray(39,45), flat=distance*Math.cos(pitch)
@@ -55,7 +58,11 @@ export async function startEngine(module,heights){
       Object.assign(camera,{west,north,east,south,middleX:u*a+v*b,middleZ:v*a-u*b,across:(right-left)/TILE/(a+b),deep:(front-back)/TILE/(a+b)})
     },
     // Roof heights for one of the nine places around the camera. Without a list the place is cleared.
-    roofs(place,list){if(list) roofs(place).set(list);else roofs(place).fill(0)},
+    roofs(place,list){
+      if(list) roofs(place).set(list);else roofs(place).fill(0)
+      // Tells the labels that other houses may be in the way now.
+      camera.houses++
+    },
     // One prototype mesh, nine floats per vertex.
     form:kind=>floats(mould,e.form(kind,...mould)*9).slice(),
     // produce and blooms stand still.

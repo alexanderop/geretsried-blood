@@ -64,3 +64,43 @@ body:has(#finder:not([hidden])) .views{visibility:hidden}
 #finder{left:12px;right:12px;width:auto;max-width:420px;top:calc(12px + var(--shift,0px));max-height:min(400px,calc(var(--seen,100dvh) - 24px))}}
 @media(max-width:380px){.views{flex-wrap:wrap;right:12px}}
 @media(prefers-reduced-motion:reduce){#label{transition:none}}
+#names{position:fixed;inset:0;overflow:hidden;pointer-events:none;--edge:#0c141c}
+.name{position:absolute;left:0;top:0;width:0;height:0;padding:0;border:0;border-radius:0;color:#fffdf6;white-space:nowrap;pointer-events:none;transition:opacity .25s;animation:appear .25s;will-change:transform;
+text-shadow:0 0 2px var(--edge),0 0 2px var(--edge),0 0 3px var(--edge),0 1px 5px var(--edge),0 0 9px #0c141c99}
+.name b{position:absolute;transform:translate(-50%,-50%);font-weight:inherit;line-height:1.2}
+.name.gone{opacity:0}
+.district{font-size:14px;font-weight:650;letter-spacing:3px;text-transform:uppercase}
+/* The space after the last letter would push the name to the left. */
+.district b{margin-left:1.5px}
+.quiet{opacity:.62}
+.water{font-size:13px;font-weight:500;font-style:italic;letter-spacing:1.5px;color:#a9dcf7}
+.main{font-size:13px;font-weight:600;letter-spacing:.2px}
+.street{font-size:12px;font-weight:500;letter-spacing:.1px;color:#ece8dc}
+.shield{font-size:12px;font-weight:700;color:#251a14;text-shadow:none}
+.shield b{padding:2px 6px;background:#ffbc76;border:1px solid #251a14;border-radius:5px}
+.place{font-size:12px;font-weight:600;--tint:#e9d9b8}
+.place svg{position:absolute;left:-11px;top:-11px;width:22px;height:22px;padding:4.5px;border-radius:50%;background:#121c27;color:var(--tint);box-shadow:0 0 0 1.5px var(--tint),0 1px 5px #0008;stroke-width:2.4}
+.place b,.place small{left:16px;top:0;max-width:228px;overflow:hidden;text-overflow:ellipsis;transform:translateY(-50%)}
+/* Room for the dark edge of the letters, which overflow would cut. */
+.place b,.place small{padding:3px 4px;margin:0 -4px}
+.place small{position:absolute;display:none;font-size:11px;font-weight:500;line-height:1.2;color:var(--tint)}
+.place.left b,.place.left small{left:auto;right:16px}
+.place.icon b{display:none}
+.place.close b{top:-7px}
+.place.close small{display:block;top:7px}
+.place.behind{opacity:.5}
+.place.gone{opacity:0}
+.place:hover{background:none}
+.place:focus-visible{outline:none}
+.place:focus-visible svg{box-shadow:0 0 0 3px #ffbc76}
+.food{--tint:#ffb98a}.grocery,.shop{--tint:#f3d27a}.health{--tint:#f5a3a3}.school,.city,.home{--tint:#e9d9b8}.sport,.fitness,.play{--tint:#a6dfae}.swim,.transport{--tint:#a9cdf2}
+@keyframes appear{from{opacity:0}}
+#card{position:fixed;left:0;top:0;z-index:1;width:max-content;max-width:min(300px,calc(100vw - 20px));padding:11px 16px 13px;border-radius:14px;background:#111a23f2;border:1px solid #ffffff30;box-shadow:0 8px 28px #0006;font-size:12px;line-height:1.45;color:#c3cdd5}
+#card[hidden]{display:none}
+#card b,#card span{display:block;overflow-wrap:anywhere}
+#card b{font-size:14px;font-weight:600;color:#f6f3eb}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;padding-top:8px;border-top:1px solid #ffffff24}
+#card dt{color:#9fabb5}#card dd{margin:0;color:#f6f3eb;font-variant-numeric:tabular-nums}
+#card dt:empty+dd{grid-column:1/-1}#card dt:empty{display:none}
+@media(prefers-reduced-motion:reduce){.name{transition:none;animation:none}}
+@media(max-width:480px){nav{padding:5px;gap:0}nav button{padding:10px 8px}nav i{margin:0 3px}}

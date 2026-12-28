@@ -12,7 +12,7 @@ down to a single person. Drag or use W A S D to move. Drag with the right button
 Shift, or use the arrow keys to turn and tilt. Double-click to fly closer. On a touch
 screen, pinch to zoom, twist to turn and slide two fingers to tilt. The buttons fly to
 the Rathaus, the market and the B11 junction. The magnifying glass finds districts, streets
-and places (see [Search](#search)). The half-moon button runs a day and
+and places (see [Search](#search)). The tag button shows and hides the [names](#names-on-the-model). The half-moon button runs a day and
 night cycle of 26 seconds per lighting. Pause freezes traffic and people. Reduced
 motion starts paused and replaces flights and fades with cuts.
 
@@ -266,6 +266,7 @@ moves it to the edge.
   | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
   | `rows.py` | Colours and fronts of the houses around Königsberger Weg 4 |
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
+  | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `files.py` | File names of the tiles, and `tiles.json` |
   | `shapes.py` | Geometry of walls, roofs and lines |
@@ -295,7 +296,7 @@ moves it to the edge.
 - `city.frag`, `city.vert` and `tower.svg` define materials and the clock face.
 - `host.js` starts the page and runs the frame loop. In `host/`, `stream.js` decides what is loaded, `levels.js` holds the
   detail for each distance, `renderer.js` the drawing passes, `controls.js` mouse, touch and keys, `panel.js` the buttons,
-  `search.js` the search field and `find.js` what matches. `gpu.js` holds WebGL helpers.
+  `search.js` the search field and `find.js` what matches. `labels.js` puts the names on the model. `gpu.js` holds WebGL helpers.
 - `world.js` puts together everything on the tiles. `tiles.js` holds the list of tiles and dissolves one version into the next, `versions.js` builds
   the versions from their files, `sharpness.js` picks how sharp a photo is, `light.js` the light on the ground, `chores.js` spreads uploads over the
   frames and `roofs.js` keeps the camera out of the houses. `meshes.js` lists the meshes that are drawn many times, `figures.js` reads the
@@ -319,8 +320,8 @@ three waters. All nine are on the map, with 210 streets and 432 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
-| `places.json` | The whole map, loaded after the first view | 20 KB |
-| `places.centre.json` | The centre alone, inside `Geretsried.html` | 2 KB |
+| `places.json` | The whole map, loaded after the first view | 36 KB |
+| `places.centre.json` | The centre alone, inside `Geretsried.html` | 4 KB |
 
 `places.py` also chooses the view of each result. It tries several directions and takes one where no house or tree stands in the
 way. A shop is seen from the wall with its sign, a church or school as a whole, a street along its length. In narrow yards a roof can still cover a part.
@@ -332,6 +333,34 @@ way. A shop is seen from the wall with its sign, a church or school as a whole, 
 - Where two streets share a name, the nearest district name tells them apart. The data has no district borders.
 
 `find.test.mjs` tests matching, order and both files.
+
+## Names on the model
+
+Each distance answers one question: which district, which street, which shop. What counts is how many metres one point of the page
+covers where the name stands (`NAMES` in `host/levels.js`):
+
+| A point covers | Shown |
+|---|---|
+| more than 2 m | Districts and villages, rivers, the B11 |
+| 0.6 to 2 m | Also main streets and landmarks. Districts step back |
+| less than 0.6 m | All streets, and places with icon and name. No districts. From 0.3 m on also bus stops, playgrounds and the like as icons |
+| less than 0.15 m | A second line with the kind of each place |
+| less than 0.045 m | Only the icon where the sign of the shop faces the camera and can be read |
+
+Click or tap a place for its kind, address and opening hours. With the keyboard, Tab leads from the model to the names, the arrow keys from one
+to the next, Enter opens the card and Escape closes it. The names let the pointer through, so dragging and double-clicking work as on the model.
+
+- At most 40 names are shown, 15 on a narrow page. Where two would overlap, the higher rank stays, and a place may keep its icon alone.
+  A place behind a house is a faint icon. `covered()` in `engine/camera.blood` finds out, from the roof heights around the camera.
+- The rank is a rule in `survey/labels.py`: the class of a street, and for places the kind and the size of the building, shared by all who are in it.
+- From OpenStreetMap: names, kinds, addresses and opening hours (places read on 23 December 2026) and the course of the streets. Hours can be out of date, and
+  remarks in them stay in German. The course of a river is the middle between its mapped banks.
+- A district is only a point in the data. Its name marks the middle and says nothing about borders. House numbers are not in the data.
+- The icons in `host/icons.js` are own drawings.
+
+`places.py` writes all this into the search index, so new tiles bring their names along. `host/choice.js` decides what could stand where, `labels.js`
+keeps what fits, `layer.js` draws it as elements of the page and `card.js` shows the card. While the camera stands still nothing is computed.
+`labels.test.mjs` tests opening hours, overlaps and names along streets. `smoke.mjs` checks the names at three distances.
 
 ## Traffic
 

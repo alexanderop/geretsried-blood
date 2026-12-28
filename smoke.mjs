@@ -189,6 +189,107 @@ for(const width of [1440,390]){
  await context.close()
  console.log('Search',width)
 }
+// Names do not blink while the camera moves steadily: whoever goes stays away for a moment.
+{
+ const page=await browser.newPage({viewport:{width:1440,height:900}})
+ await page.goto(file)
+ await page.waitForSelector('.name',{state:'attached'})
+ await page.waitForTimeout(1500)
+ await page.evaluate(()=>{
+  const gone=new Map, text=el=>el.getAttribute('aria-label') ?? el.textContent
+  window.blinks=[]
+  new MutationObserver(list=>{for(const {addedNodes,removedNodes} of list){
+   for(const el of removedNodes) gone.set(text(el),performance.now())
+   for(const el of addedNodes) if(performance.now()-gone.get(text(el))<600) window.blinks.push(text(el))
+  }}).observe(document.querySelector('#names'),{childList:true})
+ })
+ await page.mouse.move(700,470)
+ for(let i=0;i<50;i++){await page.mouse.wheel(0,-25);await page.waitForTimeout(80)}
+ assert.deepEqual(await page.evaluate(()=>window.blinks),[],'Names blink while zooming')
+ // At rest the names of the last view are all there again.
+ await page.waitForTimeout(1500)
+ assert.ok(await page.locator('.name:not(.gone)').count()>0)
+ await page.close()
+}
+// The names on the model: which ones at which distance, none on another or below the buttons, the card and the switch.
+async function checkNames(page,at,width){
+ await page.waitForTimeout(500)
+ const {found,crossed}=await page.evaluate(()=>{
+  // Turned names are compared by their real corners.
+  const corners=el=>{
+   const [part]=[...el.querySelectorAll('b')].filter(b=>b.offsetWidth), {a,b,c,d,e,f}=new DOMMatrix(getComputedStyle(el).transform)
+   if(!part) return []
+   const own=new DOMMatrix(getComputedStyle(part).transform), l=part.offsetLeft+own.e, t=part.offsetTop+own.f, w=part.offsetWidth, h=part.offsetHeight
+   return [[l+4,t+4],[l+w-4,t+4],[l+w-4,t+h-4],[l+4,t+h-4]].map(([x,y])=>[a*x+c*y+e,b*x+d*y+f])
+  }
+  const square=r=>[[r.left,r.top],[r.right,r.top],[r.right,r.bottom],[r.left,r.bottom]]
+  const apart=(p,q)=>[p,q].some(shape=>shape.some(([x,y],i)=>{
+   const [u,v]=shape[(i+1)%4], side=all=>all.map(([s,t])=>(s-x)*(v-y)-(t-y)*(u-x)), [one,two]=[side(p),side(q)]
+   return Math.max(...one)<=Math.min(...two)+.5 || Math.max(...two)<=Math.min(...one)+.5
+  }))
+  const names=[...document.querySelectorAll('.name:not(.gone)')]
+  const shapes=[...names.map(el=>[el.textContent,corners(el)]),...names.filter(el=>el.querySelector('svg')).map(el=>[null,square(el.querySelector('svg').getBoundingClientRect())]),
+   ...[...document.querySelectorAll('header,aside,.views,nav,footer')].map(el=>[el.tagName,square(el.getBoundingClientRect())])].filter(([,shape])=>shape.length)
+  const crossed=[]
+  shapes.forEach(([a,p],i)=>shapes.slice(i+1).forEach(([b,q])=>{if((a??b)!==null && !(/^[A-Z]+$/.test(a) && /^[A-Z]+$/.test(b)) && !apart(p,q)) crossed.push([a,b])}))
+  return {crossed,found:names.map(el=>({name:el.querySelector('b').textContent,classes:[...el.classList]}))}
+ })
+ assert.deepEqual(crossed,[],'Names overlap at '+at)
+ assert.ok(found.length<=(width<700?15:40),`${found.length} names at ${at}`)
+ console.log('Names',width,at,found.length)
+ return {names:found.map(one=>one.name),has:kind=>found.some(one=>one.classes.includes(kind))}
+}
+async function visitNames(page,width){
+ const fly=view=>page.locator(`[data-view="${view}"]`).click(), out=async times=>{for(let i=0;i<times;i++){await page.mouse.move(width/2,450);await page.mouse.wheel(0,250);await page.waitForTimeout(60)}}
+ const far=await checkNames(page,'overview',width)
+ for(const name of ['Gartenberg','Buchberg','Isar','B11']) assert.ok(far.names.includes(name),name+' is missing in the overview')
+ assert.ok(!far.has('place') && !far.has('street'),'The overview shows only the largest names')
+ await fly(5)
+ await out(5)
+ await arrived(page)
+ const middle=await checkNames(page,'streets',width)
+ assert.ok(middle.has('street') && middle.names.includes('Karl-Lederer-Platz') && middle.names.includes('Rathaus Geretsried') && !middle.has('district'))
+ await fly(6)
+ await arrived(page)
+ const near=await checkNames(page,'market',width)
+ assert.ok(near.has('close') && near.has('shop') && !near.has('district'))
+ // A click opens the card, Escape and a click elsewhere close it. Dragging from a name moves the model.
+ const card=page.locator('#card'), spot=async()=>{const {x,y}=await page.locator('.place.food:not(.gone) svg').first().boundingBox();return [x+11,y+11]}
+ const [x,y]=await spot()
+ await page.mouse.click(x,y)
+ assert.match(await card.innerText(),/\n/)
+ await page.keyboard.press('Escape')
+ assert.ok(await card.isHidden())
+ await page.mouse.click(x,y)
+ assert.ok(await card.isVisible())
+ await page.screenshot({path:'/tmp/isar-card-'+width+'.png'})
+ await page.mouse.click(width/2,640)
+ assert.ok(await card.isHidden())
+ await page.mouse.move(x,y)
+ await page.mouse.down()
+ await page.mouse.move(x+40,y+30,{steps:4})
+ await page.mouse.up()
+ assert.ok(await card.isHidden(),'A drag must not open the card')
+ await page.waitForTimeout(300)
+ const [u,v]=await spot()
+ assert.ok(Math.hypot(u-x,v-y)>15,'Dragging on a name should move the model')
+ // The keyboard goes from name to name.
+ const focused=()=>page.evaluate(()=>document.activeElement.ariaLabel)
+ await page.locator('.place[tabindex="0"]').focus()
+ const first=await focused()
+ await page.keyboard.press('ArrowRight')
+ assert.notEqual(await focused(),first)
+ await page.keyboard.press('Enter')
+ assert.ok(await card.isVisible())
+ await page.keyboard.press('Escape')
+ const toggle=page.getByRole('button',{name:'Show names'})
+ await toggle.click()
+ await page.waitForTimeout(400)
+ assert.equal(await page.locator('.name').count(),0)
+ assert.equal(await toggle.getAttribute('aria-pressed'),'false')
+ await toggle.click()
+ await checkNames(page,'market again',width)
+}
 // The website shows the whole map and loads detail where the camera is.
 if(!process.argv[2]){
  const types={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',webp:'image/webp'}, asked=[]
@@ -215,7 +316,7 @@ if(!process.argv[2]){
  }
  // Brightness of a grid of points on the picture without its buttons.
  const points=async page=>{
-  await page.addStyleTag({content:'header,aside,nav,footer,.hint,.views,body:before{display:none!important}'})
+  await page.addStyleTag({content:'#names,header,aside,nav,footer,.hint,.views,body:before{display:none!important}'})
   const picture=(await page.screenshot()).toString('base64')
   return page.evaluate(async picture=>{
    const image=new Image
@@ -287,6 +388,14 @@ if(!process.argv[2]){
    await page.getByRole('button',{name:'Overview',exact:true}).click()
    await page.waitForTimeout(5200)
    assert.equal(await data(page,'detail'),0,'The overview should not keep detail in memory')
+   assert.equal(page.errors.length,0)
+   await page.close()
+  }
+
+  for(const width of [1440,390]){
+   const page=await visit(width,{reducedMotion:'reduce'})
+   await all(page)
+   await visitNames(page,width)
    assert.equal(page.errors.length,0)
    await page.close()
   }

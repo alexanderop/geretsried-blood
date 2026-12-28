@@ -1,10 +1,13 @@
 """The search index: districts, streets and places with a camera view for each. crop.py calls it.
 
-Every entry is [name, note, id, x, z, h, heading, pitch, distance]. h is the height of the target above the ground.
-The view is chosen here because only here all walls and trees around a target are known."""
+Every entry is [name, note, id, x, z, h, heading, pitch, distance, more]. h is the height of the target above the ground.
+The view is chosen here because only here all walls and trees around a target are known. more is what host/labels.js needs
+to write the name on the model, see survey/labels.py."""
 import json, math, re, unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from survey.alm import garden
+from survey.shops import BRANDED
+from survey.labels import course, on_map, place_label, street_label
 from survey.stern import centre as shops, flats
 
 # Kinds that are a building of their own and are shown whole. All others with a building are shown from their wall.
@@ -30,6 +33,9 @@ VIEWS = {"edeka": [91.7, -18.0, 3, 2.08, .42, 64],
          "orterer-getraenkemarkt": [1655.8, 1867.9, 3, 1.03, .32, 50],
          "takko-fashion": [1660.4, 1860.2, 3, 1.03, .32, 50],
          "denns-biomarkt": [1671.0, 1850.2, 3, 1.03, .32, 50]}
+
+# Places that are not in the town snapshot, with their category.
+SITES = (garden, "food"), (shops, "shop"), (flats, "home")
 
 def slug(name):
     text = name.lower()
@@ -152,23 +158,26 @@ def index_districts(atlas, local, here):
     for d in atlas["districts"]:
         x, z = local(d["x"], d["y"])
         kind, distance = DISTRICTS[d["size"]]
-        if here(x, z): found.append([d["name"], kind, slug(d["name"]), round(x, 1), round(z, 1), 0, .62, .8, distance])
+        if not here(x, z): continue
+        more = {"lines":on_map([course(x, z)], here)} if d["size"] == "water" else {}
+        found.append([d["name"], kind, slug(d["name"]), round(x, 1), round(z, 1), 0, .62, .8, distance, more])
     return found
 
 def named_lines(ways, labels, local):
-    """The parts of every street by its name."""
-    lines = defaultdict(list)
+    """The parts of every street by its name, and which classes of road they are."""
+    lines, classes = defaultdict(list), defaultdict(set)
     for way in ways:
         # The only main road without a name is the B11.
         name = way.get("name") or ("B11" if way["highway"] == "primary" else None)
         if name: lines[name].append([local(*p) for p in way["points"]])
+        if name: classes[name].add(way["highway"])
     # The snapshot spells some of them with fewer double letters.
     plain = lambda name: re.sub(r"(.)\1", r"\1", slug(name))
     known = {plain(name) for name in lines}
     # Squares and tracks are not among the streets with traffic. The snapshot knows single points and directions of them.
     for name, x, y, dx, dy in labels:
         if plain(name) not in known and not name.startswith(NO_STREET): lines[name].append([local(x-dx*20, y-dy*20), local(x+dx*20, y+dy*20)])
-    return lines
+    return lines, classes
 
 def spread(lines):
     """Points along some lines, about 5 m apart."""
@@ -179,7 +188,7 @@ def spread(lines):
             points += [(a[0]+(b[0]-a[0])*(k+.5)/n, a[1]+(b[1]-a[1])*(k+.5)/n) for k in range(n)]
     return points
 
-def index_streets(lines, scene, here, district):
+def index_streets(lines, classes, scene, here, district):
     found = []
     for name in sorted(lines):
         # Streets of the same name in two districts are two results.
@@ -192,13 +201,14 @@ def index_streets(lines, scene, here, district):
             if len(seen) < min(6, len(points)): continue
             if len(parts) == 1: note, name_of = "Main road" if name == "B11" else "Street", slug(name)
             else: note, name_of = f"Street in {town}", slug(name)+"-"+slug(town)
-            found.append([name, note, name_of, *view_street(scene, seen)])
+            found.append([name, note, name_of, *view_street(scene, seen), street_label(part, classes[name], here)])
     return found
 
 def index_places(atlas, local, here, scene, houses, signs):
     spots = defaultdict(list)
     for p in atlas["places"]: spots[p["name"], p.get("address") or p.get("near")].append(p)
     at = lambda p: local(p["x"], p["y"])
+    tenants = Counter(p.get("building") for p in atlas["places"])
     found = []
     for (name, where), same in spots.items():
         # Neighbouring pitches of one ground are one result.
@@ -208,7 +218,9 @@ def index_places(atlas, local, here, scene, houses, signs):
             if not here(*at(p)): continue
             note = [p["kind"]] if p["kind"] != name else []
             if where: note.append(where+(", "+ahead(at(p), centre) if len(parts) > 1 else ""))
-            found.append([name, " · ".join(note) or p["kind"], p["id"], *view_place(scene, p, *at(p), houses.get(p.get("building")), signs.get(p["id"]))])
+            house, sign = houses.get(p.get("building")), signs.get(p["id"])
+            view = view_place(scene, p, *at(p), house, sign)
+            found.append([name, " · ".join(note) or p["kind"], p["id"], *view, place_label(p, house, tenants[p.get("building")], view[3] if p["id"] in BRANDED else sign and math.atan2(*sign[2:4]), p["kind"] in WHOLE)])
     return sorted(found, key=lambda p: slug(p[0]))
 
 def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
@@ -218,9 +230,9 @@ def index(atlas, ways, labels, tiles, local, tile_of, scene, houses, signs):
     towns = [(d["name"], local(d["x"], d["y"])) for d in atlas["districts"] if d["size"] != "water"]
     district = lambda p: min(towns, key=lambda t: math.dist(t[1], p))[0]
     found = index_places(atlas, local, here, scene, houses, signs)
-    found += [site for site in (garden, shops, flats) if here(*site[3:5])]
+    found += [[*site, place_label({"kind":site[1].split(" · ")[0], "category":category}, None, 1, None, False)] for site, category in SITES if here(*site[3:5])]
     found.sort(key=lambda p: slug(p[0]))
-    return {"districts":index_districts(atlas, local, here), "streets":index_streets(named_lines(ways, labels, local), scene, here, district),
+    return {"districts":index_districts(atlas, local, here), "streets":index_streets(*named_lines(ways, labels, local), scene, here, district),
             "places":found}
 
 def write(path, found):

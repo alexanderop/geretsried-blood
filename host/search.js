@@ -93,7 +93,7 @@ export function createSearch({fly,camera,calm}){
     fly(entry)
     clearTimeout(timer)
     timer=0
-    marked={x:camera.goalX,y:camera.goalY,z:camera.goalZ}
+    marked={x:camera.goalX,y:camera.goalY,z:camera.goalZ,entry}
     label.querySelector('b').textContent=entry.name
     label.querySelector('span').textContent=entry.note
     label.className=''
@@ -124,7 +124,8 @@ export function createSearch({fly,camera,calm}){
   visualViewport.addEventListener('scroll',fit)
   const ours=link=>/^#(district|street|place)=/.test(link)
   return {
-    visit,get,
+    // marked is the result whose label is on the model.
+    visit,get,entries:()=>entries,marked:()=>marked?.entry ?? null,
     // The entry a link points to, if the map has it.
     async linked(link){
       if(!ours(link)) return null

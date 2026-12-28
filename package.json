@@ -8,7 +8,7 @@
     "build": "python3 crop.py && sh build.sh",
     "tile": "python3 tools/add.py",
     "lint": "oxlint && uvx ruff@0.17.8 check && uvx vulture@2.16 *.py survey tools --exclude tools/people.py,tools/leaves.py,tools/materials.py && node tools/lint.mjs",
-    "test": "node find.test.mjs && node geometry.test.mjs && node relief.test.mjs && node people.test.mjs && node life.test.mjs && node traffic.test.mjs && node smoke.mjs",
+    "test": "node find.test.mjs && node labels.test.mjs && node geometry.test.mjs && node relief.test.mjs && node people.test.mjs && node life.test.mjs && node traffic.test.mjs && node smoke.mjs",
     "check": "python3 names.py && pnpm lint && (cd engine && blood test) && pnpm build && pnpm test"
   },
   "devDependencies": {

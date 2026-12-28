@@ -23,6 +23,14 @@ export const DETAIL=[1,1.25]
 // But never more tiles than this, the nearest first. Another few may stay until they are in the way.
 // PHOTOS of them have their photo at full size.
 export const MOST=coarse?{tiles:9,spare:1,photos:4}:{tiles:16,spare:2,photos:9}
+// Names, by the metres that one point of the page covers where they stand. Each is shown below its size, districts above theirs.
+// QUIET: districts step back. MINOR: bus stops and the like. KIND: a second line says what a place is. SIGN: the sign of the shop itself can be read.
+export const NAMES={DISTRICTS:.6,QUIET:2,MAIN:2,ALL:.6,MINOR:.3,KIND:.15,SIGN:.045}
+// A name that is shown stays until its limit is passed by this factor, so that it does not flicker there.
+export const STAYS=1.15
+// Ranks from survey/labels.py: main streets and landmarks from here on, minor places below.
+export const LANDMARK=70, MINOR_RANK=30
+export const mostNames=()=>innerWidth<700?15:40
 export const NEVER=[1e8,1e9]
 // Distance in metres at which a pixel covers that size. The tiny pixels of phones count for less.
 export const metres=([from,to])=>{const k=FOCAL*Math.sqrt(canvas.height*canvas.clientHeight)/2;return [from*k,to*k]}

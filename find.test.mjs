@@ -62,6 +62,16 @@ for(const [file,allowed] of [['places.json',tiles],['places.centre.json',tiles.s
     assert.ok([-40,0,40].some(dx=>[-40,0,40].some(dz=>on.has(at(x+dx,z+dz)))),`${name} is not on the map of ${file}`)
     assert.ok(h>=0 && h<20 && Math.abs(heading)<=Math.PI+.01 && pitch>.3 && pitch<1.3 && (name==='Königsdorfer Alm'?distance===25:distance>=50 && distance<=800),name)
   }
+  // What the labels need, see survey/labels.py.
+  for(const {name,group,more} of list){
+    if(group!=='districts') assert.ok(Number.isInteger(more.rank) && more.rank>0 && more.rank<=100,name+' has no rank')
+    if(group==='places') assert.ok(more.kind,name+' has no category')
+    if(group==='streets') assert.ok(more.lines.length,name+' has no course')
+    for(const line of more.lines ?? []){
+      assert.ok(line.length>3 && line.length%2===0 && line.every(Number.isInteger),name)
+      for(let i=0;i<line.length;i+=2) assert.ok([-1,0,1].some(dx=>[-1,0,1].some(dz=>on.has(at(line[i]+dx,line[i+1]+dz)))),`${name} leaves the map of ${file}`)
+    }
+  }
   // Every district whose middle has a tile is offered, and no other.
   assert.deepEqual(data.districts.map(d=>d[0]),town.districts.filter(d=>on.has(at(d.x-54,253-d.y))).map(d=>d.name))
   for(const query of ['Königsdorfer Alm','koenigsdorfer alm','biergarten']){

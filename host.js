@@ -11,6 +11,7 @@ import {createRenderer} from './host/renderer.js'
 import {createControls} from './host/controls.js'
 import {$,createPanel} from './host/panel.js'
 import {createSearch} from './host/search.js'
+import {createLabels} from './host/labels.js'
 
 async function start(){
   if(!gl) throw Error('This model requires WebGL 2.')
@@ -53,7 +54,7 @@ async function start(){
   const flying=()=>camera.flying>0
   const controls=createControls({look,touch,request,aspect,calm})
   const panel=createPanel({fly,request,restart(){frames=0;sample=performance.now()},calm}), {scene}=panel
-  const search=createSearch({fly,camera,calm})
+  const search=createSearch({fly,camera,calm}), labels=createLabels({camera,search,request,calm})
 
   function resize(){
     renderer.resize(sharpness)
@@ -69,6 +70,7 @@ async function start(){
     controls.step(step)
     look(4,calm?1:0,0,scene.running||flying()?Math.max(step,flying()?.001:0):0)
     search.step()
+    labels.step()
     // As long as nobody moves the camera, the first view is content with the centre.
     stream.attend(arriving && !aim && camera.idle>0)
     const busy=world.update(step)
@@ -117,6 +119,7 @@ async function start(){
     if(goal) head(goal)
   }
   panel.play(scene.running)
+  search.get().then(request)
 
   // The rest of the map comes in small versions, those near the centre first.
   stream.open()
@@ -124,7 +127,6 @@ async function start(){
   // Nobody has touched the camera yet: step back to show the larger model.
   if(!alone && !aim && camera.idle>0){panel.overview();if(!calm) camera.idle=1}
   arriving=false
-  search.get()
   const [left,top,right,bottom]=bounds
   panel.size(right-left,bottom-top)
   // Outside checks wait for this number: the tiles on screen, once each of them has been tried.
