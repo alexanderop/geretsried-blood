@@ -237,6 +237,45 @@ What was seen, and when. No photo is part of the model:
 - Left out: the underpass below the street, the ramps of the pool and the inside of all buildings.
 - Simulated: the pupils with school bags in the court, as before. At night a few single class rooms are lit.
 
+## The other schools
+
+Four more schools, on tiles 3,4, 1,-2, 2,4 and 0,-3: the [Mittelschule](https://alexanderop.github.io/geretsried-blood/#place=karl-lederer-hauptschule-geretsried) and the
+[Karl-Lederer-Grundschule](https://alexanderop.github.io/geretsried-blood/#place=karl-lederer-grundschule-geretsried) on Johann-Sebastian-Bach-Straße, the
+[Isardammschule](https://alexanderop.github.io/geretsried-blood/#place=isardammschule), the [Franz-Marc-Schule](https://alexanderop.github.io/geretsried-blood/#place=franz-marc-schule) and the
+[Waldorfschule](https://alexanderop.github.io/geretsried-blood/#place=freie-waldorfschule-isartal) on Malvenweg.
+
+They work like the campus: an entry under `sites` in `geretsried-schulen.json`, origin and angle in `names.json`, a number in `SCHOOLS`. Each has a function of its own in `city.frag`
+(`lederer`, `isardamm`, `marc`, `waldorf`), which only says where which windows are. `rooms` draws all rows of windows, `coat` plaster, `slabbed` slabs, `boards` boards and corrugated sheets. The seeds of a wall
+leave room for three numbers, so the last two schools share one and are told apart by where they stand. `engine/porches.blood` builds the leaning glass porch, the gallery, the canteen and the blue porch
+behind walls that `opened()` cuts away, glass canopies, roof lights, stones, climbing frames, benches and the old board fence.
+
+What was seen, and when. No photo, logo or slogan is part of the model:
+
+| Source | Date | Shows |
+|---|---|---|
+| DOP20 | 19 August 2025 | Yards, paths, roofs, canopies, sand pits, solar panels. Everything on the ground was traced on it |
+| Merkur, [porch](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/am-standort-der-mittelschule-geretsried-plant-lernzentrum-fuer-alle-altersklassen-92159165.html) | published March 2023 | Mittelschule from the street: ochre, lilac white, windows in threes, the leaning glass with its brim |
+| Merkur, [front](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/ungebetener-gast-in-karl-lederer-grundschule-polizei-ermittelt-92237735.html) and [yard](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/sportentwicklung-geretsried-bekommt-aufgabenzettel-91204426.html) | published April 2023 and December 2021 | Grundschule: white bands, yellow lines, red slab, glass, board, stones, stands. The yard with its red sports hall, climbing frames and low walls |
+| [Town, news](https://www.geretsried.de/aktuelles) | August 2025 | Yellow wing, ochre link with three leaning windows and round hall of the Mittelschule |
+| [Town, afternoon care](https://www.geretsried.de/mittagsbetreuung-karl-lederer-grundschule), [ALHO](https://www.alho.com/de/referenzen/aufstockung-der-karl-lederer-grundschule/) | April 2021, plan of the second storey, 13 August 2025 | The blue house on all sides and its new upper floor with gallery and blinds |
+| [Grundschule](https://gs-karl-lederer.de/aktion-brotzeit/) | uploaded December 2020 | The canteen: glass below weathered boards, a deck |
+| [Merkur](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/geretsried-lueftungsanlage-fuer-isardamm-grundschule-90999191.html), [town](https://www.geretsried.de/schulen-in-geretsried) | published September 2021, undated | Entrance of the Isardammschule: zinc edge, blue posts, yellow doors with round windows, glass front, small windows framed in blue and yellow |
+| [Town, afternoon care](https://www.geretsried.de/Mittagsbetreuung%20Isardamm-Grundschule), [architects](https://brueckner-architekten.de/portfolio/migs) | June 2020, June 2022 | South wing with its white gable, stairs and slope of sheets, the timber house with red fields, benches |
+| [Merkur](https://www.merkur.de/lokales/bad-toelz/schulen-sparen-massiv-an-energie-sanierungen-zahlen-sich-aus-93769090.html) and [Gelbes Blatt](https://www.dasgelbeblatt.de/lokales/bad-toelz-wolfratshausen/planung-just-in-time-geretsrieder-turnhallen-sanierung-steigt-in-bundesfoerderprogramm-ein-94154330.html), [school](https://www.franz-marc-schule.de/) | published 2019 to June 2025, February 2026 | Franz-Marc-Schule before, during and after its renovation: white slabs, dark windows, glass canopy, name in three colours, the old hall with its walk |
+| [Merkur](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/waldorf-kita-waechst-und-bekommt-eigenes-gebaeude-90175146.html), [school](https://www.waldorfschule-isartal.de/schule/) | published January 2021, uploaded 2019 and 2020 | Waldorfschule: three storeys, ribbons of five windows, gables, roof light, entrance, board fence |
+| Street View | July 2022, September 2023 on Isardamm | Red hall, canteen and stands of the Grundschule, the timber house and the gables on Isardamm, the corner of Blumenstraße |
+| Apple Look Around | undated | Waldorfschule from Malvenweg, Franz-Marc-Schule through its gate before the north wing grew |
+
+- Walls, roofs and heights are surveyed, with two exceptions that `RAISED` in `survey/buildings.py` lists: the blue house got its second storey in 2025 and the north wing of the Franz-Marc-Schule in 2021 or 2022, after the survey.
+  How much was added is read from the plan of the town, and from the photo, where the wing is as high as the main house.
+- The survey makes the Isardammschule about a quarter higher than its photographs suggest. Its storeys were stretched to fit the surveyed eaves, so there is more white above the upper windows than in reality.
+- The glass porch of the Mittelschule and the walk in front of the hall of the Franz-Marc-Schule are upright boxes in the survey. They are left out and built by hand.
+- The hall of the Franz-Marc-Schule is shown as in the photo of February 2026. The district planned to renovate it during 2026, no picture of that was found. The low building of grey containers in the photo published in June 2025 is gone in DOP20 and is left out. The long hall with red tiles beside the school stands where the map of 2010 had a court. Only a corner of it is
+  visible in one photo, so all of its walls are an estimate.
+- Estimated: the old sports hall of the Mittelschule, the sports hall below the green roof, the north side of the main house and the inner court of the Grundschule, the sports hall and the house behind it at the Isardammschule, the south and east sides of the
+  Franz-Marc-Schule, the low hall behind the Waldorfschule, the kind of each climbing frame, tables, benches, lamps, how many bicycles there are, and which windows are lit at night.
+- The signs FRANZ-MARC-SCHULE, FREIE WALDORFSCHULE ISARTAL and KARL-LEDERER-GRUNDSCHULE repeat the real words in plain letters. Emblems beside them are left out. The Isardammschule shows no name in any photo and has none here.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -567,7 +606,7 @@ Several workers (`tools/traffic-follow.mjs`) each follow a part of the timetable
 The test then puts the parts together in their order. `CORES=1 node traffic.test.mjs` does it with one worker and has to give the same numbers.
 
 `people.test.mjs` checks crossing gaps at the timetable boundary, the 40-second limit,
-side-by-side waits and overtaking on a shared path.
+side-by-side waits, overtaking on a shared path, and that passengers of a bus go round the cars that stand in the drives of residents.
 
 ### Scenes
 

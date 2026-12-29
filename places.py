@@ -34,6 +34,12 @@ VIEWS = {"isarau-stadion": [744.0, 548.0, 1, .5, .5, 200],
          "mittelschule-geretsried": [650.0, 775.0, 3, 2.4, .5, 115],
          "turnhalle-mittelschule": [690.0, 733.0, 3, 1.3, .4, 75],
          "interkommunales-hallenbad-geretsried": [742.0, 802.0, 3, 2.15, .33, 56],
+         # The smaller schools: the glass porch and the red slab over the trees, the entrance yards of the other three.
+         "karl-lederer-hauptschule-geretsried": [1206.0, 1950.0, 5, -.2, .62, 80],
+         "karl-lederer-grundschule-geretsried": [1258.0, 1950.0, 4, -.3, .6, 95],
+         "isardammschule": [626.0, -920.0, 3, -1.75, .42, 62],
+         "franz-marc-schule": [758.0, 1928.0, 3, -2.75, .4, 66],
+         "freie-waldorfschule-isartal": [-140.0, -1462.0, 5, -.35, .36, 78],
          # The tennis club along the four courts to the house, the new court of the Karl-Lederer school over its low side.
          "tennisclub-geretsried": [742.0, -846.0, 2, -1.92, .5, 118],
          "sportplatz-karl-lederer-hauptschule": [1190.0, 1850.0, 1, 1.5, .62, 90],

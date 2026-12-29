@@ -167,6 +167,12 @@ def parking(text, w, h):
     yield plate(w, h, "#e9e9e4"); yield f'<rect x="{-.46*w}" y="{-.46*h}" width="{.92*w}" height="{.2*h}" fill="{YELLOW}"/>'
     yield words("EDEKA", 0, -.36*h, .15*h, "#1d5fae", .5*w); yield f'<rect x="{-.4*w}" y="{-.2*h}" width="{.34*w}" height="{.38*h}" fill="{BLUE}"/>'
     yield words("P", -.23*w, 0, .32*h, WHITE, 0); yield words(text.split(" ", 1)[1], .2*w, 0, .15*h, "#222", .4*w); yield words("Kundenparkplatz", 0, .34*h, .12*h, "#222", .8*w)
+def marc(text, w, h):
+    # Three words in red, blue and green above two thin lines.
+    for word, x, tone in zip(text.split("-"), (-.33, -.02, .29), ("#a3202b", "#23487f", "#1f7a45")): yield words(word+("-" if x < .2 else ""), x*w, -.12*h, .5*h, tone, .33*w)
+    yield f'<rect x="{-.48*w}" y="{.26*h:.2f}" width="{.94*w}" height="{.07*h:.2f}" fill="#d9a514"/>'
+def waldorf(text, w, h):
+    for word, x, y, size in zip(text.split(" "), (-.18, 0, .2), (-.3, 0, .3), (.24, .27, .24)): yield words(word, x*w, y*h, size*h, "#2f6a7c", .94*w if y == 0 else 0)
 def stop(text, w, h):
     yield plate(w, h, YELLOW); yield f'<circle r="{.44*h}" fill="#00713d"/><circle r="{.36*h}" fill="{YELLOW}"/>'; yield words(text, 0, 0, .5*h, "#00713d", 0)
 def timetable(text, w, h):
@@ -186,6 +192,6 @@ def halt(text, w, h):
 STYLES = {"penny":penny, "halt":halt, "number":plain(BLUE, WHITE, .5, .7), "rossmann":plain(None, "#d5232a", .92, .74, SERIF), "rossmann-door":plain("#15171a", "#d5232a", .7, .72, SERIF), "ring":ring, "orterer":orterer, "orterer-board":lambda text, w, h: [plate(w, h, "#f3f1ea"), *orterer(text, w, h)],
           "takko":plain("#ffd500", "#1b2a6b", .78, .5), "denns":plain(None, GREEN, .94, .62), "green":green, "geyer":geyer, "daniele":plain(None, "#3b2a28", .8, .5, SCRIPT), "daniele-board":plain("#f3f1ea", "#3b2a28", .8, .6, SCRIPT),
           "rossmann-board":plain("#f3f1ea", "#d5232a", .92, .6, SERIF),
-          "school":plain("#e6e5e0", "#2a2d5c", .84, .66), "pool":plain(None, "#33373b", .98, .8), "park":plain("#23272d", WHITE, .8, .6),
+          "school":plain("#e6e5e0", "#2a2d5c", .84, .66), "pool":plain(None, "#33373b", .98, .8), "board":plain("#e9eef0", "#24477c", .92, .2), "marc":marc, "waldorf":waldorf, "park":plain("#23272d", WHITE, .8, .6),
           "screen":plain("#24704a", "#eef3ec", .9, .55), "timber":plain("#dfe3e6", "#23272d", .86, .5), "banner":plain("#a81d35", WHITE, .8, .52, SCRIPT), "apotheke":plain(None, "#2f8d45", .94, .7), "heininger":heininger, "edeka":edeka, "fleisch":lines("#1f3f8f", WHITE),
           "hours":lines("#3a271c", "#f2ead0", .7), "pylon":pylon, "parking":parking, "stop":stop, "timetable":timetable, "charging":charging}

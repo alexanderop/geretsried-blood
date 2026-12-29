@@ -25,9 +25,12 @@ ICE_RINK = {8162:.94, 8160:.955}
 # heating plant, canteen and class rooms in containers. school() in city.frag knows which wall is which by where it stands.
 SCHOOLS = {**dict.fromkeys((4904,8141,8142,8144,7884,5179,5180,7889,5176,8085), 2), **dict.fromkeys((4910,7576,4911,4909,4908,4906,4907,7904,7906,4905), 0),
            **dict.fromkeys((5181,8177,8204), 1), **dict.fromkeys((8121,8145,8097,4913,7756,5183), 3)}
+# Schools with a function of their own in city.frag: 5 the two Karl-Lederer schools, 6 the Isardammschule, 7 the Franz-Marc-Schule and, in the
+# north, the Waldorfschule. 4 would be PLAIN.
+SCHOOLS |= dict.fromkeys((3786,4085,4263,4407,3787,3788,3789,4087,4481,4533,4550), 5) | dict.fromkeys((8757,8758,9028,9725,9729,9670,9857), 6) | dict.fromkeys((2691,2884,4372,9022), 7)
 # Upright brown boards below red tiles, without windows: the hut of the tennis courts in Gelting, and the hall of the sports centre in
-# Stein, whose foot is white.
-TIMBER = {1512:.9766, 10643:.9785}
+# Stein, whose foot is white, and the hall on Robert-Schumann-Weg.
+TIMBER = {1512:.9766, 10643:.9785, 4482:.9785}
 # Plain white walls below a grey roof: the house of the tennis club, see veranda() in engine/sports.blood.
 CLUB = {8365:.970}
 # Roofs without a survey: brown sheets and red tiles.

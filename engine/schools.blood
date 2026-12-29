@@ -30,8 +30,11 @@ priv fn visor(mut dst:[f32],mut n:u64,c:Mark,half:f32,top:f32,out:f32) {
 // Outer stairs of galvanised steel with a landing on each floor.
 priv fn stair(mut dst:[f32],mut n:u64,c:Mark,storeys:u64,rise:f32) {
     let top = storeys.to_f32()*rise
-    for k in 0..4 { boxed(mut dst,mut n,relative(c,(k%2).to_f32()*6.6-3.3,(k/2).to_f32()*2.5+0.2),0.08,0.08,0.0,top+2.4,MAT_ZINC) }
-    boxed(mut dst,mut n,relative(c,0.0,1.45),3.7,1.7,top+2.4,top+2.52,MAT_ZINC)
+    // Only high ones have a roof.
+    let roof = storeys > 1
+    let over:f32 = if roof { 2.4 } else { 1.0 }
+    for k in 0..4 { boxed(mut dst,mut n,relative(c,(k%2).to_f32()*6.6-3.3,(k/2).to_f32()*2.5+0.2),0.08,0.08,0.0,top+over,MAT_ZINC) }
+    if roof { boxed(mut dst,mut n,relative(c,0.0,1.45),3.7,1.7,top+2.4,top+2.52,MAT_ZINC) }
     for j in 0..storeys {
         let y = j.to_f32()*rise
         // One flight away from the wall, back along it on the inner side.
@@ -148,8 +151,11 @@ priv fn covered_walk(mut dst:[f32],mut n:u64,c:Mark,half:f32,wide:f32,top:f32) {
 }
 
 // An entrance below the upper floor: a front of glass that stands back, posts, side walls and a ceiling. The wall in front of it is cut
-// away by opened() in city.frag. style 0: blue frames and yellow doors of the schools, 1: the pool.
+// away by opened() in city.frag. style 0: blue frames and yellow doors of the schools, 1: the pool,
+// 2: the Isardammschule, 3: the canteen of the Karl-Lederer schools.
 priv fn recess(mut dst:[f32],mut n:u64,c:Mark,half:f32,deep:f32,style:u64) {
+    if style == 2 { return blue_porch(mut dst,mut n,c,half,deep) }
+    if style == 3 { return boarded_porch(mut dst,mut n,c,half,deep) }
     let pool = style == 1
     let high:f32 = if pool { 3.7 } else { 3.2 }
     let back = relative(c,0.0,-deep)

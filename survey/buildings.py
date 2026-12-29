@@ -15,6 +15,12 @@ class Building(NamedTuple):
 
 # Canopies that the survey took for houses: over the trolleys and the door of Penny. engine/stern.blood builds it.
 CANOPIES = {11034}
+# The glass porch of the Mittelschule on Johann-Sebastian-Bach-Straße, which leans. engine/schools.blood builds it.
+# The roof of its walk stands on posts, and so does the one in front of the hall of the Franz-Marc-Schule.
+CANOPIES |= {4410, 4372}
+# Houses that got another storey after the survey: corners between these heights above the ground go up by so much. The house for the
+# afternoons at the Karl-Lederer-Grundschule (2025) and the north wing of the Franz-Marc-Schule (2022).
+RAISED = {4550:(2.4, 6, 3.35), 2691:(3.6, 6, 3.8)}
 
 def survey_buildings(lines, paths):
     # The survey counts road bridges as buildings. Their walls would close the road.
@@ -32,6 +38,10 @@ def all_buildings():
     points, indices = read("buildingVertices",3), read("buildingIndices",1)
     for number, ((nv,nt), (x,y,_)) in enumerate(zip(read("buildingCounts",2), read("buildingOrigins",3))):
         pts = [(*local((x+a)*unit,(y+b)*unit),c*unit) for a,b,c in (next(points) for _ in range(nv))]
+        if number in RAISED:
+            low, high, more = RAISED[number]
+            foot = min(p[2] for p in pts)+2
+            pts = [(x, z, h+more*(low < h-foot < high)) for x, z, h in pts]
         yield Building(number, pts, list(accumulate(next(indices)[0] for _ in range(nt*3))), [f(p[k] for p in pts) for k in (0,1) for f in (min,max)])
 
 def bridge(building, spans):

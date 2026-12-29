@@ -530,7 +530,7 @@ fn kit(mut dst:[f32],mut n:u64,e:[f32],relief:[f32]) {
         return
     }
     if kind >= KIT_ARCADE {
-        school_part(mut dst,mut n,c,kind,e[6],e[7],e[8])
+        if kind >= KIT_GLASS_PORCH { porch_part(mut dst,mut n,c,kind,e[6],e[7],e[8]) } else { school_part(mut dst,mut n,c,kind,e[6],e[7],e[8]) }
         // What hangs on a house is measured from its floor.
         level(mut dst,from,n,height(relief,c.x,c.z)+e[9])
         return

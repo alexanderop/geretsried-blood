@@ -1,4 +1,4 @@
-"""The campus on Adalbert-Stifter-Straße: yards, canopies, roofs that reach beyond the walls, stairs, bicycles and signs, traced on DOP20 and in
+"""The campus on Adalbert-Stifter-Straße and four more schools: yards, canopies, roofs that reach beyond the walls, stairs, bicycles and signs, traced on DOP20 and in
 photographs. See geretsried-schulen.json. The walls are drawn by school() in city.frag, engine/schools.blood builds the parts. Another
 school needs an entry under "sites" and one in names.json with its origin and angle."""
 from pathlib import Path
@@ -25,7 +25,7 @@ def build(tile):
         for material, half, *ends in site["bands"]: plot.band(material, half, ends[:2], ends[2:4])
         for kind, height, *points in site["fences"]: fence(plot, kind, height, points)
         for kind, d, s, out, *size in site["free"]: plot.put(kind, d, s, OUT.get(out, out), *size, reach=40)
-        for number, kind, d, s, out, *size in site["on_walls"]: fix(tile, plot, number, kind, d, s, OUT[out], size)
+        for number, kind, d, s, out, *size in site["on_walls"]: fix(tile, plot, number, kind, d, s, OUT.get(out, out), size)
         for sign in site["signs"]: hang(tile, plot, sign)
 
 def tidy(tile, ring):

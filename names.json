@@ -166,6 +166,10 @@
   "isarau": {"x": 736.28, "z": 527.54, "angle": 1.0425},
   "eisstadion": {"x": 1084.0, "z": 555.0, "angle": -0.6664},
   "campus": {"x": 590, "z": 650, "angle": -0.2953},
+  "bachstrasse": {"x": 1200, "z": 1950, "angle": 0.2423},
+  "isardamm": {"x": 634.6, "z": -923.4, "angle": 0.359},
+  "franzmarc": {"x": 752.2, "z": 1943.2, "angle": -0.349},
+  "waldorf": {"x": -164, "z": -1459, "angle": 0.482},
   "tennisclub": {"x": 720, "z": -858, "angle": 0.353},
   "lederer": {"x": 1178.6, "z": 1849.4, "angle": 1.806},
   "jahnstrasse": {"x": 811.8, "z": 510.3, "angle": 1.038},
@@ -183,5 +187,5 @@
   "beside_house": 30,
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"],
-  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "screened", "rods", "netting", "divider", "rungs", "boards", "bench", "parasol", "hoop", "beach_net", "flag", "playground", "caravan", "sail", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess", "veranda", "porch", "siding"]
+  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "screened", "rods", "netting", "divider", "rungs", "boards", "bench", "parasol", "hoop", "beach_net", "flag", "playground", "caravan", "sail", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess", "veranda", "porch", "siding", "glass_porch", "gallery", "canopy", "lantern", "boulder", "climber", "plank", "notice", "pales"]
 }

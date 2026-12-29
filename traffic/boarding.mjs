@@ -31,7 +31,8 @@ function next(list,k){
 }
 
 // ---- Ways ----
-const free=points=>{const line=new Line(points);return line.marks(.3).every(s=>!solid.hit([...line.pose(s,.3),...PERSON],0,.03))}
+// Free of everything that stands there, also of the cars of residents: stands holds their places in the drives. Such a car is away for a part of the time only.
+export const free=(points,stands)=>{const line=new Line(points);return line.marks(.3).every(s=>{const body=[...line.pose(s,.3),...PERSON];return !solid.hit(body,0,.03) && !stands.hit(body,.3,.3)})}
 // A way along the pavement or path at the stop, out and back on its other side.
 function outing(walks,near,random,most){
   const {e,at}=near, forward=random()<.5, node=forward?e.b:e.a, line=forward?e.line:new Line([...e.line.points].reverse()), from=forward?at:e.line.length-at
@@ -46,9 +47,9 @@ function outing(walks,near,random,most){
   return way && !way.blocked && (!way.spots.length || random()<.05)?way:null
 }
 // Where no pavement is mapped, or it is full: up and down beside the street, behind the bus.
-function verge(call,random){
+function verge(call,random,stands){
   const far=REAR-6-random()*26, near=2.4+random()*1.6, points=[[REAR,near],[far,near],[far-.4,near+.55],[far,near+1.1],[REAR+1,near+1.1]].map(call.at), line=dodged(new Line(points),[.3,.3],.3,.05,1.4,1.4)
-  return line.marks(1).every(s=>outside(...line.at(s))>.15) && free(line.points)?{line,spots:[],limits:[[0,()=>PACE]]}:null
+  return line.marks(1).every(s=>outside(...line.at(s))>.15) && free(line.points,stands)?{line,spots:[],limits:[[0,()=>PACE]]}:null
 }
 function byStop(walks,call){
   const door=call.at([REAR,3])
@@ -69,10 +70,10 @@ function made(points,kind,speed,more){
   track.pace=pace(track,kind)
   return track
 }
-function passenger(call,then,order,attempt,{walks,near,random,taken,ways}){
+function passenger(call,then,order,attempt,{walks,stands,near,random,taken,ways}){
   const spots=waiting(then,taken).filter(([a])=>a<=(ways.at(-1)?.behind??9)), spot=spots[Math.floor(random()*Math.min(5,spots.length))], most=Math.min(95,(then.arrive-call.arrive-70)*.4)
   // Some walk together: the second goes the same way behind the first.
-  const way=attempt%3===2 && ways.length?ways[Math.floor(random()*ways.length)]:near.length && attempt%3?outing(walks,near[Math.floor(random()**2*near.length)],random,most):verge(call,random)
+  const way=attempt%3===2 && ways.length?ways[Math.floor(random()*ways.length)]:near.length && attempt%3?outing(walks,near[Math.floor(random()**2*near.length)],random,most):verge(call,random,stands)
   if(!spot || !way) return null
   const [a,b]=spot, speed=way.limits[0][1](), out=rounded([...[[REAR+1.3,0],[REAR,.35],[REAR,1.9]].map(call.at),way.line.at(2)],1.2), back=[[a,b+.5],[a,b]].map(then.at)
   const first=new Line(out)
@@ -80,7 +81,7 @@ function passenger(call,then,order,attempt,{walks,near,random,taken,ways}){
   const off=made([...out,...way.line.part(2,way.line.length-1.5).slice(1),...back],{...PASSENGER,boards:call.bus},speed,{halt:true,spots:way.spots.map(s=>({...s,line:s.line+before,exit:s.exit+before}))})
   const on=made(rounded([[a,b],[FRONT,Math.min(b,2.2)],[FRONT,.45],[FRONT-1.3,0]],.8).map(then.at),{...PASSENGER,boards:then.bus},1.25)
   // Clear of everything that stands there, from door to door.
-  if(!free(off.line.part(2.2,off.line.length)) || !free(on.line.part(0,on.line.length-1.8))) return null
+  if(!free(off.line.part(2.2,off.line.length),stands) || !free(on.line.part(0,on.line.length-1.8),stands)) return null
   // One after the other through the doors. Whoever stands farther away sets off earlier.
   const walk=on.line.length/1.25
   for(const wait of [0,.5,1,1.6,2.4,3.4]){
@@ -89,10 +90,10 @@ function passenger(call,then,order,attempt,{walks,near,random,taken,ways}){
   }
   return null
 }
-export function passengers(buses,walks,random){
+export function passengers(buses,walks,stands,random){
   const people=[], counts=[]
   for(const list of calls(buses)) list.forEach((call,k)=>{
-    const then=next(list,k), tools={walks,near:byStop(walks,call),random,taken:[],ways:[]}, goal=2+Math.floor(random()*5)
+    const then=next(list,k), tools={walks,stands,near:byStop(walks,call),random,taken:[],ways:[]}, goal=2+Math.floor(random()*5)
     let count=0
     for(let i=0;i<(!then?0:count<2?600:360) && count<goal;i++){
       const one=passenger(call,then,count,i,tools)

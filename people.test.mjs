@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import {Line} from './traffic/geometry.mjs'
+import {Line,Shelf} from './traffic/geometry.mjs'
 import {PERIOD,TICKS,TICK,occupy,pace,rows} from './traffic/timetable.mjs'
 import {gap,planPerson} from './traffic/people.mjs'
+import {free} from './traffic/boarding.mjs'
 import {WALKER,CYCLIST} from './traffic/tuning.mjs'
 
 const busy=new Uint8Array(TICKS)
@@ -43,4 +44,10 @@ assert.ok(planPerson(lane(100,1,WALKER),WALKER,0,false))
 assert.equal(planPerson(lane(100,4,CYCLIST),CYCLIST,5,false),null)
 assert.ok(planPerson(lane(101,4,CYCLIST,true),CYCLIST,5,false))
 assert.ok(planPerson(lane(100,4,CYCLIST),CYCLIST,50,false))
-console.log('Crossing gaps, kerb space, overtaking and timetable wrap passed')
+// A car that stands in its drive is not in the timetable before it leaves. Passengers still have to go round it. Nothing else stands out there.
+const drives=new Shelf, beside=x=>[[9000+x,8990],[9000+x,9010]]
+assert.ok(free(beside(0),drives))
+drives.add([9000,9000,0,1,2.08,.88])
+assert.ok(!free(beside(0),drives) && !free(beside(1.2),drives))
+assert.ok(free(beside(1.6),drives))
+console.log('Crossing gaps, kerb space, overtaking, timetable wrap and cars in drives passed')

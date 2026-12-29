@@ -280,7 +280,7 @@ function sideStreets(){
 
 // ---- Passengers ----
 function onBoard(){
-  const {people,calls}=passengers(fleets,walkways,random)
+  const {people,calls}=passengers(fleets,walkways,stands,random)
   onFoot.push(...people)
   report.passengers(people.length,calls)
 }
