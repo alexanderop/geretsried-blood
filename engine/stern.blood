@@ -57,7 +57,7 @@ priv fn paving(mut dst:[f32],mut n:u64) {
 
 // ---- Shop fronts ----
 // Glazing in dark frames from d to e, with an opening for the door. Behind it lies the lit shop.
-priv fn glazing(mut dst:[f32],mut n:u64,c:Mark,d:f32,e:f32,h:f32,door:f32,trim:f32) {
+fn glazing(mut dst:[f32],mut n:u64,c:Mark,d:f32,e:f32,h:f32,door:f32,trim:f32) {
     let count = ((e-d)/1.55+0.5).floor().max(1.0)
     let wide = (e-d)/count
     for k in 0..count.to_u64()+1 {

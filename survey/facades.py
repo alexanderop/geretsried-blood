@@ -21,13 +21,18 @@ RAILS = {5400:0, 5401:0, 5402:0, 7971:0, 5735:0, 5736:0, 5738:0, 5740:0, 5737:0,
 CLOCK_TOWER, PLAIN, JOINT = .99999, .965, .973
 # The ice rink with its metal roof, and its wing with the changing rooms.
 ICE_RINK = {8162:.94, 8160:.955}
+# The campus on Adalbert-Stifter-Straße: 0 the Schulzentrum, 1 its sports halls, 2 the Mittelschule with its hall, 3 pool, car park,
+# heating plant, canteen and class rooms in containers. school() in city.frag knows which wall is which by where it stands.
+SCHOOLS = {**dict.fromkeys((4904,8141,8142,8144,7884,5179,5180,7889,5176,8085), 2), **dict.fromkeys((4910,7576,4911,4909,4908,4906,4907,7904,7906,4905), 0),
+           **dict.fromkeys((5181,8177,8204), 1), **dict.fromkeys((8121,8145,8097,4913,7756,5183), 3)}
 # Roofs without a survey: brown sheets and red tiles.
 BROWN_ROOF, RED_ROOF = .985, .5
 # Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.
 # survey/rows.py adds its houses.
-BLANK = {10875, 10876, 10878, *ICE_RINK, 8095}
+BLANK = {10875, 10876, 10878, *ICE_RINK, *SCHOOLS, 8095}
 def house_seed(number):
     if number in ICE_RINK: return ICE_RINK[number]
+    if number in SCHOOLS: return (984.5+SCHOOLS[number])/1024
     if number in BLANK: return PLAIN
     if number in STYLES: return .705+.02*STYLES[number]
     pick = (number*0.618034) % 1

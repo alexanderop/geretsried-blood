@@ -3,7 +3,7 @@ whole building, so that its windows, eaves, doors and balconies match."""
 from itertools import product
 import math
 from names import R
-from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, PLAIN, STYLES, house_seed
+from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, PLAIN, SCHOOLS, STYLES, house_seed
 from survey.shapes import corners, covers, footprint, sides, slopes, turned, upright
 from survey.tile import HALF, House, tile_of
 
@@ -25,7 +25,7 @@ def build(tile, building):
     if not use: return
     # Garages and sheds are lower than 3.4 m.
     height = max(p[2] for p in points) - low
-    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES else house_seed(number)
+    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES and number not in SCHOOLS else house_seed(number)
     cut = any(gap > HALF-.02 for gap in gaps)
     tile.stand(floor)
     for kind, face in tag(faces, seed):
@@ -33,7 +33,7 @@ def build(tile, building):
         low_edge = min(face[1::3])
         if kind >= R.wall and low_edge > 4 and max(face[1::3])-low_edge < .9 and not hall: kind = int(kind)+int(JOINT*1024)/1024
         for piece in tile.clipped(face) if cut else [face]: tile.emit(kind, *piece)
-    if not hall and height > 2.2: roof_edges(tile, faces, number in ICE_RINK)
+    if not hall and height > 2.2: roof_edges(tile, faces, number in ICE_RINK or number in SCHOOLS)
     if cut: section(tile, [piece for face in faces for piece in tile.clipped(face)])
     tile.houses[number] = House(number, faces, height, tile_of(sum(p[0] for p in points)/len(points), sum(p[1] for p in points)/len(points)), floor)
     if 4.5 < height < 16 and seed < .70: chimneys(tile, faces, number)

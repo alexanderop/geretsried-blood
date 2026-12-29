@@ -4,7 +4,7 @@ python3 crop.py DIR 0,0 …  some tiles into another folder, for tools/quick.mjs
 from pathlib import Path
 import sys
 from land import local, meta
-from survey import alm, centre, rows, sports, stamp, stern
+from survey import alm, centre, rows, schools, sports, stamp, stern
 from survey.files import root, write_manifest, write_tile
 from survey.fittings import hang_fittings
 from survey.houses import build_houses
@@ -22,7 +22,7 @@ import places
 # What is put on a tile, one after the other. Each step may look at what the earlier ones left there. Those of
 # centre.py only do something at the Rathaus.
 STEPS = (build_houses, centre.check_hall, centre.build_new_houses, draw_streets, draw_paths, draw_water, draw_bays, plant_trees, centre.plant_young_trees,
-         hang_fittings, centre.hang_gabled_balconies, place_signals, place_stops, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build, stern.build, rows.build, sports.build)
+         hang_fittings, centre.hang_gabled_balconies, place_signals, place_stops, centre.furnish, park_cars, centre.fit_roofs, plant_gardens, hang_signs, alm.build, stern.build, rows.build, sports.build, schools.build)
 
 def crop(town, at, folder=root):
     tile = Tile(town, at)

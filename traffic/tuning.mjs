@@ -18,6 +18,8 @@ export const CYCLIST={...WALKER,half:RIDER[0],wide:RIDER[1],axles:.53,sideways:1
 
 // Customers squeeze past parked cars. How many come to each car park within one timetable is invented.
 export const SHOPPER={...WALKER,half:.2,wide:.2,long:.1,side:.07}
+// Passengers walk among each other like customers, but keep as clear of cars as everyone else on a path does, also while they wait at the stop.
+export const PASSENGER={...SHOPPER,long:.24,side:.19}
 export const CUSTOMERS={stern:34,heininger:18}
 
 // Cars per timetable in each lane. The B11 carries about 37,000 a day, the rest is invented.

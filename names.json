@@ -156,6 +156,7 @@
   "koenigsberger": {"x": 1738.8, "z": 1804.6, "angle": 0.775},
   "isarau": {"x": 736.28, "z": 527.54, "angle": 1.0425},
   "eisstadion": {"x": 1084.0, "z": 555.0, "angle": -0.6664},
+  "campus": {"x": 590, "z": 650, "angle": -0.2953},
   "shuttle": 62,
   "swing": {"chain": 1.74, "beam": 2.05},
   "busDoors": [4.9, -1.6],
@@ -167,5 +168,5 @@
   "beside_house": 30,
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"],
-  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "ice_hall"]
+  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess"]
 }

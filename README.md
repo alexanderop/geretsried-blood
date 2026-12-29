@@ -181,6 +181,43 @@ is left out. Karting, the dirt park, archery, shooting and the traffic training 
 
 `engine/sports.blood` builds the parts. After a change of the outlines run `python3 crop.py` and `tools/ground.py` for the tile, so that no grass grows through a court.
 
+## School campus
+
+The schools on Adalbert-Stifter-Straße, on tiles 1,1, 2,1, 1,2 and 2,2: the
+[Schulzentrum](https://alexanderop.github.io/geretsried-blood/#place=schulzentrum-geretsried) with Gymnasium and Realschule, its
+[two](https://alexanderop.github.io/geretsried-blood/#place=neue-sporthalle-schulzentrum) [sports halls](https://alexanderop.github.io/geretsried-blood/#place=turnhalle-gymnasium), the
+[Mittelschule](https://alexanderop.github.io/geretsried-blood/#place=mittelschule-geretsried) with its hall and the
+[Hallenbad](https://alexanderop.github.io/geretsried-blood/#place=interkommunales-hallenbad-geretsried). The canteen, the class rooms in containers, the heating plant and the car park between them belong to it.
+
+All walls, roofs and heights are surveyed. `SCHOOLS` in `survey/facades.py` names the buildings, and `school()` in `city.frag` draws each wall by where it stands, so it is
+the same from afar. `src/data/towns/geretsried-schulen.json` holds what was traced on DOP20 (flown on 19 August 2025), in metres along and across the wings: yards, canopies, roofs that reach
+beyond the walls, stairs, bicycles, table tennis, fences and signs. `survey/schools.py` places them and `engine/schools.blood` builds them. Another school gets an entry under `sites`, its origin and
+angle in `names.json`, and can use `ribbon`, `court`, `curtain` and `glaze` in `city.frag` with the parts `arcade`, `recess`, `visor`, `stair`, `racks`, `walk` and `seats`.
+
+What was seen, and when. No photo is part of the model:
+
+| Source | Date | Shows |
+|---|---|---|
+| [Gymnasium](https://gymger.de/schulgeschichteschulhaus/) | published 2019, before the new hall | All roofs and the forest side from the air, the painted boards, a model of the building phases |
+| [Merkur](https://www.merkur.de/lokales/wolfratshausen/geretsried-ort46843/50-jahre-schulzentrum-geretsried-grosse-feier-zum-jubilaeum-91687725.html) | July 2022 | The whole campus from the air, from the street |
+| [Gelbes Blatt](https://www.dasgelbeblatt.de/lokales/bad-toelz-wolfratshausen/schulzentrum-geretsried-soll-millionen-euro-saniert-werden-lerninseln-verbilligen-projekt-sogar-6509358.html), Merkur | 2016 to 2022 | The court: glass behind concrete posts, red slabs with paintings, grey gables, the deck of boards |
+| [D2KP](https://www.d2kp.de/projekte/gymnasium-geretsried-klassenerweiterung/) | undated | The dark north front of the class room wing |
+| [Realschule](https://rsger.de/) | uploaded December 2024 | The renovated front: grey slabs, ribbons of windows with orange, yellow and red posts |
+| [Town, schools](https://www.geretsried.de/hochbauschulen) | about 2018 to 2023 | Renovated inner courts, the yard and the low wing of the Mittelschule, the plan of its extension |
+| [Town, pool](https://www.geretsried.de/de/bauen-verkehr-umwelt/hochbau/hallenbad) | September 2021, May and June 2022 | Entrance, steps, slabs with thin orange, dark and white lines, slate upper part, car park with its stairs, steel cylinders |
+| Street View | September 2023 | Canteen, white gable and shed of the Schulzentrum, bus stop with its long roof and the clock, hall of the Mittelschule, heating plant, containers, pool and car park from the street |
+
+- The Schulzentrum has been renovated since 2017. According to the [district](https://www.lra-toelz.de/site-wurzel/de/zentrale-infos/pressestelle/presseinformation-2026/presseinformation-120-2026-landkreisschulen-in-den-sommerferien-handwerker-schwingen-das-zepter/)
+  the buildings were to be finished in autumn 2026 and only the grounds were left. No picture of the finished state was found. The model therefore shows the long wings with their new grey fronts, the class rooms at the forest
+  in white and the court as it was before the works. DOP20 still shows it as a building site, without the deck.
+- The Mittelschule stands as it did before its extension. The [tender](https://ted.europa.eu/de/notice/-/detail/42154-2026) expects work on the new wing to begin on 31 August 2026 and to last until March 2028. No picture of it was found.
+  DOP20 shows an open pit with a digger north of its hall a year earlier, which the model leaves out. The photographs, the aerial of 2022 and DOP20 agree on the old building.
+- Estimated: the west front of the long wing and the order of the coloured posts, everything about the walls of the new sports hall but its size and roof, the far sides of the Mittelschule, the garden side of the pool, which windows have their
+  blinds down, how many bicycles there are and where, and the lamps. The paintings in the court are free shapes, not those that hang there. The signs MITTELSCHULE and SCHULZENTRUM hang where an older photo has
+  Hauptschule and Schulzentrum, GYMNASIUM and REALSCHULE above the doors are a guess.
+- Left out: the underpass below the street, the ramps of the pool and the inside of all buildings.
+- Simulated: the pupils with school bags in the court, as before. At night a few single class rooms are lit.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -319,11 +356,11 @@ Neighbouring tiles must agree along their border. `crop.py` therefore looks at a
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours.
 
-Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern), [Königsberger Weg 4](#königsberger-weg-4) and the [sports grounds](#sports-grounds), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
+Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern), [Königsberger Weg 4](#königsberger-weg-4), the [sports grounds](#sports-grounds) and the [school campus](#school-campus), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
-has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for schools
-and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
+has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for all other
+schools and halls, which get the same windows as houses. The survey holds fewer trees than the real forest
 has, and the forest floor is drawn as grass.
 
 The survey saw the crowns of trees. Where that puts a trunk in the middle of a street or path, `crop.py`
@@ -346,6 +383,7 @@ moves it to the edge.
   | `rows.py` | Colours and fronts of the houses around Königsberger Weg 4 |
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
   | `sports.py` | [Sports grounds](#sports-grounds): the rule for all of them, and what was traced at the stadium and the ice rink |
+  | `schools.py` | [School campus](#school-campus): yards, canopies, stairs, bicycles and signs |
   | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `flocks.py` | Where birds circle, and how high |
@@ -602,7 +640,8 @@ Turns of less than 8 m remain at some sharp corners, because the survey draws th
 
 At a stop the doors open when the bus stands and close before it leaves. `boarding.mjs` plans the passengers: everyone gets off at the rear door, goes for a walk on the pavement nearby, comes back, waits at the
 stop and gets on the next bus at the front door. So as many get on as get off, and nobody appears in view. Two to six wait where there is room.
-Where a pavement is narrow or missing it can be one or nobody. 
+Where a pavement is narrow or missing it can be one or nobody. Whoever waits stands clear of every
+car that will pass or turn into a drive there (`PASSENGER` in `tuning.mjs`). 
 
 `engine/bus.blood` builds the bus and `bus()` in `model.frag` paints it. There are two versions of the colours of the MVV, green, white and blue, and the newer navy and lime. The vehicle is generic: no make, logo or slogan. The boards
 are drawn dot by dot by `tools/boards.py` into `boards.svg`. Run it again after `tools/buses.py`.

@@ -25,6 +25,15 @@ SUN = .51
 VIEWS = {"isarau-stadion": [744.0, 548.0, 1, .5, .5, 200],
          "heinz-schneider-eisstadion": [1096.0, 520.0, 3, .2, .34, 118],
          "esc-river-rats-geretsried": [1086.0, 540.0, 3, .3, .32, 72],
+         # The schools from the street, the court over the roof of the containers, the wing of the Realschule from the forest.
+         "schulzentrum-geretsried": [590.0, 655.0, 3, 1.95, .5, 190],
+         "gymnasium-geretsried": [566.0, 652.0, 2, 2.25, .62, 72],
+         "staatliche-realschule-geretsried": [606.0, 697.0, 3, .45, .45, 80],
+         "neue-sporthalle-schulzentrum": [532.0, 548.0, 3, 1.9, .45, 110],
+         "turnhalle-gymnasium": [560.0, 596.0, 3, 1.75, .5, 95],
+         "mittelschule-geretsried": [650.0, 775.0, 3, 2.4, .5, 115],
+         "turnhalle-mittelschule": [690.0, 733.0, 3, 1.3, .4, 75],
+         "interkommunales-hallenbad-geretsried": [742.0, 802.0, 3, 2.15, .33, 56],
          "edeka": [91.7, -18.0, 3, 2.08, .42, 64],
          # The shop fronts at Am Stern stand on the car park, see survey/stern.py.
          "edeka-heininger": [1865.6, 1899.1, 3, -0.88, .32, 50],

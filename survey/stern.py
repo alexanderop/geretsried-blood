@@ -186,5 +186,6 @@ def halt(text, w, h):
 STYLES = {"penny":penny, "halt":halt, "number":plain(BLUE, WHITE, .5, .7), "rossmann":plain(None, "#d5232a", .92, .74, SERIF), "rossmann-door":plain("#15171a", "#d5232a", .7, .72, SERIF), "ring":ring, "orterer":orterer, "orterer-board":lambda text, w, h: [plate(w, h, "#f3f1ea"), *orterer(text, w, h)],
           "takko":plain("#ffd500", "#1b2a6b", .78, .5), "denns":plain(None, GREEN, .94, .62), "green":green, "geyer":geyer, "daniele":plain(None, "#3b2a28", .8, .5, SCRIPT), "daniele-board":plain("#f3f1ea", "#3b2a28", .8, .6, SCRIPT),
           "rossmann-board":plain("#f3f1ea", "#d5232a", .92, .6, SERIF),
+          "school":plain("#e6e5e0", "#2a2d5c", .84, .66), "pool":plain(None, "#33373b", .98, .8), "park":plain("#23272d", WHITE, .8, .6),
           "banner":plain("#a81d35", WHITE, .8, .52, SCRIPT), "apotheke":plain(None, "#2f8d45", .94, .7), "heininger":heininger, "edeka":edeka, "fleisch":lines("#1f3f8f", WHITE),
           "hours":lines("#3a271c", "#f2ead0", .7), "pylon":pylon, "parking":parking, "stop":stop, "timetable":timetable, "charging":charging}

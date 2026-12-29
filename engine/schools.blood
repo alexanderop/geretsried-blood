@@ -1,0 +1,198 @@
+namespace isar
+
+// Parts of school buildings and their yards. survey/schools.py says where they stand. The walls themselves are drawn by school() in city.frag.
+// s leads away from the wall that a part belongs to.
+
+// Posts of raw concrete with a flat roof and short beams above it, along a wall.
+priv fn arcade(mut dst:[f32],mut n:u64,c:Mark,half:f32,out:f32) {
+    let bays = (half*2.0/3.44+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 {
+        let d = (k.to_f32()/bays*2.0-1.0)*(half-0.15)
+        boxed(mut dst,mut n,relative(c,d,out-0.35),0.15,0.19,-0.3,3.02,MAT_STONE)
+        boxed(mut dst,mut n,relative(c,d,out*0.5-0.03),0.13,out*0.5,3.22,3.66,MAT_STONE)
+        if k%2 == 1 { boxed(mut dst,mut n,relative(c,d,out*0.5),0.12,0.12,2.96,3.02,MAT_LAMP) }
+    }
+    boxed(mut dst,mut n,relative(c,0.0,out*0.5),half,out*0.5,3.02,3.22,MAT_STONE)
+    boxed(mut dst,mut n,relative(c,0.0,out+0.02),half+0.03,0.03,3.0,3.27,MAT_DARK)
+}
+// A thin roof that reaches beyond the wall, on struts of steel.
+priv fn visor(mut dst:[f32],mut n:u64,c:Mark,half:f32,top:f32,out:f32) {
+    sheet(mut dst,mut n,c,p(-half,top,-0.1),p(half,top,-0.1),p(half,top+out*0.09,out),p(-half,top+out*0.09,out),MAT_ZINC)
+    sheet(mut dst,mut n,c,p(-half,top-0.14,-0.1),p(half,top-0.14,-0.1),p(half,top-0.05+out*0.09,out),p(-half,top-0.05+out*0.09,out),MAT_WALNUT)
+    boxed(mut dst,mut n,relative(c,0.0,out),half,0.04,top-0.1+out*0.09,top+0.06+out*0.09,MAT_ZINC)
+    let bays = (half*2.0/4.8+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 {
+        let d = (k.to_f32()/bays*2.0-1.0)*(half-0.12)
+        bar(mut dst,mut n,c,p(d,top-0.10-out*0.55,0.05),p(d,top-0.12+out*0.08,out*0.82),0.045,MAT_ZINC)
+        bar(mut dst,mut n,c,p(d,0.0,0.09),p(d,top-0.1,0.09),0.05,MAT_ZINC)
+    }
+}
+// Outer stairs of galvanised steel with a landing on each floor.
+priv fn stair(mut dst:[f32],mut n:u64,c:Mark,storeys:u64,rise:f32) {
+    let top = storeys.to_f32()*rise
+    for k in 0..4 { boxed(mut dst,mut n,relative(c,(k%2).to_f32()*6.6-3.3,(k/2).to_f32()*2.5+0.2),0.08,0.08,0.0,top+2.4,MAT_ZINC) }
+    boxed(mut dst,mut n,relative(c,0.0,1.45),3.7,1.7,top+2.4,top+2.52,MAT_ZINC)
+    for j in 0..storeys {
+        let y = j.to_f32()*rise
+        // One flight away from the wall, back along it on the inner side.
+        for half in 0..2 {
+            let s = half.to_f32()*1.35+0.75
+            let turn:f32 = if half == 0 { 1.0 } else { -1.0 }
+            for k in 0..10 {
+                let up = y+(half.to_f32()*10.0+k.to_f32()+1.0)*rise*0.05
+                boxed(mut dst,mut n,relative(c,turn*(k.to_f32()*0.44-2.0),s),0.2,0.6,up-0.04,up,MAT_SHEET_METAL)
+            }
+            let from = y+half.to_f32()*rise*0.5
+            for k in 0..2 { bar(mut dst,mut n,c,p(turn*-2.2,from+k.to_f32()*0.95,s+0.62),p(turn*2.2,from+rise*0.5+k.to_f32()*0.95,s+0.62),0.03,MAT_ZINC) }
+            boxed(mut dst,mut n,relative(c,turn*2.8,1.45),0.55,1.3,from+rise*0.5-0.05,from+rise*0.5,MAT_SHEET_METAL)
+            for k in 0..4 { boxed(mut dst,mut n,relative(c,turn*3.3,1.45),0.02,1.3,from+rise*0.5+0.22+k.to_f32()*0.25,from+rise*0.5+0.25+k.to_f32()*0.25,MAT_ZINC) }
+        }
+    }
+}
+// Low decks of old boards with a tent of poles above, planters and a young tree in the middle of the court.
+priv fn platform(mut dst:[f32],mut n:u64,c:Mark,l:f32,w:f32) {
+    for k in 0..3 {
+        let q = relative(c,(k.to_f32()-1.0)*l*0.62,(k%2).to_f32()*w*0.5-w*0.2)
+        boxed(mut dst,mut n,q,l*0.4,w*0.62,0.0,0.17+k.to_f32()*0.13,MAT_SAND)
+        for j in 0..6 { boxed(mut dst,mut n,relative(q,0.0,(j.to_f32()-2.5)*w*0.2),l*0.4,0.012,0.17+k.to_f32()*0.13,0.176+k.to_f32()*0.13,MAT_WALNUT) }
+    }
+    for k in 0..7 {
+        let d = (k.to_f32()-3.0)*0.5
+        for j in 0..2 { bar(mut dst,mut n,c,p(d*1.5,0.3,(j.to_f32()*2.0-1.0)*2.0),p(d*0.9,2.75-d.abs()*0.35,(0.5-j.to_f32())*0.5),0.045,MAT_WALNUT) }
+    }
+    bar(mut dst,mut n,c,p(-1.7,2.3,0.0),p(1.7,2.3,0.0),0.06,MAT_WALNUT)
+    for k in 0..4 {
+        let q = relative(c,[-2.4f32,2.3,3.9,-3.8][k],[1.5f32,-1.5,0.9,-0.9][k])
+        boxed(mut dst,mut n,q,0.55,0.55,0.2,0.85,MAT_WALNUT)
+        ring(mut dst,mut n,q.x,q.z,0.85,1.35,0.5,0.22,MAT_GROUND_COVER)
+    }
+}
+// Two steps of timber to sit on, without a back.
+priv fn seats(mut dst:[f32],mut n:u64,c:Mark,half:f32) {
+    for k in 0..2 {
+        boxed(mut dst,mut n,relative(c,0.0,0.75-k.to_f32()*0.5),half,0.23,0.36+k.to_f32()*0.38,0.43+k.to_f32()*0.38,MAT_SAND)
+        for j in 0..(half*1.4).ceil().to_u64()+1 { boxed(mut dst,mut n,relative(c,(j.to_f32()/(half*1.4).ceil()*2.0-1.0)*(half-0.15),0.75-k.to_f32()*0.5),0.05,0.2,0.0,0.36+k.to_f32()*0.38,MAT_STONE) }
+    }
+}
+// Table tennis on a base of concrete.
+priv fn ping_pong(mut dst:[f32],mut n:u64,c:Mark,green:bool) {
+    boxed(mut dst,mut n,c,1.37,0.76,0.70,0.77,if green { MAT_BOTTLE } else { MAT_STONE })
+    boxed(mut dst,mut n,c,0.02,0.80,0.77,0.92,MAT_ZINC)
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,k.to_f32()*1.5-0.75,0.0),0.12,0.45,0.0,0.70,MAT_STONE) }
+}
+// A bicycle that stands still: two wheels, frame, saddle and handlebar.
+priv fn standing_bicycle(mut dst:[f32],mut n:u64,c:Mark,paint:f32) {
+    for k in 0..2 {
+        let d = k.to_f32()*1.04-0.52
+        for j in 0..8 {
+            let a = j.to_f32()*0.7853982
+            let b = a+0.7853982
+            bar(mut dst,mut n,c,p(d+a.cos()*0.33,0.35+a.sin()*0.33,0.0),p(d+b.cos()*0.33,0.35+b.sin()*0.33,0.0),0.022,MAT_BLACK)
+        }
+    }
+    let at:[f32; 20] = [-0.52,0.35,-0.12,0.32, -0.12,0.32,-0.24,0.86, -0.12,0.32,0.36,0.82, -0.22,0.76,0.36,0.82, 0.52,0.35,0.34,1.0]
+    for k in 0..5 { bar(mut dst,mut n,c,p(at[k*4],at[k*4+1],0.0),p(at[k*4+2],at[k*4+3],0.0),0.022,paint) }
+    boxed(mut dst,mut n,relative(c,-0.26,0.0),0.13,0.06,0.88,0.93,MAT_BLACK)
+    bar(mut dst,mut n,c,p(0.32,1.0,-0.28),p(0.32,1.0,0.28),0.02,MAT_BLACK)
+}
+// Hoops side by side. About two of three hold a bicycle.
+priv fn bicycle_racks(mut dst:[f32],mut n:u64,c:Mark,count:u64) {
+    for k in 0..count {
+        let q = relative(c,k.to_f32()*0.72,0.0)
+        hoop(mut dst,mut n,q.x,q.z,-q.a.sin(),q.a.cos())
+        let pick = (q.x*3.7+q.z*1.9).sin()
+        if pick < -0.35 { continue }
+        let side = aside(relative(q,0.14,pick*0.12),1.0)
+        standing_bicycle(mut dst,mut n,side,[MAT_NAVY,MAT_ZINC,MAT_RED,MAT_BOTTLE,MAT_DARK,MAT_TEAL][k%6])
+    }
+}
+// The clock on its turquoise post beside the bus stops: four white faces above a box for posters.
+priv fn clock_post(mut dst:[f32],mut n:u64,c:Mark) {
+    boxed(mut dst,mut n,c,0.13,0.13,0.0,3.0,MAT_TEAL)
+    boxed(mut dst,mut n,c,0.55,0.55,2.9,4.1,MAT_TEAL)
+    boxed(mut dst,mut n,c,0.42,0.56,3.05,3.95,MAT_IVORY)
+    boxed(mut dst,mut n,c,0.56,0.42,3.05,3.95,MAT_IVORY)
+    boxed(mut dst,mut n,c,0.56,0.56,4.25,5.2,MAT_IVORY)
+    boxed(mut dst,mut n,c,0.6,0.6,4.12,4.27,MAT_TEAL)
+    boxed(mut dst,mut n,c,0.6,0.6,5.18,5.3,MAT_TEAL)
+    for k in 0..4 {
+        let q = face_to(c,c.a+k.to_f32()*1.5707963)
+        for j in 0..12 {
+            let a = j.to_f32()*0.5235988
+            bar(mut dst,mut n,q,p(a.sin()*0.36,4.72+a.cos()*0.36,0.58),p(a.sin()*0.42,4.72+a.cos()*0.42,0.58),0.012,MAT_BLACK)
+        }
+        // Ten past ten.
+        bar(mut dst,mut n,q,p(0.0,4.72,0.585),p(-0.2,4.85,0.585),0.018,MAT_BLACK)
+        bar(mut dst,mut n,q,p(0.0,4.72,0.585),p(0.3,4.89,0.585),0.013,MAT_BLACK)
+    }
+}
+// Wide steps in front of an entrance with a rail at both ends.
+priv fn entrance_steps(mut dst:[f32],mut n:u64,c:Mark,half:f32,rise:f32,deep:f32) {
+    boxed(mut dst,mut n,relative(c,0.0,deep*0.5),half,deep*0.5,-0.4,rise,MAT_STONE)
+    let count = (rise/0.16).ceil().max(1.0)
+    for k in 0..count.to_u64() { boxed(mut dst,mut n,relative(c,0.0,deep+(k.to_f32()+0.5)*0.34),half,0.17,-0.4,rise-(k.to_f32()+1.0)*rise/count,MAT_STONE) }
+    for k in 0..3 {
+        let d = (k.to_f32()-1.0)*(half-0.1)
+        let foot = deep+count*0.34
+        bar(mut dst,mut n,c,p(d,rise+0.9,deep),p(d,0.9,foot),0.025,MAT_ZINC)
+        for j in 0..2 { bar(mut dst,mut n,c,p(d,if j == 0 { rise } else { 0.0 },if j == 0 { deep } else { foot }),p(d,if j == 0 { rise+0.9 } else { 0.9 },if j == 0 { deep } else { foot }),0.022,MAT_ZINC) }
+    }
+}
+// Posts in pairs below the beam of a covered walk, and the boards of its ceiling.
+priv fn covered_walk(mut dst:[f32],mut n:u64,c:Mark,half:f32,wide:f32,top:f32) {
+    let bays = (half*2.0/4.6+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 {
+        for j in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()/bays*2.0-1.0)*(half-0.5),(j.to_f32()*2.0-1.0)*(wide-0.25)),0.14,0.2,-0.4,top,MAT_STONE) }
+    }
+    boxed(mut dst,mut n,c,half,wide,top-0.06,top,MAT_STONE)
+}
+
+// An entrance below the upper floor: a front of glass that stands back, posts, side walls and a ceiling. The wall in front of it is cut
+// away by opened() in city.frag. style 0: blue frames and yellow doors of the schools, 1: the pool.
+priv fn recess(mut dst:[f32],mut n:u64,c:Mark,half:f32,deep:f32,style:u64) {
+    let pool = style == 1
+    let high:f32 = if pool { 3.7 } else { 3.2 }
+    let back = relative(c,0.0,-deep)
+    boxed(mut dst,mut n,relative(c,0.0,-deep*0.5),half,deep*0.5,-0.1,0.03,MAT_STONE)
+    boxed(mut dst,mut n,relative(c,0.0,-deep*0.5),half,deep*0.5,high,high+0.05,MAT_PLASTER)
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*half,-deep*0.5),0.04,deep*0.5,0.0,high,if pool { MAT_SHEET_METAL } else { MAT_STONE }) }
+    if pool {
+        glazing(mut dst,mut n,back,-half,half,high,0.6,MAT_DARK)
+        return
+    }
+    boxed(mut dst,mut n,back,half,0.02,0.1,high,MAT_GLASS)
+    let panes = (half*2.0/1.15+0.5).floor()
+    for k in 0..panes.to_u64()+1 { boxed(mut dst,mut n,relative(back,(k.to_f32()/panes*2.0-1.0)*half,0.04),0.05,0.05,0.0,high,MAT_NAVY) }
+    for k in 0..3 { boxed(mut dst,mut n,relative(back,0.0,0.04),half,0.05,[0.0f32,2.3,3.05][k],[0.5f32,2.42,3.2][k],MAT_NAVY) }
+    // Two yellow doors with a window each.
+    for k in 0..2 {
+        let door = relative(back,half*0.55+k.to_f32()*1.1,0.1)
+        boxed(mut dst,mut n,door,0.52,0.03,0.0,2.25,MAT_YELLOW)
+        boxed(mut dst,mut n,relative(door,0.0,0.03),0.2,0.012,1.0,1.9,MAT_BLACK)
+    }
+    let bays = (half*2.0/4.6+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 { boxed(mut dst,mut n,relative(c,(k.to_f32()/bays*2.0-1.0)*(half-0.2),-0.25),0.15,0.18,-0.2,high,MAT_STONE) }
+    for k in 0..bays.to_u64() { boxed(mut dst,mut n,relative(c,((k.to_f32()+0.5)/bays*2.0-1.0)*half,-deep*0.5),0.5,0.09,high-0.05,high,MAT_LAMP) }
+}
+
+fn school_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,a:f32,b:f32,d:f32) {
+    if kind == KIT_ARCADE { arcade(mut dst,mut n,c,a,b) }
+    if kind == KIT_VISOR { visor(mut dst,mut n,c,a,b,d) }
+    if kind == KIT_STAIR { stair(mut dst,mut n,c,a.to_u64(),b) }
+    if kind == KIT_PLATFORM { platform(mut dst,mut n,c,a,b) }
+    if kind == KIT_SEATS { seats(mut dst,mut n,c,a) }
+    if kind == KIT_TABLE { ping_pong(mut dst,mut n,c,a > 0.5) }
+    if kind == KIT_RACKS { bicycle_racks(mut dst,mut n,c,a.to_u64()) }
+    if kind == KIT_CLOCK { clock_post(mut dst,mut n,c) }
+    if kind == KIT_TUBE { ring(mut dst,mut n,c.x,c.z,-0.3,b,a,a,MAT_ZINC) }
+    if kind == KIT_STEPS { entrance_steps(mut dst,mut n,c,a,b,d) }
+    if kind == KIT_RECESS { recess(mut dst,mut n,c,a,b,d.to_u64()) }
+    if kind == KIT_WALK { covered_walk(mut dst,mut n,c,a,b,d) }
+}
+test "a rack holds bicycles and nothing hangs below the ground" {
+    let dst = [0.0f32; 60000]
+    let n:u64 = 0
+    bicycle_racks(mut dst,mut n,mark(10.0,20.0,0.3),6)
+    assert n > 600
+    for k in 0..n/5 { assert dst[k*5+1] > -0.01 && dst[k*5+1] < 1.1 }
+}

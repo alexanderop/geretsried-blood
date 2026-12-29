@@ -5,7 +5,7 @@ import {dodged,names,outside,solid} from './survey.mjs'
 import {PERSON} from './paths.mjs'
 import {PERIOD,numberOf,pace} from './timetable.mjs'
 import {planPassenger} from './people.mjs'
-import {SHOPPER} from './tuning.mjs'
+import {PASSENGER} from './tuning.mjs'
 
 // ---- When and where the buses stand ----
 // The doors begin to open when the bus has stood for OPENS seconds, and are closed again before it leaves. A passenger inside is
@@ -77,8 +77,8 @@ function passenger(call,then,order,attempt,{walks,near,random,taken,ways}){
   const [a,b]=spot, speed=way.limits[0][1](), out=rounded([...[[REAR+1.3,0],[REAR,.35],[REAR,1.9]].map(call.at),way.line.at(2)],1.2), back=[[a,b+.5],[a,b]].map(then.at)
   const first=new Line(out)
   const before=first.length-2
-  const off=made([...out,...way.line.part(2,way.line.length-1.5).slice(1),...back],{...SHOPPER,boards:call.bus},speed,{halt:true,spots:way.spots.map(s=>({...s,line:s.line+before,exit:s.exit+before}))})
-  const on=made(rounded([[a,b],[FRONT,Math.min(b,2.2)],[FRONT,.45],[FRONT-1.3,0]],.8).map(then.at),{...SHOPPER,boards:then.bus},1.25)
+  const off=made([...out,...way.line.part(2,way.line.length-1.5).slice(1),...back],{...PASSENGER,boards:call.bus},speed,{halt:true,spots:way.spots.map(s=>({...s,line:s.line+before,exit:s.exit+before}))})
+  const on=made(rounded([[a,b],[FRONT,Math.min(b,2.2)],[FRONT,.45],[FRONT-1.3,0]],.8).map(then.at),{...PASSENGER,boards:then.bus},1.25)
   // Clear of everything that stands there, from door to door.
   if(!free(off.line.part(2.2,off.line.length)) || !free(on.line.part(0,on.line.length-1.8))) return null
   // One after the other through the doors. Whoever stands farther away sets off earlier.

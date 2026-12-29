@@ -350,6 +350,245 @@ Wall facade(int style,float w,float y,vec2 flank,vec3 n){
     }
     return o;
 }
+// ---- Schools ----
+// Where the real front stands back the survey has a closed wall. engine/schools.blood builds what is behind it: the covered walk of the
+// Mittelschule, the hall below its upper floor and the entrance of the pool. From afar the wall stays.
+bool opened(int id){
+    if(id!=MAT_SECTION && (id!=MAT_BUILDING || along==vec2(0.)) || pos.y>3.7 || shrunk.x>2.5) return false;
+    vec2 from=pos.xz-vec2(590.,650.), at=vec2(dot(from,vec2(.9567,-.2910)),dot(from,vec2(.2910,.9567)));
+    return at.x>30.4 && at.x<35.2 && at.y>128.7 && at.y<147.6 && pos.y<3.35 || at.x>15. && at.x<34.4 && at.y>147.6 && at.y<151.2 && pos.y<3.2
+        || at.x>114.2 && at.x<121.6 && at.y>189.5 && at.y<190.6;
+}
+const vec2 CAMPUS=vec2(590.,650.), EASTWARD=vec2(.9567,-.2910);
+const vec3 BLUE_FRAME=vec3(.15,.235,.36), CONCRETE=vec3(.60,.595,.57);
+// Class rooms are dark after school, but for a caretaker here and there.
+vec3 lesson(vec2 cell){return mode==0?vec3(0.):vec3(1.,.86,.62)*step(mode==2?.955:.88,noise(cell+17.))*.42;}
+// Panes in a row: q from the lower left corner of one, size of it, bar half as wide as its frame.
+void glaze(inout Wall o,vec2 q,vec2 size,float bar,vec3 frame,vec2 cell){
+    bool rim=min(min(q.x,size.x-q.x),min(q.y,size.y-q.y))<bar;
+    o.base=rim?frame:mix(vec3(.125,.145,.15),mix(vec3(.21,.235,.225),vec3(.33,.385,.42),noise(cell+8.)),smoothstep(.1,.9,q.y/size.y+.5*noise(cell+2.)-.25));
+    o.gloss=rim?.3:1.;o.f0=rim?.04:.09;o.glow=rim?vec3(0.):lesson(cell);
+}
+// Storeys with a ribbon of windows between closed bands. tint 0: grey slabs and coloured posts, as renovated since 2020.
+// 1: pale concrete and blue frames of 1972. 3: white plaster and grey frames, the class rooms at the forest. 2: white plaster with single reddish windows, the side of the new wing to the garden.
+void ribbon(inout Wall o,vec2 at,float storey,float storeys,int tint,vec2 flank){
+    float level=floor(at.y/storey), y=at.y-level*storey, bay=tint==2?3.3:7.2, x=mod(at.x,bay);
+    vec3 panel=tint==0?vec3(.43,.44,.45):tint==1?vec3(.72,.715,.69):tint==3?vec3(.82,.825,.82):vec3(.86,.86,.84);
+    vec2 joint=smoothstep(vec2(0.),fwidth(at)+.018,vec2(mod(at.x,tint==0?1.8:3.6),mod(at.y+.1,tint==0?.295:storey)));
+    o.base=panel*(.86+.14*relief(at/2.7,3).x)*(.80+.20*joint.x*joint.y);
+    if(tint==0) o.base*=.94+.10*noise(vec2(floor(at.x/1.8),floor((at.y+.1)/.295)));
+    if(at.y<.45) o.base=CONCRETE*.7;
+    float side=tint==2?.75:tint==0?.42:.10, sill=tint==0?.98:.95, head=tint==2?2.4:2.92;
+    if(level<storeys && x>side && x<bay-side && y>sill && y<head){
+        float count=tint==2?2.:tint==0?6.:4., wide=(bay-2.*side)/count, k=floor((x-side)/wide);
+        vec2 cell=vec2(floor(at.x/bay)*7.+k,level), q=vec2(x-side-k*wide,y-sill), size=vec2(wide,head-sill);
+        float pick=noise(cell+5.);
+        vec3 post=tint==1?BLUE_FRAME:tint==3?vec3(.36,.38,.40):pick<.4?vec3(.80,.34,.06):pick<.72?vec3(.84,.61,.10):vec3(.58,.10,.06);
+        glaze(o,q,size,tint==2?.09:tint==1?.075:.055,tint==2?vec3(.50,.16,.07):post,cell);
+        // Every second pane opens, in a grey frame of its own. The upper light stays shut.
+        if(tint!=2 && mod(k,2.)<1. && q.y<size.y-.42){
+            vec2 leaf=min(q-.07,vec2(size.x-.07,size.y-.42)-q);
+            if(min(leaf.x,leaf.y)<.075){o.base=tint==1?BLUE_FRAME*1.3:vec3(.27,.28,.29);o.gloss=.3;o.glow=vec3(0.);}
+        }
+        // Outer blinds, let down by the room.
+        float room_=noise(vec2(floor(at.x/bay),level)+31.), down=head-(head-sill)*(room_>.62?(room_-.62)*2.4:0.);
+        if(y>down && tint!=2){o.base=vec3(.52,.53,.53)*(.70+.30*smoothstep(.1,.4,fract(y*13.)));o.gloss=.15;o.glow*=.2;}
+        o.hollow=.72+.28*smoothstep(0.,.25,head-y);
+    }
+    if(level<storeys && x>side && x<bay-side && abs(y-sill+.03)<.035) o.base=vec3(.62,.63,.64);
+}
+// A wall of glass between slim posts: stairs and corridors.
+void curtain(inout Wall o,vec2 at,vec2 grid,vec3 frame){
+    vec2 cell=floor(at/grid);
+    glaze(o,at-cell*grid,grid,.045,frame,cell);
+    o.glow=mode==0||o.gloss<.9?vec3(0.):vec3(.95,.84,.62)*(mode==2?.10:.06)*(.5+.8*noise(cell+4.));
+}
+// Painted boards of the pupils. Free shapes, none of the pictures there.
+vec3 mural(vec2 q,float kind){
+    vec2 p=q*vec2(.75,.95)+vec2(kind*9.,0.);
+    float blob=soft(p*1.5)+.10*soft(p*4.1), wave=q.y+.38*sin(q.x*1.7+kind*2.)+.17*sin(q.x*4.3-kind), step_=floor(blob*3.6), pick=noise(vec2(step_,kind));
+    vec3 cool=mix(mix(vec3(.14,.36,.55),vec3(.20,.52,.30),pick),vec3(.60,.72,.28),step(.72,pick)), warm=mix(mix(vec3(.80,.42,.20),vec3(.46,.28,.55),pick),vec3(.90,.72,.55),step(.7,pick));
+    vec3 c=mix(mod(kind,2.)<1.?cool:warm,mod(kind,2.)<1.?vec3(.84,.60,.48):vec3(.35,.50,.62),smoothstep(.0,.04,wave-1.35));
+    return mix(c,vec3(.12,.13,.16),smoothstep(.05,.02,min(fract(blob*3.6),1.-fract(blob*3.6)))*.75);
+}
+// The court of the two schools: glass behind posts, red concrete slabs, grey gables with a small window box each.
+void court(inout Wall o,vec2 at,vec2 flank,bool gable,float art){
+    vec2 q=at-flank*(at.y<3.2?1.1:0.);
+    if(at.y<3.05){
+        float k=floor(q.x/1.72);
+        glaze(o,vec2(q.x-k*1.72,clamp(q.y,0.,3.05)),vec2(1.72,3.05),.07,BLUE_FRAME,vec2(k,1.));
+        if(abs(q.y-2.15)<.05 || q.y<.5 && mod(k,5.)>1.){o.base=BLUE_FRAME;o.gloss=.3;}
+        // The canopy already throws its shadow on it.
+        o.base*=1.7;o.hollow=.95;
+    }else if(at.y<3.65) o.base=CONCRETE*.62;
+    else if(at.y<6.75){
+        vec2 slab=smoothstep(vec2(0.),fwidth(at)+.02,vec2(mod(at.x,2.45),at.y-3.65));
+        o.base=vec3(.60,.445,.385)*(.84+.18*relief(at/2.1,0).x)*(.75+.25*slab.x);
+        if(!gable && at.y>4.45 && at.y<6.1){
+            float k=floor(at.x/1.55);
+            glaze(o,vec2(at.x-k*1.55,at.y-4.45),vec2(1.55,1.65),.08,BLUE_FRAME,vec2(k,2.));
+        }
+        if(art>=0. && at.y>4.2 && at.y<6.35) o.base=mix(mural(vec2(at.x,at.y-4.2),art),vec3(.45,.45,.43),.22);
+    }else{
+        float rain=soft(vec2(at.x*3.1,at.y*.22));
+        o.base=CONCRETE*(1.02+.12*relief(at/2.3,3).x)*(.86+.16*rain);
+        if(gable && abs(mod(at.x,6.6)-3.3)<.42 && abs(at.y-7.35)<.32) glaze(o,vec2(abs(mod(at.x,6.6)-3.3),at.y-7.03),vec2(.42,.64),.07,vec3(.12),vec2(3.));
+    }
+}
+void hall_(inout Wall o,vec2 at,bool fresh){
+    // Pale slabs, a downpipe on every axis and a strip of light below the roof.
+    vec2 joint=smoothstep(vec2(0.),fwidth(at)+.018,vec2(mod(at.x,3.45),mod(at.y,1.32)));
+    o.base=(fresh?vec3(.60,.61,.61):vec3(.71,.71,.685))*(.88+.12*relief(at/2.7,3).x)*(.84+.16*joint.x*joint.y);
+    float top=fresh?4.1:6.2, high=fresh?1.15:1.35;
+    if(at.y>top && at.y<top+high){float k=floor(at.x/1.72);glaze(o,vec2(at.x-k*1.72,at.y-top),vec2(1.72,high),.055,vec3(.33,.35,.36),vec2(floor(at.x/6.9),9.));}
+    if(abs(mod(at.x,6.9)-.3)<.06){o.base=vec3(.40,.41,.42);o.gloss=.3;o.glow=vec3(0.);}
+    if(at.y<.35) o.base=CONCRETE*.65;
+}
+void stifter(inout Wall o,vec2 at,vec2 side,vec2 flank){
+    // Mittelschule: glass below, a jutting storey of concrete and blue windows, corrugated sheets on top.
+    float pair=mod(at.x,4.6);
+    if(at.y>7.55){
+        o.base=vec3(.52,.52,.505)*(.74+.26*smoothstep(-.6,.6,sin(at.y*42.)));
+        if(at.y>8.35 && at.y<10.35 && pair>.9 && pair<3.7) glaze(o,vec2(mod(pair-.9,1.4),at.y-8.35),vec2(1.4,2.),.075,vec3(.52,.48,.27),vec2(floor(at.x/4.6),3.));
+    }else if(at.y>3.3){
+        o.base=vec3(.66,.655,.63)*(.86+.14*relief(at/2.4,3).x)*(.82+.18*smoothstep(0.,fwidth(at.x)+.02,mod(at.x,2.3)));
+        if(at.y>4.55 && at.y<6.55){
+            float k=floor(at.x/1.15);
+            glaze(o,vec2(at.x-k*1.15,at.y-4.55),vec2(1.15,2.),mod(k,2.)<1.?.075:.10,BLUE_FRAME*1.5,vec2(floor(at.x/9.2),2.));
+            if(abs(at.y-5.95)<.05){o.base=BLUE_FRAME*1.5;o.glow=vec3(0.);}
+        }
+    }else{
+        vec2 q=at-flank*.5;
+        float k=floor(q.x/2.3);
+        glaze(o,vec2(q.x-k*2.3,at.y),vec2(2.3,3.3),.07,BLUE_FRAME*1.4,vec2(floor(at.x/9.2),1.));
+        if(at.y<.95) o.base=vec3(.70,.70,.68)*(at.y<.1 || mod(q.x,2.3)<.08?.5:1.);
+        if(abs(at.y-2.4)<.05) o.base=BLUE_FRAME*1.4;
+        if(mod(at.x,4.6)<.32) o.base=CONCRETE;
+        o.hollow=.75;
+    }
+}
+void stripes(inout Wall o,vec2 at,bool roof,bool plain){
+    // The pool: pale slabs below, slate ones above, crossed by thin lines of orange, white and grey.
+    vec2 slab=vec2(3.,.76), joint=smoothstep(vec2(0.),fwidth(at)+.012,mod(at,slab));
+    o.base=(roof?vec3(.27,.285,.325):vec3(.63,.65,.63))*(.93+.07*noise(floor(at/slab)))*(.72+.28*joint.x*joint.y);
+    o.gloss=roof?.4:.25;
+    float row=floor(at.y/.76), run=floor(at.x/7.5+noise(vec2(row,4.))), pick=noise(vec2(run,row)+.5);
+    if(!plain && pick>.60 && abs(mod(at.y,.76)-.38)<.055 && fract(at.x/7.5+noise(vec2(row,4.)))<.25+pick*.7) o.base=pick>.80?vec3(.80,.53,.09):roof?vec3(.75):vec3(.17,.18,.20);
+}
+Wall school(int kind,vec2 at,float y,vec2 side,vec2 flank,float along_){
+    Wall o=Wall(vec3(.8),vec3(0.),0.,.04,1.);
+    bool lengthways=abs(side.y)>abs(side.x);
+    float w=lengthways?at.x:at.y;
+    vec2 q=vec2(w,y);
+    if(kind==0){
+        bool garden=lengthways && side.y>0.;
+        if(at.x> -36.5 && at.x<31. && at.y> -27. && at.y<12. && !(garden && at.y< -20.) && !(at.x>1. && (side.x>0. || at.y<5.)) && !(at.x< -34. && side.x<0.)){
+            // Gables and the flat bays between them, as the survey and the photo have them.
+            bool west=side.x>.5;
+            bool gable=west?at.y< -17. || at.y> -12. && at.y<1.9:at.x> -20. && at.x< -4.8 || at.x>1. && at.x<15.8;
+            float art=!gable?-1.:west?(at.y> -24.3 && at.y< -17.9?2.:at.y> -11. && at.y< -5.6?1.:-1.):lengthways && at.x> -19.4 && at.x< -13.2?3.:lengthways && at.x> -10.6 && at.x< -5.4?0.:-1.;
+            court(o,q,flank,gable,at.x>0.&&!lengthways?-1.:art);
+        }
+        else if(at.y< -70. && at.x< -45.) ribbon(o,q+vec2(0.,.75),3.62,3.,garden?2:0,flank);
+        else if(garden && at.y< -20. && at.y> -27.) ribbon(o,q,3.5,2.,1,flank);
+        // Bridges and stairs of glass between the wings.
+        else if(at.x> -61. && at.x< -51.2 && at.y> -54. && at.y<16.5 && lengthways || !lengthways && at.y>25.6 && at.y<36.) ribbon(o,q,3.5,2.,3,flank);
+        // The gable towards the street has no windows.
+        else if(at.x>31. && at.y>36.) o.base=vec3(.84,.845,.84)*(.86+.14*relief(q/2.7,3).x);
+        // Saw-tooth roofs seen from behind: concrete below slanting glass.
+        else if(at.x> -46. && at.x<23. && at.y> -26. && at.y<20. && y>6.6){
+            o.base=CONCRETE*(1.02+.12*relief(q/2.3,3).x)*(.86+.16*soft(vec2(w*3.1,y*.22)));
+            if(!lengthways && y>7.7){float k=floor(w/1.3);glaze(o,vec2(w-k*1.3,y-7.7),vec2(1.3,9.),.07,vec3(.45,.47,.48),vec2(k,5.));}
+        }
+        else ribbon(o,q,3.52,3.,at.x< -83. || at.x< -51. && at.y>24. && at.y<62.5 && !(at.x> -61.2 && lengthways)?3:0,flank);
+    }
+    else if(kind==1) hall_(o,q,at.y< -88.);
+    else if(kind==2){
+        if(at.x>29.&&at.y<129.){
+            // Its sports hall: blue glass between posts, a white band, dark slats below the wide roof.
+            o.base=vec3(.74,.74,.72)*(.88+.12*relief(q/2.7,3).x)*(.86+.14*smoothstep(0.,fwidth(w)+.02,mod(w,2.4)));
+            float k=floor(w/1.2);
+            if(y<4.3 && y>.5 && (at.x>40. || y<2.6)){glaze(o,vec2(w-k*1.2,mod(y-.5,1.27)),vec2(1.2,1.27),.05,BLUE_FRAME*1.4,vec2(floor(w/7.2),1.));}
+            if(mod(w,4.8)<.35) o.base=CONCRETE;
+            if(y>6.7) o.base=vec3(.10,.105,.11)*(.6+.4*step(.3,fract(w*3.)));
+        }
+        else if(at.x> -11. && at.x<3. && at.y<140.){
+            // Low wing with tall blue windows above white boards.
+            o.base=vec3(.66,.655,.63)*(.86+.14*relief(q/2.4,3).x);
+            float x=mod(w,2.3);
+            if(y<3.6 && x>.16){
+                if(y>1.) glaze(o,vec2(mod(x-.16,1.07),y-1.),vec2(1.07,2.6),.075,BLUE_FRAME*2.,vec2(floor(w/2.3),1.));
+                else o.base=vec3(.78,.78,.76)*(abs(mod(x-.16,1.07)-.53)>.46||y<.12?.55:1.);
+            }else if(y<3.6) o.base=BLUE_FRAME*1.6;
+            if(y>5.2 && y<6.7){float k=floor(w/1.4);glaze(o,vec2(w-k*1.4,y-5.2),vec2(1.4,1.5),.07,BLUE_FRAME*1.6,vec2(k,4.));}
+        }
+        // Round stair towers of metal and glass at both ends.
+        else if(at.x<-46.||at.x> -29.8 && at.x< -25.6 && at.y>156.) curtain(o,q,vec2(1.2,2.2),vec3(.50,.52,.53));
+        else stifter(o,q,side,flank);
+    }
+    else if(at.x>52.6 && at.y>189.){
+        // Pool.
+        stripes(o,vec2(along_,y),y>5.42,at.x>111. && y>3.9 && y<5.42);
+        bool corner=at.x>113. && abs(side.x)<.97;
+        if(corner && y>.35 && y<3.75 && (side.y<-.5?at.x>113.6:at.y<205.)) curtain(o,vec2(along_,y+2.),vec2(1.7,5.8),vec3(.07,.075,.08));
+        else if(side.y< -.9 && y>1.55 && y<2.95 && mod(at.x,14.)<5.6 && at.x>66. && at.x<112.) glaze(o,vec2(mod(at.x,2.8),y-1.55),vec2(2.8,1.4),.06,vec3(.06),vec2(1.));
+        else if(side.y>.8 && at.x>72. && at.x<122. && y>.3 && y<5.1) curtain(o,q,vec2(2.4,4.8),vec3(.40,.42,.43));
+        // Lit until ten: warm in the hall with the desk, cool above the water.
+        if(o.glow!=vec3(0.)) o.glow=(corner?vec3(.95,.80,.55):vec3(.62,.80,.82))*(mode==1?.34:.10)*(.45+.55*smoothstep(0.,3.4,y));
+    }
+    else if(at.x>78. && at.y<112. && at.y>80.){
+        // Heating plant: larch boards above raw concrete.
+        float board=y*7.;
+        bool tower_=at.x>91. && at.y<98.;
+        o.base=y>3.3 || tower_?mix(vec3(.38,.225,.13),vec3(.56,.36,.21),noise(vec2(floor(board),floor(along_/3.1))))*(.6+.4*smoothstep(.05,.2,fract(board))):vec3(.58,.58,.56)*(.82+.18*relief(vec2(along_,y)/2.4,3).x);
+    }
+    else if(at.x>51.5 && at.y>140.){
+        // Car park: bands of slate slabs with dark gaps, some of them yellow, and stairs behind glass.
+        bool stairs=y>9.2 || lengthways==false && (at.x>100.?at.y>157.8 && at.y<166.:at.y>158.5 && at.y<165.3);
+        if(stairs){curtain(o,q,vec2(1.9,2.75),vec3(.62,.63,.62));o.base=mix(o.base,vec3(.50,.54,.54),.5);}
+        else{
+            float level=mod(y+.25,2.85), band=floor(y/.71), run=floor(w/3.6);
+            bool gap=level>1.55 && level<2.35;
+            o.base=gap?vec3(.085,.09,.095):noise(vec2(run,band)+3.)>.93?vec3(.82,.52,.08):vec3(.41,.425,.44);
+            if(!gap) o.base*=.7+.3*smoothstep(.03,.08,mod(y,.71));
+            if(gap && mode!=0) o.glow=vec3(.9,.9,.8)*(.03+.09*noise(vec2(floor(w/2.4),floor(y/2.85))));
+        }
+    }
+    // The shed with the bins, of grey slats.
+    else if(at.x>52. && at.y>40.) o.base=vec3(.37,.385,.40)*(.66+.34*smoothstep(.06,.2,fract(y*5.)));
+    else if(at.y> -36. && at.y< -16.){
+        // Class rooms in containers: corrugated grey sheets, white windows, two storeys.
+        o.base=vec3(.45,.46,.47)*(.72+.28*smoothstep(-.5,.5,sin(y*33.)));
+        float x=mod(w,4.6), level=mod(y,3.9);
+        if(x>1. && x<3.5 && level>1.15 && level<2.9) glaze(o,vec2(mod(x-1.,1.25),level-1.15),vec2(1.25,1.75),.08,vec3(.80),vec2(floor(w/4.6),floor(y/3.9)));
+    }
+    else{
+        // Canteen: dark red boards with groups of white windows.
+        o.base=vec3(.36,.145,.14)*(.70+.30*smoothstep(.02,.12,fract(w*3.6)))*(.88+.14*relief(q/2.7,3).x);
+        float x=mod(w-1.,5.4);
+        if(x>.55 && x<4.75 && y>1.7 && y<4.7) glaze(o,vec2(mod(x-.55,1.05),y-1.7),vec2(1.05,3.),.08,vec3(.78),vec2(floor(w/5.4),1.));
+        if(y>6.4) o.base=vec3(.42,.43,.44);
+    }
+    return o;
+}
+// A wall of the campus as seen from v, with the mean of four samples from far away.
+Wall campus_wall(int kind,float y,vec3 n,vec3 v){
+    vec2 across=vec2(-EASTWARD.y,EASTWARD.x), from=pos.xz-CAMPUS, at=vec2(dot(from,EASTWARD),dot(from,across)), side=vec2(dot(n.xz,EASTWARD),dot(n.xz,across));
+    vec2 way=abs(side.y)>.97?EASTWARD:abs(side.x)>.97?across:vec2(-n.z,n.x);
+    // Inside the wall, so that a corner never belongs to the wrong side.
+    at-=side*.05;
+    vec2 flank=vec2(dot(v.xz,way),v.y)/max(dot(v,n),.16);
+    float run=dot(from,way);
+    Wall w=school(kind,at,y,side,flank,run);
+    float wide=max(length(fwidth(at)),fwidth(y));
+    if(wide>.10) for(int k=0;k<3;k++){
+        vec2 to=vec2(k==1?0.:.5,k==0?0.:.5)*vec2(length(vec2(dFdx(run),dFdy(run))),fwidth(y));
+        Wall more=school(kind,at+vec2(dot(way,EASTWARD),dot(way,across))*to.x,y+to.y,side,flank,run+to.x);
+        float part=1./float(k+2);
+        w.base=mix(w.base,more.base,part);w.glow=mix(w.glow,more.glow,part);w.gloss=mix(w.gloss,more.gloss,part);w.hollow=mix(w.hollow,more.hollow,part);
+    }
+    return w;
+}
 // The photo of the Loisach-Isar canal south of Gelting, where it was full.
 const vec3 DEEP=vec3(.25,.295,.23);
 void main(){
@@ -357,6 +596,7 @@ void main(){
     int id=int(material);
     // Ground and houses already end exactly at the border of the tile. Cutting them again would leave
     // a dark line there, because a pixel can lie a little outside the triangle it belongs to.
+    if(opened(id)) discard;
     bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
     if(!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) discard;
     // These have holes that only the full shader knows.
@@ -401,6 +641,9 @@ void main(){
     aerial=mix(aerial,aerial*vec3(2.1,1.85,1.65)+vec3(.09,.085,.065),dim);
     float grain=noise(floor(pos.xz*12.));
     bool hall=seed>.99;
+    // Schools share four numbers above the houses, see SCHOOLS in survey/facades.py.
+    int school_=int(floor(seed*1024.))-984;
+    if(school_>3) school_=-1;
     vec2 front=pos.xz-vec2(18.6,10.3);
     float side=dot(front,vec2(.857,.515));
     float u=dot(front,vec2(.515,-.857));
@@ -509,6 +752,20 @@ void main(){
             }
             if(seed>.98 && seed<.99) base=vec3(.50,.385,.31)*(.78+.22*smoothstep(.04,.12,abs(fract(dot(pos.xz,vec2(.504,.864))/.5)-.5)));
             if(seed>.95 && seed<.96) base=vec3(.60,.60,.585)*(.72+.32*relief(pos.xz/3.,4).x);
+            if(school_>=0){
+                // Sheet metal and gravel, as the photo has them. Walls that lean count as roofs in the survey.
+                base=mix(aerial,vec3(dot(aerial,vec3(.33))),.6);
+                // The photo has moss and the shade of trees on them.
+                base.g=min(base.g,(base.r+base.b)*.5+.01);
+                base=mix(base,vec3(.56,.57,.58),smoothstep(.0,.05,aerial.g-aerial.b)*smoothstep(.50,.30,aerial.g)*.8)*(.80+.22*relief(pos.xz/3.,4).x);
+                n=pitch>.12?normalize(cross(toRight,toTop)):n;if(dot(n,v)<0.) n=-n;
+                if(pitch>.03 && n.y>.6){
+                    vec2 fall=abs(dot(n.xz,EASTWARD))>abs(dot(n.xz,vec2(-EASTWARD.y,EASTWARD.x)))?vec2(-EASTWARD.y,EASTWARD.x):EASTWARD;
+                    float rib=dot(pos.xz,fall)/.55, fine=fwidth(rib);
+                    base*=mix(.86+.14*smoothstep(.05,.13,abs(fract(rib)-.5)),.98,smoothstep(.15,.6,fine));gloss=.25;
+                }
+                if(n.y<.6){Wall w=campus_wall(school_,max(pos.y,0.),normalize(vec3(n.x,0.,n.z)),v);base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;}
+            }
             if(hall) base=mix(vec3(.40,.235,.185),vec3(.21,.23,.27),step(12.81,pos.y)*step(13.,pos.x))*tiles;
         }else{
             // Below its floor a house on a slope shows a plain foundation.
@@ -640,6 +897,7 @@ void main(){
                 if(mode!=0) glow=mix(glow,vec3(1.,.72,.38)*(shop?.22:.05),melt);
             }
             if(!hall && seed>.70) mask=0.;
+            if(school_>=0){Wall w=campus_wall(school_,up,n,v);base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
             if(seed>.93 && seed<.96){
                 // Ice rink: white plaster above the terrace, grey below it and on the wing with the changing rooms.
                 bool low=seed>.95 || pos.y<2.38;
@@ -814,7 +1072,7 @@ void main(){
             if(id==MAT_PITCH) base=mix(base,vec3(.40,.37,.24)*(.6+.4*turf.x),.35*smoothstep(.66,.95,.7*soft(pos.xz*.22+31.)+.3*soft(pos.xz*2.7)));
             n=normalize(vec3(turf.y*.5,1.,-turf.z*.5));
         }
-        else if(id==MAT_CLAY) base=vec3(.60,.375,.255)*(.80+.18*fine.x)*(.90+.2*soft(pos.xz*.7));
+        else if(id==MAT_CLAY) base=vec3(.53,.345,.25)*(.88+.10*fine.x)*(.97+.05*soft(pos.xz*.16+7.)*relief(pos.zx/6.7,1).x);
         else if(id==MAT_COURT) base=vec3(.29,.41,.27)*(.84+.16*fine.x+.08*(speck-.5)*near);
         else{
             // Raked sand.
@@ -914,7 +1172,8 @@ void main(){
     }
     else if(id==MAT_PAVERS){
         // Grey concrete blocks of 10 by 20 cm, laid along the rows of cars.
-        float turn=turned(pos.xz);
+        bool yard=pos.x<1000.;
+        float turn=yard?-.2953:turned(pos.xz);
         vec2 at=vec2(dot(pos.xz,vec2(cos(turn),sin(turn))),dot(pos.xz,vec2(-sin(turn),cos(turn)))), grid=at/vec2(.2,.1);
         grid.x+=.5*mod(floor(grid.y),2.);
         vec2 gap=smoothstep(vec2(0.),fwidth(grid)+vec2(.05,.09),fract(grid));
@@ -923,6 +1182,8 @@ void main(){
         // Oil and tyres.
         base*=1.-.16*smoothstep(.62,.86,soft(at*.62+31.));
         n=normalize(vec3(relief(at/2.3,4).y*.2,1.,-relief(at/2.3,4).z*.2));
+        // School yards: slabs of washed concrete, warm and evenly worn.
+        if(yard) base=mix(slabs(at,near,n),vec3(.50,.49,.47),.5)*(pos.z>790.?vec3(.92,.95,1.):vec3(1.07,1.02,.93))*(.94+.10*soft(at*.11));
     }
     else if(id==MAT_SHOP_WINDOW){
         // Glazing with shelves and light behind it.
