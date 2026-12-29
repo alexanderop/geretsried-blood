@@ -4,7 +4,7 @@
   "type": "module",
   "browser": "host.js",
   "scripts": {
-    "dev": "python3 -m http.server 14583 --bind 127.0.0.1",
+    "dev": "node tools/serve.mjs",
     "build": "python3 crop.py && sh build.sh",
     "tile": "python3 tools/add.py",
     "lint": "oxlint && uvx ruff@0.17.8 check && uvx vulture@2.16 *.py survey tools --exclude tools/people.py,tools/leaves.py,tools/materials.py && node tools/lint.mjs",
