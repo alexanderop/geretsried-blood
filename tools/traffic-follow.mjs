@@ -109,7 +109,8 @@ const roads={
       if(braking>1.9 && fromMain(c)<5){seen.hardest=Math.max(seen.hardest,braking);if(braking>LIMITS.drawn) note(seen.hard,c,t)}
       if(i<round) seen.through+=was.straight.filter(l=>over(c,o,l)).length
       for(const b of standing) if(Math.abs(c.x-b.x)<50 && Math.abs(c.z-b.z)<50 && c.u*b.u+c.v*b.v>.9) behind(b,c,o,i,seen)
-      if(c.speed>5) seen.driving.set(c.seed,i)
+      // Moving up one place in a queue takes no more than 3.4 m/s. Turning into a drive 12 m further on takes 4.7.
+      if(c.speed>4) seen.driving.set(c.seed,i)
     }
     was.before=now
   }
