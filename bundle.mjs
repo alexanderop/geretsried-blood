@@ -1,6 +1,6 @@
 // Packs the page into one file that opens from disk, without a server.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES,HEIGHTS,SEARCH} from './host/assets.js'
+import {SHADERS,PICTURES,ENGINE,TILES,CENTRE,FIGURES,HEIGHTS,SEARCH,SIGHTS} from './host/assets.js'
 const read=(name,encoding)=>readFileSync(new URL('./'+name,import.meta.url),encoding)
 
 // One file holds the centre only. The website loads the other tiles.
@@ -11,6 +11,10 @@ const assets=Object.fromEntries(names.map(name=>[name,read(name).toString('base6
 assets[TILES]=Buffer.from(JSON.stringify([centre])).toString('base64')
 // Written by places.py from the same data, for the centre alone.
 assets[SEARCH]=read('places.centre.json').toString('base64')
+assets[SIGHTS]=read(SIGHTS).toString('base64')
+// Pictures of the sights in the centre.
+const here=new Set(JSON.parse(read('places.centre.json')).places.map(place=>place[2]))
+for(const [,sights] of JSON.parse(read(SIGHTS))) for(const [id] of sights) if(here.has(id)) assets[`sights/${id}.webp`]=read(`sights/${id}.webp`).toString('base64')
 const embedded=`const assets=${JSON.stringify(assets)}
 async function load(path,binary=false){
   const bytes=Uint8Array.from(atob(assets[path]),c=>c.charCodeAt(0))

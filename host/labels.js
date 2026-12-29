@@ -9,7 +9,7 @@ import {createCard} from './card.js'
 // Free space around a name and at the edge of the page.
 const GAP=3, EDGE=6
 // Parts of the page that no name may lie under.
-const BUSY='header,aside,.views,nav,.hint,footer,#finder,#label div'
+const BUSY='header,aside,.views,nav,.hint,footer,#finder,#gallery,#label div'
 
 // Clicks and taps. Names let the pointer through to the model, so that they can be dragged and double-clicked like it.
 function listen({layer,card,press}){
@@ -62,7 +62,7 @@ export function createLabels({camera,search,request,calm}){
     refresh()
   }
   const watch=new MutationObserver(refresh)
-  for(const id of ['finder','label']) watch.observe(document.getElementById(id),{attributeFilter:['hidden']})
+  for(const id of ['finder','gallery','label']) watch.observe(document.getElementById(id),{attributeFilter:['hidden']})
   addEventListener('resize',refresh)
   return {
     // Once per frame. Nothing happens as long as the camera and the houses around it stay the same.

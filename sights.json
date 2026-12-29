@@ -1,0 +1,39 @@
+[
+["Town centre", [
+  ["rathaus-geretsried", "Rathaus", "Offices of the old explosives works, 1939/40"],
+  ["geretsrieder-gruener-markt", "Grüner Markt", "Stalls on Karl-Lederer-Platz"],
+  ["museum-der-stadt-geretsried", "Town museum", "Two joined houses behind wooden slats"],
+  ["opus-g", "OPUS.G", "The new quarter without cars"]
+]],
+["Churches and chapels", [
+  ["nikolauskapelle", "Nikolauskapelle", "Chapel of the raftsmen, 1722"],
+  ["st-benedikt", "St. Benedikt", "Baroque church in Gelting, 1631–49", "whole"],
+  ["petruskirche", "Petruskirche", "Steep roof and a front of glass", "whole"],
+  ["maria-hilf", "Maria Hilf", "Large tent roof, tower with a blue clock", "whole"],
+  ["hl-familie", "Hl. Familie", "Square, flat and made of concrete"],
+  ["versoehnungskirche", "Versöhnungskirche", "Shingled honeycombs, 1969/70"],
+  ["st-anna-kapelle", "St. Anna", "Small chapel at Buchberg, 1857"]
+]],
+["History", [
+  ["blauer-bunker", "Blauer Bunker", "Ruin of the explosives works"],
+  ["dorfkern-gelting", "Old Gelting", "Farmhouses around church and maypole"],
+  ["alte-schmiede", "Alte Schmiede", "Village smithy, early 19th century"],
+  ["gut-schwaigwall", "Gut Schwaigwall", "Estate with a yard of three wings"],
+  ["alf-lechner-haus", "Alf Lechner's house", "A coal bunker made into a studio, 1980"]
+]],
+["Out and about", [
+  ["isarau-stadion", "Isarau-Stadion", "Runners by day, floodlights at night"],
+  ["heinz-schneider-eisstadion", "Ice rink", "Home of the River Rats"],
+  ["interkommunales-hallenbad-geretsried", "Indoor pool", "Beside the school campus"],
+  ["tennisclub-geretsried", "Tennis club", "Ten clay courts"],
+  ["koenigsdorfer-alm", "Königsdorfer Alm", "Beer garden in a clearing"],
+  ["einkaufszentrum-am-stern", "Am Stern", "Shops around a busy car park"],
+  ["kulturbuehne-hinterhalt", "Hinterhalt", "Small stage for concerts and theatre"],
+  ["waldfriedhof-geretsried", "Waldfriedhof", "Graves below old trees, bell tower"]
+]],
+["Schools and works", [
+  ["schulzentrum-geretsried", "Schulzentrum", "Gymnasium and Realschule"],
+  ["staatliche-feuerwehrschule-geretsried", "Fire service school", "A training town with trains and a tunnel"],
+  ["geothermie-geretsried", "Geothermal plant", "32 fans cool the first Eavor loop"]
+]]
+]

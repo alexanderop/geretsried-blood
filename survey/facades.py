@@ -1,10 +1,15 @@
 """How the walls of single houses look: seen in Street View (September 2023) and satellite images. Numbers are those of the survey."""
+from pathlib import Path
+import json
+from names import names
+
+source = Path(__file__).parent.parent/"src/data/towns"
 
 # Plaster tones: 0 white, 1 cream, 2 ochre, 3 pale green, 4 orange-yellow, 5 yellow, 6 beige panels.
 TONES = {5400:4, 5401:4, 5402:4, 7971:4, 7966:5, 5396:0, 5407:1, 5742:0, 5743:0, 5744:0, 5388:0, 5389:0, 6182:0, 5398:0, 5397:0,
          5735:6, 5736:6, 5738:6, 5740:6, 5737:1, 5739:1, 5741:1, 5641:2, 5483:0, 5505:1, 5486:1, 4678:0, 5672:0, 5673:0}
-# Am Stern: white plaster throughout.
-TONES |= dict.fromkeys((4524,4526,4527,4528,4529,11047,11049,11050,11078,11079,11080), 0)
+# The house behind Penny. Those around the car park have coats, see geretsried-sudetenstrasse.json.
+TONES[11079] = 0
 TONES |= dict.fromkeys((5448,5449,5451,5453,5454,5455,5456,5457,5482), 6)
 # The gabled row on Egerlandstraße. centre.py gives it balconies.
 GABLED = 5461, 5655, 5656
@@ -35,13 +40,21 @@ TIMBER = {1512:.9766, 10643:.9785, 4482:.9785}
 CLUB = {8365:.970}
 # Roofs without a survey: brown sheets and red tiles.
 BROWN_ROOF, RED_ROOF = .985, .5
+# Landmarks and churches. survey/landmarks.py puts windows, doors and clocks on them, so the walls themselves only have a coat. The eight coats of
+# city.frag (coated) take the numbers that schools and halls leave free, white is the plaster of garages.
+SITES = {name: site for file in ("landmarks", "sudetenstrasse") for name, site in json.loads((source/f"geretsried-{file}.json").read_text())["sites"].items()}
+LANDMARKS = {number: coat for site in SITES.values() for number, coat in site.get("coats", [])}
+COATS = {"white":PLAIN} | {name: (number+.5)/1024 for name, number in zip(names["coats"], (1004, 1005, 1006, 1007, 1010, 1011, 1012, 1013))}
+# No church has the windows of a house, whether somebody has looked at it or not.
+CHURCHES = {place["building"] for place in json.loads((source/"geretsried.json").read_text())["places"] if place["kind"] == "Church"}
 # Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.
 # survey/rows.py adds its houses. 1615 is the low stand beside the shooting range on Geltinger Straße, which has no garage.
-BLANK = {10875, 10876, 10878, *ICE_RINK, *SCHOOLS, *TIMBER, *CLUB, 8095, 1615}
+BLANK = {10875, 10876, 10878, *ICE_RINK, *SCHOOLS, *TIMBER, *CLUB, *LANDMARKS, *CHURCHES, 8095, 1615}
 def house_seed(number):
     if number in ICE_RINK: return ICE_RINK[number]
     if number in TIMBER: return TIMBER[number]
     if number in CLUB: return CLUB[number]
+    if number in LANDMARKS: return COATS[LANDMARKS[number]]
     if number in SCHOOLS: return (984.5+SCHOOLS[number])/1024
     if number in BLANK: return PLAIN
     if number in STYLES: return .705+.02*STYLES[number]

@@ -65,3 +65,16 @@ def heading(a, b):
 def sides(ring):
     """Every corner of a closed line with the next one."""
     return zip(ring, ring[1:]+ring[:1])
+
+def triangles(ring):
+    """Cuts any outline without holes into triangles, ear by ear."""
+    turn = lambda a, b, c: (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    ring = list(ring)
+    if sum(turn((0, 0), a, b) for a, b in sides(ring)) < 0: ring.reverse()
+    while len(ring) > 3:
+        for k in range(len(ring)):
+            a, b, c = ring[k-1], ring[k], ring[(k+1)%len(ring)]
+            if turn(a, b, c) > 1e-6 and not any(min(turn(a, b, p), turn(b, c, p), turn(c, a, p)) >= 0 for p in ring if p not in (a, b, c)): break
+        yield a, b, c
+        del ring[k]
+    yield tuple(ring)

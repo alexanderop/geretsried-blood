@@ -11,6 +11,7 @@ import {createRenderer} from './host/renderer.js'
 import {createControls} from './host/controls.js'
 import {$,createPanel} from './host/panel.js'
 import {createSearch} from './host/search.js'
+import {createSights} from './host/sights.js'
 import {createLabels} from './host/labels.js'
 
 async function start(){
@@ -55,6 +56,7 @@ async function start(){
   const controls=createControls({look,touch,request,aspect,calm})
   const panel=createPanel({fly,request,restart(){frames=0;sample=performance.now()},calm}), {scene}=panel
   const search=createSearch({fly,camera,calm}), labels=createLabels({camera,search,request,calm})
+  createSights({search})
 
   function resize(){
     renderer.resize(sharpness)

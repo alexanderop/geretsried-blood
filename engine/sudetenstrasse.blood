@@ -1,0 +1,124 @@
+namespace isar
+
+// Sudetenstraße in front of Am Stern: bays between trees on both sides, cobbled beds that reach out to the gutter, slabs, and the bent lamps.
+// Trees and bays are in geretsried-sudetenstrasse.json, which also dresses the houses on the other side. d runs along the street, s across it.
+
+priv fn kerbside(d:f32,s:f32) -> Mark { relative(mark(STERN_X,STERN_Z,STERN_ANGLE),d,s) }
+// Here the lamps of the rule are left out.
+fn at_sudetenstrasse(x:f32,z:f32) -> bool {
+    let u = (x-STERN_X)*STERN_ANGLE.cos()+(z-STERN_Z)*STERN_ANGLE.sin()
+    let v = (z-STERN_Z)*STERN_ANGLE.cos()-(x-STERN_X)*STERN_ANGLE.sin()
+    u > -86.0 && u < 100.0 && v > 28.0 && v < 56.0
+}
+// One about every 42 metres, all on the side of the shops.
+priv fn bent_at(k:u64) -> Mark { kerbside(k.to_f32()*42.6-74.0,34.0) }
+fn bent_lights(mut dst:[f32],mut n:u64) {
+    for k in 0..5 { let c = relative(bent_at(k),0.0,2.6); lantern(mut dst,mut n,c.x,c.z,16.0) }
+}
+// A pole that leans over the street in a wide curve and ends in a long flat head.
+priv fn bent_lamp(mut dst:[f32],mut n:u64,c:Mark) {
+    ring(mut dst,mut n,c.x,c.z,0.0,1.1,0.095,0.09,MAT_ZINC)
+    ring(mut dst,mut n,c.x,c.z,1.1,6.0,0.075,0.06,MAT_ZINC)
+    let last = p(0.0,6.0,0.0)
+    for k in 1..7 {
+        let a = k.to_f32()*0.17
+        let next = p(0.0,6.0+2.2*a.sin(),2.2*(1.0-a.cos()))
+        bar(mut dst,mut n,c,last,next,0.055,MAT_ZINC)
+        last = next
+    }
+    // The head goes on in the direction where the curve ends.
+    let up = 0.36f32
+    for j in 0..3 {
+        let w = j.to_f32()*0.12-0.12
+        let y = if j == 1 { 0.05f32 } else { 0.0 }
+        bar(mut dst,mut n,c,p(w,last.y+y,last.z),p(w,last.y+up+y,last.z+1.65),0.075,MAT_IRON)
+    }
+    sheet(mut dst,mut n,c,p(-0.17,last.y-0.03,last.z+0.25),p(0.17,last.y-0.03,last.z+0.25),p(0.17,last.y+up-0.08,last.z+1.6),p(-0.17,last.y+up-0.08,last.z+1.6),MAT_LAMP)
+}
+priv fn band(mut dst:[f32],mut n:u64,a:f32,b:f32,north:f32,south:f32,y:f32,m:f32) { floor_of(mut dst,mut n,kerbside(0.0,0.0),a,north,b,south,y,m) }
+// A bed for one tree, with a kerb around its cobbles. It fills the strip of the bays from the pavement to the gutter.
+priv fn tree_bed(mut dst:[f32],mut n:u64,d:f32,north:f32,south:f32,half:f32) {
+    let c = kerbside(d,(north+south)*0.5)
+    let w = (south-north)*0.5
+    boxed(mut dst,mut n,c,half,w,0.0,0.13,MAT_STONE)
+    strip(mut dst,mut n,c.x,0.142,c.z,c.a.cos(),c.a.sin(),half-0.13,w-0.13,MAT_RENDER+8.0)
+    // Around the trunk grass grows in the open ground.
+    let last = p(0.0,0.0,0.0)
+    for k in 0..12 {
+        let a = k.to_f32()*0.5235988
+        let r = 0.72+0.3*chance(k.to_f32()*1.7+d)
+        let here = p(1.15*r*a.cos(),0.155,(w-0.2).min(1.0)*r*a.sin())
+        if k > 0 { sheet(mut dst,mut n,c,p(0.0,0.17,0.0),last,here,p(0.0,0.17,0.0),MAT_GROUND_COVER) }
+        if k == 11 { sheet(mut dst,mut n,c,p(0.0,0.17,0.0),here,p(1.15*(0.72+0.3*chance(d)),0.155,0.0),p(0.0,0.17,0.0),MAT_GROUND_COVER) }
+        last = here
+    }
+    for k in 0..4 { let q = relative(c,1.1*chance(k.to_f32()+d)-0.55,0.8*chance(k.to_f32()*2.0+d)-0.4); ring(mut dst,mut n,q.x,q.z,0.14,0.36,0.2,0.05,MAT_GROUND_COVER) }
+}
+fn street_at_stern(mut dst:[f32],mut n:u64) {
+    // Bays of worn asphalt between a kerb of granite and a gutter of small stones.
+    band(mut dst,mut n,-78.0,55.5,37.86,40.45,0.096,MAT_ASPHALT)
+    band(mut dst,mut n,-31.0,70.0,46.35,48.8,0.096,MAT_ASPHALT)
+    // Pavements. The one of the shops goes on to the west along the front of Orterer.
+    band(mut dst,mut n,-78.0,-28.0,34.4,37.7,0.084,MAT_PATH_SLABS)
+    band(mut dst,mut n,-24.4,70.8,48.95,51.7,0.084,MAT_PATH_SLABS)
+    band(mut dst,mut n,32.4,70.9,51.7,52.6,0.083,MAT_PATH_SLABS)
+    band(mut dst,mut n,70.8,95.0,47.0,50.6,0.084,MAT_PATH_SLABS)
+    band(mut dst,mut n,32.7,35.1,48.9,66.0,0.0855,MAT_ASPHALT)
+    // Where nobody parks the slabs go on to the gutter.
+    band(mut dst,mut n,64.0,96.0,38.4,39.95,0.1,MAT_PATH_SLABS)
+    band(mut dst,mut n,50.3,55.8,37.86,40.1,0.1,MAT_PATH_SLABS)
+    let kerbs:[f32; 20] = [-78.0,-17.6,37.7, -9.4,55.8,37.7, 64.0,96.0,39.95, -31.0,33.0,48.8, 36.4,70.0,48.8, 70.0,95.0,46.85, 0.0,0.0]
+    for k in 0..6 {
+        let c = kerbside((kerbs[k*3]+kerbs[k*3+1])*0.5,kerbs[k*3+2]+0.08)
+        boxed(mut dst,mut n,c,(kerbs[k*3+1]-kerbs[k*3])*0.5,0.08,0.0,0.15,MAT_STONE)
+    }
+    // Three rows of setts as a gutter. The two drives interrupt it.
+    let gutters:[f32; 12] = [-44.0,-17.6,40.33, -9.4,55.8,40.33, 64.0,100.0,40.33, -31.0,100.0,46.45]
+    for k in 0..4 { band(mut dst,mut n,gutters[k*3],gutters[k*3+1],gutters[k*3+2]-0.2,gutters[k*3+2]+0.2,0.101,MAT_RENDER+8.0) }
+    let beds:[f32; 48] = [-43.7,37.7,40.3,2.4, -26.9,37.7,40.3,2.8, 1.2,37.7,40.3,9.6, 47.3,37.7,40.3,3.0, 75.1,37.0,39.3,1.2, 92.2,37.0,39.3,1.2,
+        -33.2,46.5,48.8,2.4, -4.8,46.5,48.8,2.2, 14.3,46.5,48.8,2.2, 51.9,46.5,48.8,2.0, 71.5,46.8,48.6,1.6, 85.9,47.6,49.2,1.1]
+    for k in 0..12 { tree_bed(mut dst,mut n,beds[k*4],beds[k*4+1],beds[k*4+2],beds[k*4+3]) }
+    // At the gateway of number 34 the pavement reaches out to the gutter, with two trees in it.
+    band(mut dst,mut n,29.2,40.6,46.5,48.8,0.12,MAT_PATH_SLABS)
+    for k in 0..2 { tree_bed(mut dst,mut n,if k == 0 { 31.4 } else { 38.6 },46.7,48.6,1.1) }
+    // Lane markings: broken in the middle, two lanes before the lights.
+    for k in 0..23 {
+        let d = k.to_f32()*6.0-42.0
+        let q = kerbside(d,43.35)
+        strip(mut dst,mut n,q.x,0.112,q.z,q.a.cos(),q.a.sin(),1.4,0.06,MAT_MARKING)
+    }
+    // Lawn and white pebbles in front of the end wall of Penny, and the strip along Orterer.
+    band(mut dst,mut n,72.4,88.0,31.7,33.7,0.07,MAT_GROUND_COVER)
+    band(mut dst,mut n,72.4,87.0,31.7,32.1,0.078,MAT_PATH_GRAVEL)
+    for k in 0..5 { bent_lamp(mut dst,mut n,bent_at(k)) }
+    // Yellow letter box, a grey cabinet of the telephone and a hydrant.
+    let post = kerbside(40.1,49.4)
+    boxed(mut dst,mut n,post,0.3,0.24,0.25,1.35,MAT_YELLOW)
+    boxed(mut dst,mut n,relative(post,0.0,-0.245),0.13,0.01,0.9,1.1,MAT_BLACK)
+    boxed(mut dst,mut n,post,0.05,0.05,0.0,0.3,MAT_DARK)
+    boxed(mut dst,mut n,kerbside(9.9,51.4),0.55,0.18,0.1,1.45,MAT_ZINC)
+    let hydrant = kerbside(84.0,33.2)
+    ring(mut dst,mut n,hydrant.x,hydrant.z,0.0,0.7,0.07,0.07,MAT_ZINC)
+    ring(mut dst,mut n,hydrant.x,hydrant.z,0.7,0.95,0.13,0.08,MAT_RED)
+    // Orange bins at the two bus stops.
+    for k in 0..2 { let bin = if k == 0 { kerbside(12.0,36.1) } else { kerbside(4.2,49.3) }; ring(mut dst,mut n,bin.x,bin.z,0.0,0.6,0.03,0.03,MAT_ZINC); boxed(mut dst,mut n,bin,0.19,0.15,0.55,1.1,MAT_ORANGE) }
+}
+// Slim hornbeams in front of Orterer: narrow columns of leaves, five metres high.
+fn hornbeams(mut dst:[f32],mut n:u64) {
+    for at in [-69.5f32,-64.6,-53.4,-40.7,-30.6] {
+        let c = kerbside(at,32.3)
+        ring(mut dst,mut n,c.x,c.z,0.0,0.7,0.06,0.05,MAT_WALNUT)
+        for k in 0..420 {
+            let t = k.to_f32()/420.0
+            let a = k.to_f32()*2.39996
+            let r = 0.58*(1.0-t*t*t*0.85)*(0.55+0.5*chance(k.to_f32()*1.1+at))
+            let q = relative(c,r*a.cos(),r*a.sin())
+            // A leaf cluster that leans outwards, each a little differently.
+            let w = 0.13+0.08*chance(k.to_f32()*2.3)
+            let y = 0.45+4.8*t
+            let u = (a+chance(k.to_f32())).cos()*w
+            let v = (a+chance(k.to_f32())).sin()*w
+            quad(mut dst,mut n,p(q.x-v,y,q.z+u),p(q.x+v,y+0.06,q.z-u),p(q.x+v+u*0.6,y+0.34,q.z-u+v*0.6),p(q.x-v+u*0.6,y+0.28,q.z+u+v*0.6),if k%5 == 0 { MAT_BOTTLE } else { MAT_GROUND_COVER })
+        }
+    }
+}

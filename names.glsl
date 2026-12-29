@@ -57,6 +57,8 @@
 #define MAT_SHOP_SIGN 100
 #define MAT_SHOP_SIGN_END 164
 #define MAT_PATH_SIGN 180
+#define MAT_RENDER 200
+#define MAT_RENDER_END 209
 #define MAT_BICYCLE_MARK 182
 #define MAT_FENCE 190
 #define MAT_GROUND_COVER 191
@@ -100,6 +102,9 @@
 #define MAT_CORD 250
 #define MAT_NETTING 251
 #define MAT_SCREEN 252
+#define MAT_PATINA 253
+#define MAT_SHINGLES 254
+#define MAT_GOLD 255
 #define REC_ROOF 1
 #define REC_ROAD 2
 #define REC_TREE 3
@@ -125,6 +130,8 @@
 #define REC_FIELD 23
 #define REC_STROKE 24
 #define REC_KIT 25
+#define REC_PIECE 26
+#define REC_FAR_ROOF 27
 #define REC_WALL 1000
 #define REC_FAR_WALL 4000
 #define ACT_WALK 0

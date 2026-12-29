@@ -11,8 +11,8 @@ exhibitions. Scroll, pinch or use +/- to zoom towards the pointer, from the whol
 down to a single person. Drag or use W A S D to move. Drag with the right button, with
 Shift, or use the arrow keys to turn and tilt. Double-click to fly closer. On a touch
 screen, pinch to zoom, twist to turn and slide two fingers to tilt. The buttons fly to
-the Rathaus, the market and the B11 junction. The magnifying glass finds districts, streets
-and places (see [Search](#search)). The tag button shows and hides the [names](#names-on-the-model). The half-moon button runs a day and
+the Rathaus, the market and the B11 junction. **Sights** opens a list with pictures of the best known
+buildings (see [Sights](#sights)). The magnifying glass finds districts, streets and places (see [Search](#search)). The tag button shows and hides the [names](#names-on-the-model). The half-moon button runs a day and
 night cycle of 26 seconds per lighting. Pause freezes traffic, people and the weather. Reduced
 motion starts paused and replaces flights and fades with cuts.
 
@@ -81,17 +81,36 @@ stays in the car (2 of 52). These visits are simulated: how many come, where the
 
 - Traced on DOP20: the rows, the aisles, hedges, trees, trolley shelters and lamps, in metres along each car park, in
   `src/data/towns/geretsried-stern.json`. Drives and gates agree with OpenStreetMap (read on 27 December 2026).
-- Seen in Street View: the fronts, signs, barriers, the bus stop and the tall signs at the drives.
-  Am Stern in August 2022 ([towards Penny](https://www.google.com/maps/@?api=1&map_action=pano&pano=sBIlNvzPmHAQ17-fxtLZBw&heading=61&pitch=3),
-  [towards Rossmann](https://www.google.com/maps/@?api=1&map_action=pano&pano=rAmtLSwSEgZ3Oq8VUwLA1w&heading=30&pitch=5)),
-  [Edeka](https://www.google.com/maps/@?api=1&map_action=pano&pano=xJQaRLBCFDCPf9JRpry3zQ&heading=108&pitch=4) in September 2023.
-  Penny's [own page](https://www.penny.de/markt/geretsried/830815/penny-am-stern-sudetenstrasse-29-43) shows its entrance,
+- Seen in Street View in August 2022, from Sudetenstraße ([towards Penny](https://www.google.com/maps/@?api=1&map_action=pano&pano=sBIlNvzPmHAQ17-fxtLZBw&heading=61&pitch=3),
+  [towards Rossmann](https://www.google.com/maps/@?api=1&map_action=pano&pano=rAmtLSwSEgZ3Oq8VUwLA1w&heading=30&pitch=5)): the fronts of the three buildings, all signs, barriers, the bus stops, the boards at the drives and the
+  houses opposite. The pictures were laid flat onto the surveyed walls and measured there, so that posts, storeys, windows and doors stand within about a metre of where they really are.
+  [Edeka](https://www.google.com/maps/@?api=1&map_action=pano&pano=xJQaRLBCFDCPf9JRpry3zQ&heading=108&pitch=4) is from September 2023, when its sign read Heininger & Dietz.
+- Seen in Apple Look Around, from four places, undated: the same fronts from other angles, above all the end of Penny with its flue pipes and the shops of number 34 and 36.
+- Penny's [own page](https://www.penny.de/markt/geretsried/830815/penny-am-stern-sudetenstrasse-29-43) shows its entrance,
   [GoingElectric](https://www.goingelectric.de/stromtankstellen/Deutschland/Geretsried/Einkaufszentrum-Sudetenstrasse-Sudetenstrasse-29-43/26144/) the arcade with the charging point. No photos are bundled.
-- Estimated: heights of canopies and signs, the depth of the arcade and galleries, which bays are taken, what lies behind the windows.
-  The signs are own drawings in the colours of the shops. The rider of Rossmann is only a letter. Shops change: this is how the place looked on those dates.
 
-`survey/stern.py` clears what the general rules put there, opens the walls behind the shop fronts and emits bays, plants and signs.
-`engine/stern.blood` builds the fronts and everything on the car parks. `traffic/shops.mjs` finds the way into each bay and the walks to the shops.
+**The flats** above the shops are open galleries two metres deep below a roof that juts out: with steel panels and concrete posts on the buildings of Rossmann and Orterer, with upright rods and white posts above Penny.
+
+**The houses opposite**, Sudetenstraße 28 to 38, are flat fronts without balconies: yellow, pale grey, peach with a blue door, and white with grey frames above a glass canopy. The gateway of number 34 is open to the yard.
+Their windows, shops and signs are data in `geretsried-sudetenstrasse.json`, which `survey/landmarks.py` puts on the walls.
+
+**The street** has bays between cobbled beds, each with a tree, and lamps that lean over it. The trees are those of OpenStreetMap. `engine/sudetenstrasse.blood` builds it from Mozartweg to Breslauer Weg.
+
+Where the two sources differ, Street View is taken as the newer one. The board at the west drive is dark and reads "denn's Biomarkt" in Look Around, green and "denns BioMarkt" in Street View.
+Older articles about the chain write its name with the apostrophe, newer ones [without](https://www.lebensmittelzeitung.net/handel/charts/storetracker-aktuelle-neueroeffnungen-und-schliessungen-bei-denns-biomarkt-188533).
+That is a guess from the spelling, no source gives the date of either board.
+
+Estimated:
+
+- What no picture shows: the backs of the houses opposite, which are plain, the west ends of the building of Orterer, the north end and the yard behind Penny, and the inner side of the lower building behind Takko.
+- Heights of canopies and signs, the order of doors and windows behind the railings, which blinds are down, which bays are taken and what lies behind the shop windows.
+- The balconies of number 38 towards Breslauer Weg were only seen at an angle.
+- The lawn and the striped paving at the corner of Breslauer Weg are still what the aerial photo gives.
+
+The signs are own drawings in the colours of the shops. The rider of Rossmann is only a letter. Shops change: this is how the place looked on those dates.
+
+`survey/stern.py` clears what the general rules put there, opens the walls behind the fronts and emits bays, plants and signs. `engine/stern.blood` builds the ground floors and everything on the car parks,
+`engine/loggias.blood` the galleries, their roofs and the end walls. `traffic/shops.mjs` finds the way into each bay and the walks to the shops.
 
 ## Königsberger Weg 4
 
@@ -276,6 +295,58 @@ What was seen, and when. No photo, logo or slogan is part of the model:
   Franz-Marc-Schule, the low hall behind the Waldorfschule, the kind of each climbing frame, tables, benches, lamps, how many bicycles there are, and which windows are lit at night.
 - The signs FRANZ-MARC-SCHULE, FREIE WALDORFSCHULE ISARTAL and KARL-LEDERER-GRUNDSCHULE repeat the real words in plain letters. Emblems beside them are left out. The Isardammschule shows no name in any photo and has none here.
 
+## Landmarks
+
+The places people know the town by, listed in [issue #21](https://github.com/alexanderop/geretsried-blood/issues/21). Walls, roofs and heights are surveyed unless the table says otherwise. Windows, doors,
+domes, graves, tracks and signs are parts that `survey/landmarks.py` puts on them, from `src/data/towns/geretsried-landmarks.json`. `engine/landmarks.blood` builds the parts.
+Everything on the ground was traced on DOP20 (19 August 2025). No photo or logo is part of the model.
+
+| Place | What was seen, and where |
+|---|---|
+| [Nikolauskapelle](https://alexanderop.github.io/geretsried-blood/#place=nikolauskapelle) | All sides, on Commons: [from the road](https://commons.wikimedia.org/wiki/File:Geretsried_St._Nikolaus_GO-1.jpg), [from the meadow](https://commons.wikimedia.org/wiki/File:Geretsried_St._Nikolaus_GO-2.jpg) (2012) |
+| [St. Benedikt](https://alexanderop.github.io/geretsried-blood/#place=st-benedikt) | [Choir and tower](https://commons.wikimedia.org/wiki/File:St._Benedikt_(Gelting)_1.jpg), [west side](https://commons.wikimedia.org/wiki/File:St._Benedikt_(Gelting)_2.jpg) (2020) |
+| [Old centre of Gelting](https://alexanderop.github.io/geretsried-blood/#place=dorfkern-gelting) with the [smithy](https://alexanderop.github.io/geretsried-blood/#place=alte-schmiede) | The [listed houses](https://commons.wikimedia.org/wiki/Category:Cultural_heritage_monuments_in_Geretsried) at Herrnhauser Straße 2, 4, 5 and 6, Buchberger Straße 1, Siedlungstraße 1 and Am Haken 12, smithy and maypole (2011 to 2024) |
+| [Petruskirche](https://alexanderop.github.io/geretsried-blood/#place=petruskirche) | Roof, posts, tower and part of the glass in Street View (September 2023) |
+| [Maria Hilf](https://alexanderop.github.io/geretsried-blood/#place=maria-hilf) | Tower with its clock, entrance, round and square windows in Street View (July 2022) |
+| [Hl. Familie](https://alexanderop.github.io/geretsried-blood/#place=hl-familie) | [One front](https://commons.wikimedia.org/wiki/File:Geretsried-Gartenberg,_Heilige_Familie_(1).jpg) (June 2021) |
+| [Versöhnungskirche](https://alexanderop.github.io/geretsried-blood/#place=versoehnungskirche) | Entrance, canopy and belfry in the [Sonntagsblatt](https://sonntagsblatt.de/artikel/evangelische-versoehnungskirche-geretsried-wird-verkauft) (October 2023), shingles in Street View |
+| [Blauer Bunker](https://alexanderop.github.io/geretsried-blood/#place=blauer-bunker) | Beam, walls and the open middle in two [undated photographs](https://www.thirdreichruins.com/misc_sites7.htm), the view to the ice rink in the [town's brochure](https://www.geretsried.de/user_uploads/de/tourismus/weiterfuehrende-tipps/links/geretsried-entdecken.pdf), page 8 |
+| [Museum](https://alexanderop.github.io/geretsried-blood/#place=museum-der-stadt-geretsried) | [Boards](https://commons.wikimedia.org/wiki/File:Museum_Geretsried_2.jpg) and [street side](https://commons.wikimedia.org/wiki/File:Museum_Geretsried_3.jpg) (March 2023), the red stele in the brochure |
+| [Alf Lechner's house](https://alexanderop.github.io/geretsried-blood/#place=alf-lechner-haus) | Only the aerial photo and the words of the [list of monuments](https://geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_173126.pdf), whose map shows where it is. Trees hide it from the street |
+| [Gut Schwaigwall](https://alexanderop.github.io/geretsried-blood/#place=gut-schwaigwall) | [From the air](https://commons.wikimedia.org/wiki/File:Gut_Schwaigwall.jpg) (April 2017), [garden side](https://commons.wikimedia.org/wiki/File:Schwaigwall-GO-2.jpg) (2010) |
+| [St. Anna-Kapelle](https://alexanderop.github.io/geretsried-blood/#place=st-anna-kapelle) | [Two sides and the turret](https://commons.wikimedia.org/wiki/File:Annakapelle_Buchberg_(Geretsried).jpg) (October 2020) |
+| [Fire service school](https://alexanderop.github.io/geretsried-blood/#place=staatliche-feuerwehrschule-geretsried) | Main building and entrance on [Commons](https://commons.wikimedia.org/wiki/Category:Staatliche_Feuerwehrschule_Geretsried) (2005 to 2012). The state building office shows the [seminar building](https://www.bauministerium.bayern.de/assets/stmi/projektdatenbank/11_staatlicherhochbau_bauprojekte_stbawm_feuerwehrschule_geretsried.pdf), the [warehouse](https://bauministerium.bayern.de/assets/stmi/projektdatenbank/iia1_staatlicherhochbau_bauprojekte_stbawm_lagerhaus_mit_rampe.pdf) and the [tunnel](https://bauministerium.bayern.de/assets/stmi/projektdatenbank/iia1_staatlicherhochbau_bauprojekte_stbawm_zugdemonstrationsanlage.pdf). Tracks and the names of the buildings are from OpenStreetMap |
+| [Geothermal plant](https://alexanderop.github.io/geretsried-blood/#place=geothermie-geretsried) | From the air in [ingenieur.de](https://www.ingenieur.de/?p=31630) (published October 2026) and [Canary Media](https://www.canarymedia.com/articles/geothermal/eavor-is-about-to-bring-its-first-of-a-kind-geothermal-project-online) |
+| [OPUS.G](https://alexanderop.github.io/geretsried-blood/#place=opus-g) | A court on a [press photo](https://stmb.bayern.de/med/pressemitteilungen/pressearchiv/2025/90b/index.php) (2025), renderings and the [plan](https://www.opusg.de/) of the builder |
+| [Waldfriedhof](https://alexanderop.github.io/geretsried-blood/#place=waldfriedhof-geretsried) | Only the aerial photo. Bell tower with its height, memorials and the fields of graves are from OpenStreetMap |
+| [Hinterhalt](https://alexanderop.github.io/geretsried-blood/#place=kulturbuehne-hinterhalt) | The upper windows and the roof in Street View (September 2023) |
+
+Newer than the survey, or missing in it:
+
+- The geothermal plant. In [autumn 2026](https://www.zfk.de/energie/waerme/eavor-geothermie-geretsried-loop-bohranlagen-abzug) the drilling rigs were taken away, so the two drilling sites are empty. No picture of them without rigs was found: that the tanks and a few containers are still there is a guess.
+- OPUS.G, of which only the first part (SILVA) is built here. According to the builder the second part is to be ready at the end of 2027 and the third had not begun, so the ground there stays the building site of the aerial photo.
+  Wasserplatz and Stadtplatz can be found but are marked as planned. The blocks were traced on DOP20. How many storeys each has was judged by its shade.
+- The long building in the west of the fire service school, of which DOP20 shows the building site. Its height and windows are estimated.
+- The bunker and the bell tower of the cemetery. The canopy of the Versöhnungskirche, which the survey took for a house, is built by hand.
+
+Changed: the survey makes the Hinterhalt twice as high as its shade in DOP20 and Street View suggest, so its heights are halved (`SHRUNK` in `survey/buildings.py`).
+
+Estimated:
+
+- Every side that no picture shows. That is the garden side of Petruskirche and Maria Hilf, three of the four fronts of Hl. Familie, the back of the Versöhnungskirche and of most farmhouses, and all of Wolfratshauser Straße 4.
+- Size and place of all windows, which were judged by eye. The size of the bunker, and which way it faces.
+- Everything about the windows of Alf Lechner's house and the shapes of steel in its yard, which stand for sculptures and copy none.
+- At Schwaigwall the frames painted around the windows. The list mentions painted fronts, no picture shows them close up.
+- At the fire service school the gates and windows of the halls, and which wagons stand where.
+- Each single grave: rows, stones and flowers are put on the mapped fields by a rule and carry no names. The urn walls stand in the fields whose number ends with a U. Their look, and the look of bell tower and memorials, are guesses.
+- The graffiti in the bunker are free shapes. So are the trade signs on the maypole.
+
+**Churches** have a rule of their own: none gets the windows of a house, a front door with steps, bins or a chimney. One that nobody has looked at, such as the Christuskirche, gets tall windows with round tops and a door from `plain_church()`.
+
+To add a landmark, give it an entry under `sites`. The head of `survey/landmarks.py` explains the keys, and each function in `engine/landmarks.blood` its four numbers. An entry under `places` puts it into the search.
+The volkshochschule, animal shelter, Ochsenklavier, Bauer Kompressoren, Rudolf Chemie, Stadtwerke, recycling centres, THW and Bauhof are only there.
+Not on the map are the Tattenkofener Brücke and the Bibisee, which lie on tiles that do not exist yet.
+
 ## What runs where
 
 - Blood 0.0.25 compiled to freestanding Wasm generates static and moving triangle
@@ -414,7 +485,7 @@ Neighbouring tiles must agree along their border. `crop.py` therefore looks at a
 both tiles, even if each keeps only its own part, and `tools/ground.py` judges a tile together with a
 strip of its neighbours.
 
-Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern), [Königsberger Weg 4](#königsberger-weg-4), the [sports grounds](#sports-grounds) and the [school campus](#school-campus), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
+Outside the Rathaus, the [Alm](#königsdorfer-alm), [Am Stern](#am-stern), [Königsberger Weg 4](#königsberger-weg-4), the [sports grounds](#sports-grounds), the [schools](#school-campus) and the [landmarks](#landmarks), the ground, buildings, roofs, roads, trees and paths are surveyed or mapped.
 Shop names come from OpenStreetMap. Plaster colours, windows, doors, balconies, hedges, fences, parked cars,
 street lamps and traffic are invented by rule. Hedges, fences and cars at the kerb only appear within 30 m of a house (`beside_house` in `names.json`). Every street
 has slab pavements, also where the real one runs through fields or forest without any. This also goes for the lamps along the B11 outside the town and for all other
@@ -442,6 +513,7 @@ moves it to the edge.
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
   | `sports.py` | [Sports grounds](#sports-grounds): the rule for all of them, what was traced at the stadium, the ice rink and the courts |
   | `schools.py` | [School campus](#school-campus): yards, canopies, stairs, bicycles and signs |
+  | `landmarks.py` | [Landmarks](#landmarks): churches, monuments, farms and works, with whatever hangs on their walls and stands around them |
   | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
   | `flocks.py` | Where birds circle, and how high |
@@ -495,7 +567,7 @@ choose, Enter flies there, Escape closes. The address bar then holds a link to t
 
 `crop.py` writes the index each time it runs, so new tiles bring their streets and places along. Only what lies on a tile is in it.
 A district appears once the tile with its name on the town map exists. The town data has nine: six districts and villages and
-three waters. All nine are on the map, with 210 streets and 432 places.
+three waters. All nine are on the map, with 210 streets and 459 places.
 
 | File | Contents | Size, compressed |
 |---|---|---|
@@ -507,11 +579,20 @@ way. A shop is seen from the wall with its sign, a church or school as a whole, 
 
 - Street names come from `geretsried-roads.json`. Squares and tracks that are missing there, such as Johannisplatz and Am Forst, come from
   labels of the town map. Only single points of them are known, so their middle is approximate.
-- Places, kinds and addresses are from OpenStreetMap, read on 23 December 2026. There are no single house numbers: with a number the
+- Places, kinds and addresses are from OpenStreetMap, read on 23 December 2026, the [landmarks](#landmarks) on 29 December. There are no single house numbers: with a number the
   search finds the street and the places at that address.
 - Where two streets share a name, the nearest district name tells them apart. The data has no district borders.
 
 `find.test.mjs` tests matching, order and both files.
+
+## Sights
+
+The button **Sights** shows 27 well-known places in five groups, each with a picture and a few words. A click flies there. On a wide page the list stays open beside the model, so that
+one can go from one to the next. On a narrow one it covers the lower part of the page and closes, and opens again where it was.
+
+- `sights.json` holds the choice: the title of each group, and for each sight the ID of its place in `places.json`, a short name and a line about it. Which places are in it is a judgement.
+- `node tools/sights.mjs` takes the pictures from the model, `node tools/sights.mjs st-benedikt` a single one. Run it when a building looks different or its view in `places.py` has changed. All of them are 0.4 MB, loaded when the list is first opened.
+- `host/sights.js` draws the list. `Geretsried.html` contains the sights of the centre only.
 
 ## Names on the model
 

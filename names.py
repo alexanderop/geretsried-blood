@@ -31,6 +31,7 @@ numbers |= {"REC_"+name.upper(): number for name, number in names["records"].ite
 gardens = {"GARDEN_"+name.upper(): k for k, name in enumerate(names["gardens"])}
 items = {"ITEM_"+name.upper(): k for k, name in enumerate(names["items"])}
 items |= {"KIT_"+name.upper(): k for k, name in enumerate(names["kits"])}
+items |= {"PIECE_"+name.upper(): k for k, name in enumerate(names["pieces"])}
 # Edges of the whole model in metres.
 edges = {"TILE":names["tile"], "HALF_TILE":half, "WEST":min(columns)*names["tile"]-half, "NORTH":min(rows)*names["tile"]-half,
          "EAST":max(columns)*names["tile"]+half, "SOUTH":max(rows)*names["tile"]+half}

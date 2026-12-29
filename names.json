@@ -53,6 +53,7 @@
     "path_gravel": 99,
     "shop_sign": [100, 64],
     "path_sign": 180,
+    "render": [200, 9],
     "bicycle_mark": 182,
     "fence": 190,
     "ground_cover": 191,
@@ -95,7 +96,10 @@
     "rods": 249,
     "cord": 250,
     "netting": 251,
-    "screen": 252
+    "screen": 252,
+    "patina": 253,
+    "shingles": 254,
+    "gold": 255
   },
   "records": {
     "roof": 1,
@@ -123,6 +127,8 @@
     "field": 23,
     "stroke": 24,
     "kit": 25,
+    "piece": 26,
+    "far_roof": 27,
     "wall": 1000,
     "far_wall": 4000
   },
@@ -187,5 +193,7 @@
   "beside_house": 30,
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"],
-  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "screened", "rods", "netting", "divider", "rungs", "boards", "bench", "parasol", "hoop", "beach_net", "flag", "playground", "caravan", "sail", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess", "veranda", "porch", "siding", "glass_porch", "gallery", "canopy", "lantern", "boulder", "climber", "plank", "notice", "pales"]
+  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "screened", "rods", "netting", "divider", "rungs", "boards", "bench", "parasol", "hoop", "beach_net", "flag", "playground", "caravan", "sail", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess", "veranda", "porch", "siding", "glass_porch", "gallery", "canopy", "lantern", "boulder", "climber", "plank", "notice", "pales"],
+  "pieces": ["box", "panel", "arch", "window", "louvre", "clock", "door", "planks", "glass", "balcony", "onion", "spire", "cross", "drum", "prism", "gable", "fan", "grave", "wagon", "track", "maypole", "graffiti", "vault", "lattice", "pipes", "vines", "canopy", "grooves"],
+  "coats": ["cream", "shingle", "concrete", "timber", "sheets", "slabs", "flats", "render"]
 }

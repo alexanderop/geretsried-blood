@@ -6,15 +6,16 @@ to write the name on the model, see survey/labels.py."""
 import json, math, re, unicodedata
 from collections import Counter, defaultdict
 from survey.alm import garden
+from survey.landmarks import PLACES
 from survey.shops import BRANDED
 from survey.labels import course, on_map, place_label, street_label
 from survey.stern import centre as shops, flats
 
 # Kinds that are a building of their own and are shown whole. All others with a building are shown from their wall.
 WHOLE = {"Church", "Mosque", "School", "Kindergarten", "Childcare", "Town hall", "Museum", "Gallery", "Library", "Community centre", "Fire station", "Police",
-         "Sports hall", "Sports centre", "Ice rink", "Stadium", "Swimming pool", "Events venue", "Hotel", "Hospice", "Squash and gym"}
+         "Sports hall", "Sports centre", "Ice rink", "Stadium", "Swimming pool", "Events venue", "Hotel", "Hospice", "Squash and gym", "Chapel", "Former church", "Monument", "Estate"}
 # Large open places need more room than a bus stop.
-OPEN = {"Football pitch":130, "Athletics track":170, "Sports ground":150, "Horse riding":110, "Stadium":170, "Golf course":170, "Ice rink":110, "Tennis court":90, "Karting track":130}
+OPEN = {"Football pitch":130, "Athletics track":170, "Sports ground":150, "Horse riding":110, "Stadium":170, "Golf course":170, "Ice rink":110, "Tennis court":90, "Karting track":130, "Factory":170, "Depot":120, "Recycling centre":100, "Animal shelter":100, "Public utility":90, "Civil protection":100, "Bridge":80}
 DISTRICTS = {"suburb":("District", 800), "town":("District", 800), "village":("Village", 620), "hamlet":("Hamlet", 420), "water":("River or canal", 420)}
 # Labels in the town snapshot that are not streets one could look for.
 NO_STREET = ("Autobahn", "Lieferantenzufahrt")
@@ -34,6 +35,13 @@ VIEWS = {"isarau-stadion": [744.0, 548.0, 1, .5, .5, 200],
          "mittelschule-geretsried": [650.0, 775.0, 3, 2.4, .5, 115],
          "turnhalle-mittelschule": [690.0, 733.0, 3, 1.3, .4, 75],
          "interkommunales-hallenbad-geretsried": [742.0, 802.0, 3, 2.15, .33, 56],
+         # Churches and the museum, each from the side with its tower or its door.
+         "st-benedikt": [-3212.0, -2017.0, 16, .75, .32, 100],
+         "petruskirche": [280.0, 64.0, 8, -2.6, .4, 78],
+         "maria-hilf": [1292.0, 2022.0, 13, -.35, .32, 95],
+         "hl-familie": [588.0, -500.0, 3, -2.3, .4, 92],
+         "aussegnungshalle": [1336.0, 1264.0, 3, .7, .9, 70],
+         "museum-der-stadt-geretsried": [-75.5, -64.0, 2, 2.35, .35, 56],
          # The smaller schools: the glass porch and the red slab over the trees, the entrance yards of the other three.
          "karl-lederer-hauptschule-geretsried": [1206.0, 1950.0, 5, -.2, .62, 80],
          "karl-lederer-grundschule-geretsried": [1258.0, 1950.0, 4, -.3, .6, 95],
@@ -133,6 +141,7 @@ def front(wall, x, z):
 
 def view_place(scene, place, x, z, house, sign):
     if place["id"] in VIEWS: return VIEWS[place["id"]]
+    if "view" in place: return place["view"]
     if house:
         walls = [w for w in house if math.dist(w[:2], w[2:4]) > 2]
     if house and walls and place["kind"] in WHOLE:
@@ -230,9 +239,10 @@ def index_streets(lines, classes, scene, here, district):
 
 def index_places(atlas, local, here, scene, houses, signs):
     spots = defaultdict(list)
-    for p in atlas["places"]: spots[p["name"], p.get("address") or p.get("near")].append(p)
-    at = lambda p: local(p["x"], p["y"])
-    tenants = Counter(p.get("building") for p in atlas["places"])
+    known = [*atlas["places"], *PLACES]
+    for p in known: spots[p["name"], p.get("address") or p.get("near")].append(p)
+    at = lambda p: p.get("at") or local(p["x"], p["y"])
+    tenants = Counter(p.get("building") for p in known)
     found = []
     for (name, where), same in spots.items():
         # Neighbouring pitches of one ground are one result.

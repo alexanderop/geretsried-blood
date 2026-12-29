@@ -20,7 +20,7 @@ const RULES=[
   [/^engine\/(?!names)|^city\.wasm$|^(geometry|relief|life)\.test\.mjs$|^geometry\.snapshot\.json$/,['engine']],
   [/^(light|names)\.glsl$|^weather\.test\.mjs$/,['weather','look']],
   [/\.(frag|vert|glsl)$|^tools\/look\.mjs$|^people\.bin$|\.(jpg|webp)$/,['look']],
-  [/^host\/|^host\.js$|^index\.html$|^style\.css$|^bundle\.mjs$|^(find|labels)\.test\.mjs$|^(signs|boards|verkehr|tower)\.svg$/,['host']],
+  [/^host\/|^host\.js$|^index\.html$|^style\.css$|^bundle\.mjs$|^sights\.json$|^sights\/|^(find|labels)\.test\.mjs$|^(signs|boards|verkehr|tower)\.svg$/,['host']],
   [/^(crop|land|places)\.py$|^survey\/|^src\/data\/|^(tiles\/.*|district|heights)\.bin$|^places.*\.json$|^tools\/far\.mjs$/,['data']],
   // Tools that are run by hand, the linters, and the test that only pnpm check runs. The page in one file is made from the rest.
   [/^tools\/(?!quick|area|district|steps).*\.(py|mjs)$|^\.oxlintrc\.json$|^ruff\.toml$|^smoke\.mjs$|^Geretsried\.html$/,[]]

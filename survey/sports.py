@@ -6,7 +6,7 @@ import json, math, struct
 from land import local
 from names import names, R
 from survey.facades import BROWN_ROOF, RED_ROOF
-from survey.shapes import covers, heading, segment_gap, sides
+from survey.shapes import covers, heading, segment_gap, sides, triangles
 from survey.stern import CLEARED, above, cell
 from survey.tile import HALF
 
@@ -64,19 +64,6 @@ class Plot:
 def surface(tile, material, ring):
     if min(tile.away(*p) for p in ring) > HALF and not any(tile.crosses(a, b, HALF) for a, b in sides(ring)) : return
     for a, b, c in triangles(ring): tile.emit(R.field, *a, *b, *c, *c, M[material])
-
-def triangles(ring):
-    """Cuts any outline without holes into triangles, ear by ear."""
-    turn = lambda a, b, c: (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-    ring = list(ring)
-    if sum(turn((0, 0), a, b) for a, b in sides(ring)) < 0: ring.reverse()
-    while len(ring) > 3:
-        for k in range(len(ring)):
-            a, b, c = ring[k-1], ring[k], ring[(k+1)%len(ring)]
-            if turn(a, b, c) > 1e-6 and not any(min(turn(a, b, p), turn(b, c, p), turn(c, a, p)) >= 0 for p in ring if p not in (a, b, c)): break
-        yield a, b, c
-        del ring[k]
-    yield tuple(ring)
 
 def within(ring, x, z):
     return sum((a[1] > z) != (b[1] > z) and x < a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]) for a, b in sides(ring))%2 == 1

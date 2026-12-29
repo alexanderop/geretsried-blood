@@ -30,8 +30,8 @@ const TESTS=[
   {name:'scenes',run:node('tools/scene.mjs'),after:['engine']},
   {name:'search',run:node('find.test.mjs'),after:['crop']},
   {name:'labels',run:node('labels.test.mjs'),after:['crop']},
-  // These measure how smoothly the page runs.
-  ...['speed-1440','speed-390','tiles-1440','tiles-390','blinks'].map(part=>look(part,{alone:true}))
+  // These measure how smoothly the page runs. The sights only wait for them, so that not too many pages load at once before.
+  ...['sights-1440','sights-390','speed-1440','speed-390','tiles-1440','tiles-390','blinks'].map(part=>look(part,{alone:true}))
 ]
 const steps=built?TESTS:[...BUILD,...TESTS], failed=await runSteps(steps,limit)
 console.log(`${failed.length?'\nFAIL: '+failed.join(', '):`ok: all ${steps.length} steps`} (${seconds(0).trim()})`)

@@ -33,6 +33,7 @@ for(const {at:[column,row],data,far} of JSON.parse(read('tiles.json'))){
     if(m===R.floor){floor=r[1];known=new Map;house++}
     // Where a front is built by hand the plain wall stands here instead, and not the part of it that is left close up.
     else if(m>=R.far_wall) triangle(m-R.far_wall+R.wall,...r.subarray(1))
+    else if(m>=R.far_roof && m<R.far_roof+1) triangle(m-R.far_roof+R.roof,...r.subarray(1))
     else if(m>=R.wall || m>=R.roof && m<R.roof+1) triangle(m,...r.subarray(1))
     else if(m===R.section){triangle(M.section,r[1],r[2],r[3],r[4],r[5],r[6],r[4],-2,r[6]);triangle(M.section,r[4],-2,r[6],r[1],-2,r[3],r[1],r[2],r[3])}
     // Water follows the ground, whose height host/far.js looks up. A little higher than close up, where a few millimetres are enough.

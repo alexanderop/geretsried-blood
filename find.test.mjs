@@ -49,6 +49,7 @@ assert.deepEqual(names('Elbestraße 12a'),['Elbestraße'])
 assert.deepEqual(browse(entries).map(([title,list])=>[title,list.length]),[['Districts',1],['Rivers',1],['Landmarks',2]])
 
 // The files for the website and for the single page.
+const {places:landmarks}=await read('src/data/towns/geretsried-landmarks.json'), names2=(list,text)=>find(list,text).map(e=>e.name)
 const tiles=(await read('tiles.json')).map(t=>t.at), town=await read('src/data/towns/geretsried.json')
 for(const [file,allowed] of [['places.json',tiles],['places.centre.json',tiles.slice(0,1)]]){
   const data=await read(file), list=readPlaces(data), on=new Set(allowed.map(String)), at=(x,z)=>[Math.round(x/TILE),Math.round(z/TILE)].join()
@@ -77,6 +78,15 @@ for(const [file,allowed] of [['places.json',tiles],['places.centre.json',tiles.s
   for(const query of ['Königsdorfer Alm','koenigsdorfer alm','biergarten']){
     const alm=find(list,query).find(entry=>entry.link==='#place=koenigsdorfer-alm')
     assert.equal(alm?.name,file==='places.json'?'Königsdorfer Alm':undefined)
+  }
+  // Every sight is a place with a picture. In the single file some of them are left.
+  const sights=(await read('sights.json')).flatMap(([,list])=>list), there=sights.filter(([id])=>list.some(e=>e.link==='#place='+id))
+  assert.ok(file==='places.json'?there.length===sights.length:there.length>2,file+' lacks sights')
+  await Promise.all(sights.map(([id])=>readFile(new URL(`./sights/${id}.webp`,import.meta.url))))
+  // Whatever survey/landmarks.py adds can be found by its name, and by what people call its kind.
+  if(file==='places.json'){
+    for(const {id,name} of landmarks) assert.ok(find(list,name).some(e=>e.link==='#place='+id),name+' cannot be found')
+    for(const [text,name] of [['kapelle','Nikolauskapelle'],['friedhof','Waldfriedhof Geretsried'],['vhs','Volkshochschule Geretsried'],['tierheim','Josefa-Burger-Tierheim'],['kraftwerk','Geothermie Geretsried (Eavor)']]) assert.ok(names2(list,text).includes(name),text)
   }
   const start=performance.now()
   for(let i=0;i<20;i++) find(list,'egerlandstrase')

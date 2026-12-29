@@ -3,7 +3,8 @@ whole building, so that its windows, eaves, doors and balconies match."""
 from itertools import product
 import math
 from names import R
-from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, PLAIN, SCHOOLS, STYLES, TIMBER, house_seed
+from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, LANDMARKS, PLAIN, SCHOOLS, STYLES, TIMBER, house_seed
+from survey.landmarks import DARK, METAL, replaced
 from survey.shapes import corners, covers, footprint, sides, slopes, turned, upright
 from survey.tile import HALF, House, tile_of
 
@@ -25,15 +26,17 @@ def build(tile, building):
     if not use: return
     # Garages and sheds are lower than 3.4 m.
     height = max(p[2] for p in points) - low
-    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES and number not in SCHOOLS and number not in TIMBER else house_seed(number)
+    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES and number not in SCHOOLS and number not in TIMBER and number not in LANDMARKS else house_seed(number)
     cut = any(gap > HALF-.02 for gap in gaps)
     tile.stand(floor)
     for kind, face in tag(faces, seed):
         # Joints between survey blocks show as slim walls on top of roofs: keep them plain.
         low_edge = min(face[1::3])
         if kind >= R.wall and low_edge > 4 and max(face[1::3])-low_edge < .9 and not hall: kind = int(kind)+int(JOINT*1024)/1024
+        # A dome is built by hand. From afar the pointed roof of the survey stands there.
+        if replaced(number, face): kind += R.far_wall-R.wall if kind >= R.wall else R.far_roof-R.roof
         for piece in tile.clipped(face) if cut else [face]: tile.emit(kind, *piece)
-    if not hall and height > 2.2: roof_edges(tile, faces, number in ICE_RINK or number in SCHOOLS)
+    if not hall and height > 2.2: roof_edges(tile, [face for face in faces if not replaced(number, face)], number in ICE_RINK or number in SCHOOLS or number in METAL, number in DARK)
     if cut: section(tile, [piece for face in faces for piece in tile.clipped(face)])
     tile.houses[number] = House(number, faces, height, tile_of(sum(p[0] for p in points)/len(points), sum(p[1] for p in points)/len(points)), floor)
     if 4.5 < height < 16 and seed < .70: chimneys(tile, faces, number)
@@ -88,7 +91,7 @@ def chimneys(tile, faces, number):
         x, z = a[0]+(b[0]-a[0])*t, a[2]+(b[2]-a[2])*t
         if tile.away(x, z) < HALF+1: tile.emit(R.chimney, x, max(a[1], b[1])-.15, z, u, v)
 
-def roof_edges(tile, faces, metal=False):
+def roof_edges(tile, faces, metal=False, dark=False):
     """Emit the edges where a roof meets a wall, for eaves, gables and parapets."""
     key = lambda *ends: frozenset(tuple(round(c*20) for c in q) for q in ends)
     roof = [corners(f) for f in slopes(faces)]
@@ -108,7 +111,7 @@ def roof_edges(tile, faces, metal=False):
             if any(covers(g, x, z) and max(p[1] for p in g) > y-.5 for g in roof): continue
             if not tile.crosses((a[0], a[2]), (b[0], b[2]), HALF+1): continue
             level = abs(b[1]-a[1]) < .12*length
-            tile.emit(R.eave, *a, *b, u, v, -1 if metal or level and pitch < .07 else pitch if level else 0)
+            tile.emit(R.eave, *a, *b, u, v, -1 if metal or level and pitch < .07 else (pitch if level else 0)+10*dark)
 
 def fall(a, b, c, length):
     """The way out over the edge a, b of a roof triangle, and its pitch. None for slivers and for roofs that rise outwards."""

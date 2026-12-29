@@ -44,7 +44,7 @@ priv fn paving(mut dst:[f32],mut n:u64) {
     for k in 0..2 { floor_of(mut dst,mut n,c,[-20.3f32,-9.3][k],-15.75,[-15.3f32,-4.3][k],-5.7,0.075,MAT_PAVERS) }
     floor_of(mut dst,mut n,c,53.2,-14.75,58.2,-2.2,0.075,MAT_PAVERS)
     // The way from the bus stop through both hedges to Rossmann, and the pavements in front of the shops.
-    let walks:[f32; 24] = [22.5,0.2,24.25,33.1, -28.0,-0.6,-20.4,30.4, 0.2,-2.6,45.0,0.2, 70.0,-19.5,71.4,31.4, 64.5,-4.4,70.0,5.3, 45.0,-2.6,52.2,0.2]
+    let walks:[f32; 24] = [22.5,0.2,24.25,33.1, -28.0,-0.6,-20.4,30.4, 0.2,-2.6,45.0,0.2, 70.0,-19.5,72.3,31.6, 64.5,-4.4,70.0,5.3, 45.0,-2.6,52.2,0.2]
     for k in 0..6 { floor_of(mut dst,mut n,c,walks[k*4],walks[k*4+1],walks[k*4+2],walks[k*4+3],0.085,MAT_PATH_SLABS) }
     let kerbside:[f32; 6] = [-28.0,-15.3, -8.7,57.9, 64.5,88.0]
     for k in 0..3 { floor_of(mut dst,mut n,c,kerbside[k*2],34.1,kerbside[k*2+1],38.5,0.084,MAT_PATH_SLABS) }
@@ -87,84 +87,21 @@ fn glazing(mut dst:[f32],mut n:u64,c:Mark,d:f32,e:f32,h:f32,door:f32,trim:f32) {
     boxed(mut dst,mut n,relative(c,door,-1.2),1.05,1.2,2.5,2.55,MAT_LAMP)
     floor_of(mut dst,mut n,c,door-1.0,-2.4,door+1.0,0.06,0.09,MAT_DARK)
 }
-// Open galleries of the flats above the shops: floor, wall with doors and windows behind it, posts and railing.
-priv fn galleries(mut dst:[f32],mut n:u64,c:Mark,length:f32,foot:f32,floors:u64,storey:f32,step:f32,bars:bool) {
-    let deep:f32 = 1.5
-    for j in 0..floors {
-        let y = foot+j.to_f32()*storey
-        boxed(mut dst,mut n,relative(c,length*0.5,-deep*0.5),length*0.5,deep*0.5,y-0.28,y,MAT_PLASTER)
-        boxed(mut dst,mut n,relative(c,length*0.5,-deep-0.03),length*0.5,0.03,y,y+storey-0.28,MAT_PLASTER)
-        let parts = (length/step+0.5).floor()
-        let wide = length/parts
-        for k in 0..parts.to_u64() {
-            let x = (k.to_f32()+0.5)*wide
-            let pick = chance(k.to_f32()*3.7+j.to_f32()*11.0+length)
-            let back = relative(c,x,-deep+0.02)
-            // A front door and a window per flat, or a wide window front where the living rooms are.
-            if bars {
-                boxed(mut dst,mut n,relative(back,-wide*0.22,0.0),0.5,0.02,y,y+2.12,if pick < 0.5 { MAT_OAK } else { MAT_WALNUT })
-                boxed(mut dst,mut n,relative(back,wide*0.18,0.0),0.66,0.02,y+0.85,y+2.1,MAT_IVORY)
-                boxed(mut dst,mut n,relative(back,wide*0.18,0.02),0.58,0.02,y+0.93,y+2.02,MAT_PANE)
-            } else {
-                boxed(mut dst,mut n,back,wide*0.42,0.02,y,y+2.3,MAT_DARK)
-                for q in 0..3 { boxed(mut dst,mut n,relative(back,(q.to_f32()-1.0)*wide*0.27,0.02),wide*0.125,0.02,y+0.08,y+2.2,MAT_PANE) }
-            }
-            let rail = relative(c,x,-0.05)
-            if bars {
-                let l = relative(rail,-wide*0.5+0.1,0.0)
-                let r = relative(rail,wide*0.5-0.1,0.0)
-                let count = (wide/0.13).floor()
-                for q in 0..count.to_u64() {
-                    let t = q.to_f32()/count
-                    let bar = mark(l.x+(r.x-l.x)*t,l.z+(r.z-l.z)*t,c.a)
-                    let end = relative(bar,0.018,0.0)
-                    quad(mut dst,mut n,p(bar.x,y+0.08,bar.z),p(end.x,y+0.08,end.z),p(end.x,y+1.0,end.z),p(bar.x,y+1.0,bar.z),MAT_ZINC)
-                }
-                boxed(mut dst,mut n,rail,wide*0.5,0.015,y+0.06,y+0.09,MAT_ZINC)
-            } else {
-                for q in 0..2 { boxed(mut dst,mut n,relative(rail,(q.to_f32()-0.5)*wide*0.48,0.0),wide*0.22,0.015,y+0.12,y+0.92,MAT_ZINC) }
-            }
-            boxed(mut dst,mut n,rail,wide*0.5,0.025,y+1.0,y+1.05,MAT_ZINC)
-        }
-        for k in 0..parts.to_u64()+1 {
-            boxed(mut dst,mut n,relative(c,(k.to_f32()*wide).max(0.13).min(length-0.13),-0.16),0.12,0.13,y-0.28,y+storey-0.2,MAT_PLASTER)
-        }
-        // Plants, chairs and a parasol here and there.
-        for k in 0..parts.to_u64() {
-            let pick = chance(k.to_f32()*5.1+j.to_f32()*2.3+foot)
-            let pot = relative(c,(k.to_f32()+0.3)*wide,-0.55)
-            if pick < 0.35 { ring(mut dst,mut n,pot.x,pot.z,y,y+0.75,0.14,0.26,MAT_BOTTLE) }
-            if pick > 0.86 && !bars { ring(mut dst,mut n,pot.x,pot.z,y+1.8,y+2.2,0.95,0.05,MAT_IVORY) }
-        }
-    }
-    let top = foot+floors.to_f32()*storey
-    boxed(mut dst,mut n,relative(c,length*0.5,-deep*0.5),length*0.5,deep*0.5,top-0.28,top+0.25,MAT_PLASTER)
-}
-priv fn downpipe(mut dst:[f32],mut n:u64,c:Mark,top:f32) {
-    ring(mut dst,mut n,c.x,c.z,0.1,0.5,0.075,0.075,MAT_CORNICE)
-    ring(mut dst,mut n,c.x,c.z,0.5,top,0.06,0.06,MAT_ZINC)
-}
-
 // Rossmann: an arcade on white posts, the wide white band above it, two storeys of flats.
 priv fn rossmann(mut dst:[f32],mut n:u64) {
     let c = lot(0.1,0.0)
     let length:f32 = 45.1
-    boxed(mut dst,mut n,relative(c,length*0.5,-0.2),length*0.5,0.2,3.45,6.0,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,length*0.5,-1.4),length*0.5,1.4,3.4,3.5,MAT_PLASTER)
+    let posts = [0.0f32,5.2,10.35,15.5,20.65,25.8,31.1,36.4,45.1]
+    boxed(mut dst,mut n,relative(c,length*0.5,-0.2),length*0.5,0.2,3.72,5.62,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,length*0.5,-1.4),length*0.5,1.4,3.68,3.76,MAT_PLASTER)
     // Closed walls beside the shop, whose windows take up the middle.
-    boxed(mut dst,mut n,relative(c,6.9,-2.65),6.9,0.1,0.0,3.45,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,39.0,-2.65),6.1,0.1,0.0,3.45,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,6.9,-2.54),6.9,0.02,0.05,0.35,MAT_SHEET_METAL)
-    boxed(mut dst,mut n,relative(c,39.0,-2.54),6.1,0.02,0.05,0.35,MAT_SHEET_METAL)
-    glazing(mut dst,mut n,relative(c,0.0,-2.6),13.8,32.9,3.4,23.1,MAT_DARK)
-    for k in 0..12 {
-        // One bay stays free in front of the door.
-        let d = k.to_f32()*4.1+0.2
-        if d > 21.0 && d < 25.0 { continue }
-        boxed(mut dst,mut n,relative(c,d.min(length-0.2),-0.2),0.2,0.2,0.0,3.46,MAT_PLASTER)
-    }
-    galleries(mut dst,mut n,relative(c,0.0,0.0),length,6.0,2,3.05,5.64,false)
-    for k in 0..3 { downpipe(mut dst,mut n,relative(c,[0.55f32,20.6,44.6][k],0.08),6.0) }
+    boxed(mut dst,mut n,relative(c,7.75,-2.65),7.75,0.1,0.0,3.7,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,38.1,-2.65),7.0,0.1,0.0,3.7,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,7.75,-2.54),7.75,0.02,0.05,0.35,MAT_SHEET_METAL)
+    boxed(mut dst,mut n,relative(c,38.1,-2.54),7.0,0.02,0.05,0.35,MAT_SHEET_METAL)
+    glazing(mut dst,mut n,relative(c,0.0,-2.6),15.5,31.1,3.65,23.1,MAT_DARK)
+    for k in 0..9 { boxed(mut dst,mut n,relative(c,posts[k].max(0.22).min(length-0.22),-0.2),0.22,0.2,0.0,3.73,MAT_PLASTER) }
+    loggias(mut dst,mut n,c,length,posts,Deck { foot: 5.62, floors: 2, storey: 2.95, eave: 12.4, rise: 0.26, bars: false, shade: MAT_RENDER+7.0 })
     // Charging point with its guard rail, flower stand and bicycles beside the door.
     let post = relative(c,2.0,-0.75)
     boxed(mut dst,mut n,post,0.19,0.11,0.09,1.5,MAT_IVORY)
@@ -174,20 +111,101 @@ priv fn rossmann(mut dst:[f32],mut n:u64) {
         tube(mut dst,mut n,p(relative(post,s,0.35).x,0.55,relative(post,s,0.35).z),p(relative(post,s,-0.35).x,0.55,relative(post,s,-0.35).z),0.022)
     }
     boxed(mut dst,mut n,relative(c,19.6,-2.1),0.85,0.24,0.09,1.0,MAT_RED)
-    // Timber gate of the passage beside the shop.
-    boxed(mut dst,mut n,lot(47.4,-0.55),1.5,0.05,0.1,3.0,MAT_CORNICE)
+    side_gate(mut dst,mut n,lot(45.2,0.0),3.2,true)
+    side_gate(mut dst,mut n,lot(-3.62,-0.1),3.6,false)
+}
+// Beside the shop on either end: a timber gate under a flat grey roof. On the right the stairs with their window stand behind it.
+priv fn side_gate(mut dst:[f32],mut n:u64,c:Mark,wide:f32,stairs:bool) {
+    boxed(mut dst,mut n,relative(c,wide*0.5,-0.2),wide*0.5+0.1,0.5,3.55,3.78,MAT_SHEET_METAL)
+    boxed(mut dst,mut n,relative(c,wide-0.2,-0.1),0.2,0.16,0.0,3.55,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,0.35,-0.5),0.35,0.1,0.0,3.55,MAT_PLASTER)
+    for k in 0..16 { boxed(mut dst,mut n,relative(c,wide*0.5+0.12,-0.52),wide*0.5-0.45,0.04,0.12+k.to_f32()*0.21,0.31+k.to_f32()*0.21,if k%3 == 1 { MAT_WALNUT } else { MAT_OAK }) }
+    boxed(mut dst,mut n,relative(c,wide*0.5,-0.6),wide*0.5,0.03,0.05,3.55,MAT_WALNUT)
+    if !stairs { return }
+    let back = relative(c,0.0,-6.52)
+    end_window(mut dst,mut n,back,1.7,7.1,0.75,1.2,0.0)
+    for k in 0..5 { boxed(mut dst,mut n,relative(back,0.4+k.to_f32()*0.46,0.03),0.1,0.03,4.2,5.3,MAT_DARK) }
+    boxed(mut dst,mut n,relative(back,2.75,0.03),0.33,0.03,4.1,5.25,MAT_DARK)
+    sheet(mut dst,mut n,back,p(0.1,9.3,0.9),p(3.0,9.3,0.9),p(3.0,9.62,-0.05),p(0.1,9.62,-0.05),MAT_ROOF_TILES)
 }
 
+// ---- Orterer, Takko and denns ----
+// Two long houses with flats on one ground floor. The taller one stands at the street.
+const STREET_DECK: Deck = Deck { foot: 6.2, floors: 3, storey: 3.05, eave: 16.86, rise: 0.267, bars: false, shade: MAT_RENDER+6.0 }
+const YARD_DECK: Deck = Deck { foot: 6.2, floors: 3, storey: 3.05, eave: 15.8, rise: 0.257, bars: false, shade: MAT_RENDER+6.0 }
+const BACK_DECK: Deck = Deck { foot: 6.2, floors: 2, storey: 3.05, eave: 13.2, rise: 0.26, bars: false, shade: MAT_RENDER+6.0 }
+priv fn long_front(mut dst:[f32],mut n:u64) {
+    // Seen from the street. The white ground floor stands out below the galleries.
+    let c = lot(-75.65,30.55)
+    let length:f32 = 47.5
+    boxed(mut dst,mut n,relative(c,length*0.5,-0.15),length*0.5,0.15,4.0,6.2,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,length*0.5,-0.95),length*0.5,0.95,6.06,6.18,MAT_SHEET_METAL)
+    let piers:[f32; 16] = [0.0,1.3, 13.4,15.4, 17.2,18.4, 20.2,21.4, 23.2,24.4, 26.2,27.5, 42.2,45.3, 47.15,47.5]
+    for k in 0..8 { boxed(mut dst,mut n,relative(c,(piers[k*2]+piers[k*2+1])*0.5,-0.15),(piers[k*2+1]-piers[k*2])*0.5,0.15,-0.3,4.05,if k == 7 { MAT_SHEET_METAL } else { MAT_PLASTER }) }
+    // Shop windows in dark frames on a low wall, with posters behind the glass.
+    for k in 0..2 {
+        let a:f32 = if k == 0 { 1.3 } else { 27.5 }
+        let b:f32 = if k == 0 { 13.4 } else { 42.2 }
+        boxed(mut dst,mut n,relative(c,(a+b)*0.5,-0.12),(b-a)*0.5,0.12,-0.3,0.75,MAT_STONE)
+        glazing(mut dst,mut n,relative(c,0.0,-0.18),a,b,3.75,-9.0,MAT_DARK)
+        boxed(mut dst,mut n,relative(c,(a+b)*0.5,0.0),(b-a)*0.5,0.12,3.72,4.02,MAT_DARK)
+        for j in 0..6 {
+            let x = a+(b-a)*(j.to_f32()+0.5)/6.0
+            boxed(mut dst,mut n,relative(c,x+0.45,-0.02),0.36,0.01,1.5,2.9,MAT_IVORY)
+            boxed(mut dst,mut n,relative(c,x+0.45,-0.005),0.32,0.01,2.62,2.85,MAT_RED)
+            boxed(mut dst,mut n,relative(c,x+0.45,-0.005),0.2,0.01,1.7,2.4,if j%2 == 0 { MAT_WALNUT } else { MAT_BLUE })
+            boxed(mut dst,mut n,relative(c,a+(b-a)*(j.to_f32()+1.0)/6.0-0.1,-0.02),0.13,0.05,0.75,3.75,MAT_DARK)
+        }
+    }
+    // Doors of the stock rooms under slanted awnings of metal.
+    for k in 0..4 {
+        let q = relative(c,16.3+k.to_f32()*3.0,-0.2)
+        boxed(mut dst,mut n,q,0.9,0.03,0.05,4.0,MAT_DARK)
+        for j in 0..2 { boxed(mut dst,mut n,relative(q,j.to_f32()*0.86-0.43,0.035),0.38,0.012,0.2,3.1,MAT_GLASS) }
+    }
+    sheet(mut dst,mut n,c,p(15.2,4.75,0.05),p(26.4,4.75,0.05),p(26.4,4.05,1.0),p(15.2,4.05,1.0),MAT_SHEET_METAL)
+    for k in 0..8 { bar(mut dst,mut n,c,p(15.3+k.to_f32()*1.57,3.4,0.02),p(15.3+k.to_f32()*1.57,4.05,0.98),0.03,MAT_IRON) }
+    let posts = [0.0f32,4.72,9.44,14.16,18.88,23.6,28.32,33.04,37.76,42.5,47.35]
+    loggias(mut dst,mut n,lot(-75.55,29.35),47.35,posts,STREET_DECK)
+    loggias(mut dst,mut n,face_to(lot(-28.2,16.05),STERN_ANGLE+3.141593),47.35,posts,YARD_DECK)
+    // End walls. The one towards the car park has eight windows, the other one was not seen from close by.
+    let east = aside(lot(-28.12,30.5),-1.0)
+    end_wall(mut dst,mut n,east,6.0,[3.1f32,17.05,10.6,19.4,10.62,16.8,12.5,16.3])
+    end_wall(mut dst,mut n,east,3.9,[0.0f32,6.2,14.5,6.2])
+    let rows = [7.1f32,10.15,13.2]
+    for j in 0..3 {
+        let y = rows[j]
+        end_window(mut dst,mut n,east,8.8,y,1.05,1.25,if j == 1 { 0.55 } else { 0.0 })
+        if j == 2 { continue }
+        end_window(mut dst,mut n,east,6.7,y,1.35,1.25,if j == 0 { 0.5 } else { 0.0 })
+        end_window(mut dst,mut n,east,11.6,y,1.35,1.25,0.6)
+    }
+    boxed(mut dst,mut n,relative(east,4.6,0.02),0.04,0.03,9.9,14.6,MAT_SHEET_METAL)
+    end_rails(mut dst,mut n,relative(east,1.15,0.0),STREET_DECK)
+    end_rails(mut dst,mut n,face_to(relative(east,14.45,0.0),east.a+3.141593),Deck { bars: false, ..YARD_DECK })
+    let west = aside(lot(-75.6,16.05),1.0)
+    end_wall(mut dst,mut n,west,-0.5,[0.0f32,6.2,14.5,6.2])
+    end_wall(mut dst,mut n,west,6.0,[1.95f32,16.3,3.85,16.8,3.87,19.4,11.4,17.05])
+    // The lower house in the yard. Its side to the flats behind was not seen.
+    let back = lot(-75.55,-1.36)
+    boxed(mut dst,mut n,relative(back,26.4,-0.1),26.4,0.1,0.0,6.2,MAT_PLASTER)
+    loggias(mut dst,mut n,back,52.8,[0.0f32,5.28,10.56,15.84,21.12,26.4,31.68,36.96,42.24,47.52,52.8],BACK_DECK)
+    let gable = aside(lot(-22.74,-1.36),-1.0)
+    end_wall(mut dst,mut n,gable,6.0,[1.95f32,13.7,8.45,15.4,8.47,13.0,11.4,12.3])
+    end_rails(mut dst,mut n,gable,BACK_DECK)
+    for j in 0..2 { for k in 0..2 { end_window(mut dst,mut n,gable,4.6+k.to_f32()*3.4,7.1+j.to_f32()*3.05,1.05,1.25,if j == k { 0.5 } else { 0.0 }) } }
+    end_wall(mut dst,mut n,aside(lot(-75.6,-12.7),1.0),6.0,[0.0f32,12.3,2.9,13.0,2.92,15.4,9.4,13.7])
+}
 priv fn wing(mut dst:[f32],mut n:u64) {
-    // Orterer, Takko and denns under one white band. The first corner stands open on posts.
+    // One white band above all three shops. The first corner stands open on grey posts.
     let c = aside(lot(-28.1,28.9),-1.0)
-    boxed(mut dst,mut n,relative(c,5.9,-0.2),5.9,0.2,3.4,6.22,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,20.6,-0.2),8.9,0.2,3.4,5.6,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,14.75,-1.1),14.75,1.1,3.35,3.45,MAT_PLASTER)
-    for k in 0..8 { boxed(mut dst,mut n,relative(c,k.to_f32()*4.16+0.2,-0.22),0.2,0.2,0.0,3.42,if k == 0 { MAT_PLASTER } else { MAT_SHEET_METAL }) }
+    boxed(mut dst,mut n,relative(c,-0.85,-0.2),0.85,0.2,3.9,6.2,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,20.6,-0.2),8.9,0.2,3.9,5.7,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,13.9,-1.1),15.6,1.1,3.85,3.95,MAT_PLASTER)
+    for k in 0..7 { boxed(mut dst,mut n,relative(c,[-1.4f32,0.3,5.7,11.1,15.4,21.4,29.1][k],-0.24),0.24,0.24,0.0,3.92,MAT_SHEET_METAL) }
     let shop = relative(c,0.0,-1.9)
-    glazing(mut dst,mut n,shop,0.2,12.0,3.35,8.3,MAT_DARK)
-    glazing(mut dst,mut n,shop,12.0,29.3,3.35,18.3,MAT_DARK)
+    glazing(mut dst,mut n,shop,-1.4,12.0,3.85,8.3,MAT_DARK)
+    glazing(mut dst,mut n,shop,12.0,29.3,3.85,18.3,MAT_DARK)
     // Drink crates on the pavement, sorted by colour.
     for k in 0..14 {
         let tint = [MAT_BLUE,MAT_BOTTLE,MAT_RED,MAT_YELLOW,MAT_WALNUT,MAT_TEAL,MAT_BLUE]
@@ -201,10 +219,9 @@ priv fn wing(mut dst:[f32],mut n:u64) {
     boxed(mut dst,mut n,relative(gable,5.75,-0.2),5.75,0.2,3.4,6.22,MAT_PLASTER)
     glazing(mut dst,mut n,relative(gable,0.0,-0.15),0.3,11.3,3.4,5.7,MAT_DARK)
     // Return wall between the two fronts.
-    boxed(mut dst,mut n,lot(-25.4,-1.25),2.7,0.08,0.0,3.95,MAT_PLASTER)
-    // Shop window towards the street.
-    let south = lot(-39.5,29.0)
-    glazing(mut dst,mut n,relative(south,0.0,0.06),0.0,10.8,3.2,-9.0,MAT_DARK)
+    boxed(mut dst,mut n,lot(-25.4,-1.25),2.7,0.08,0.0,6.2,MAT_PLASTER)
+    // White parasols on the terrace above Takko.
+    for k in 0..3 { let q = lot(-31.5-k.to_f32()*4.2,3.4+k.to_f32()*2.1); ring(mut dst,mut n,q.x,q.z,5.6,7.9,0.03,0.03,MAT_ZINC); ring(mut dst,mut n,q.x,q.z,7.4,7.95,1.6,0.05,if k == 1 { MAT_BOTTLE } else { MAT_IVORY }) }
 }
 
 // Penny's canopy: glass on steel beams, one round column at the free corner, and red panels.
@@ -233,44 +250,90 @@ priv fn trolley_house(mut dst:[f32],mut n:u64,c:Mark,l:f32,w:f32,trim:f32) {
     boxed(mut dst,mut n,relative(c,-l,0.0),0.045,w,2.2,2.3,trim)
     boxed(mut dst,mut n,c,l,w,2.3,2.33,MAT_CLEAR)
 }
+const PENNY_DECK: Deck = Deck { foot: 5.62, floors: 3, storey: 2.85, eave: 14.8, rise: 0.45, bars: true, shade: MAT_IVORY }
 priv fn penny(mut dst:[f32],mut n:u64) {
     let c = aside(lot(70.4,-18.8),1.0)
-    let length:f32 = 50.0
-    // White wall with shop windows, door, passage and the small shops to the south.
-    let piers:[f32; 20] = [0.0,14.2, 18.7,19.4, 23.4,24.2, 26.0,26.5, 31.3,32.4, 38.0,39.0, 41.4,42.0, 48.6,50.0, 14.2,14.4, 49.9,50.0]
-    for k in 0..10 {
-        let from = piers[k*2]
-        let to = piers[k*2+1]
-        boxed(mut dst,mut n,relative(c,(from+to)*0.5,-0.2),(to-from)*0.5,0.2,0.0,3.6,MAT_PLASTER)
-    }
-    boxed(mut dst,mut n,relative(c,length*0.5,-0.2),length*0.5,0.2,3.55,5.2,MAT_PLASTER)
+    let length:f32 = 50.3
+    // White wall with shop windows and the door of Penny. To the south the small shops lie in an arcade.
+    let piers:[f32; 10] = [0.0,14.2, 18.7,19.4, 23.4,24.6, 14.2,14.4, 0.0,0.2]
+    for k in 0..5 { boxed(mut dst,mut n,relative(c,(piers[k*2]+piers[k*2+1])*0.5,-0.2),(piers[k*2+1]-piers[k*2])*0.5,0.2,0.0,3.6,MAT_PLASTER) }
+    for at in [27.4f32,31.0,37.3,41.8,45.9,50.0] { boxed(mut dst,mut n,relative(c,at,-0.25),0.27,0.25,0.0,3.6,MAT_PLASTER) }
+    boxed(mut dst,mut n,relative(c,length*0.5,-0.2),length*0.5,0.2,3.45,5.62,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(c,37.4,-1.1),12.9,0.9,3.42,3.5,MAT_PLASTER)
     let shop = relative(c,0.0,-0.3)
-    glazing(mut dst,mut n,shop,14.4,18.7,3.55,-9.0,MAT_RED)
-    glazing(mut dst,mut n,shop,19.4,23.4,3.55,21.2,MAT_RED)
-    glazing(mut dst,mut n,shop,26.5,31.3,2.75,-9.0,MAT_SHEET_METAL)
-    glazing(mut dst,mut n,shop,32.4,38.0,2.75,37.4,MAT_SHEET_METAL)
-    glazing(mut dst,mut n,shop,42.0,48.6,3.2,45.4,MAT_SHEET_METAL)
-    glazing(mut dst,mut n,shop,39.0,41.4,3.2,-9.0,MAT_SHEET_METAL)
-    boxed(mut dst,mut n,relative(shop,28.9,0.0),2.4,0.08,2.7,3.6,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(shop,35.2,0.0),2.8,0.08,2.7,3.6,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(shop,43.8,0.0),4.9,0.08,3.2,3.6,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(c,25.1,-1.6),0.9,0.03,0.05,3.55,MAT_DARK)
+    glazing(mut dst,mut n,shop,14.4,18.7,3.45,-9.0,MAT_RED)
+    glazing(mut dst,mut n,shop,19.4,23.4,3.45,21.2,MAT_RED)
+    let inner = relative(c,0.0,-1.9)
+    boxed(mut dst,mut n,relative(c,24.55,-1.1),0.08,0.9,0.0,3.45,MAT_PLASTER)
+    glazing(mut dst,mut n,inner,24.6,31.3,2.85,-9.0,MAT_SHEET_METAL)
+    glazing(mut dst,mut n,inner,31.7,39.4,2.85,37.4,MAT_SHEET_METAL)
+    glazing(mut dst,mut n,inner,39.8,50.2,2.85,45.4,MAT_DARK)
+    for at in [31.5f32,39.6] { boxed(mut dst,mut n,relative(inner,at,0.0),0.2,0.08,0.0,3.45,MAT_PLASTER) }
+    boxed(mut dst,mut n,relative(inner,37.4,0.0),12.9,0.08,2.8,3.45,MAT_PLASTER)
     canopy(mut dst,mut n,relative(c,14.3,0.0))
     trolley_house(mut dst,mut n,relative(c,17.0,3.5),2.3,1.3,MAT_RED)
-    galleries(mut dst,mut n,c,length,5.2,3,3.2,6.25,true)
-    for k in 0..4 { downpipe(mut dst,mut n,relative(c,[13.6f32,25.3,38.5,49.3][k],0.09),14.6) }
-    // Red awning of the bar, and the tables under it.
-    let bar = relative(c,37.4,0.0)
-    quad(mut dst,mut n,p(relative(bar,-2.9,0.1).x,3.55,relative(bar,-2.9,0.1).z),p(relative(bar,2.9,0.1).x,3.55,relative(bar,2.9,0.1).z),
-        p(relative(bar,2.9,0.62).x,3.46,relative(bar,2.9,0.62).z),p(relative(bar,-2.9,0.62).x,3.46,relative(bar,-2.9,0.62).z),MAT_RED)
-    // Windows of the pharmacy and of Penny towards the street.
-    let south = lot(76.2,31.55)
-    boxed(mut dst,mut n,relative(south,5.0,-0.1),5.0,0.1,3.2,6.22,MAT_PLASTER)
-    boxed(mut dst,mut n,relative(south,5.0,-0.1),5.0,0.1,0.0,0.55,MAT_PLASTER)
-    for k in 0..3 { boxed(mut dst,mut n,relative(south,[0.2f32,3.9,9.7][k],-0.1),0.3,0.1,0.5,3.25,MAT_PLASTER) }
-    glazing(mut dst,mut n,relative(south,0.0,-0.12),0.5,3.6,3.2,-9.0,MAT_SHEET_METAL)
-    glazing(mut dst,mut n,relative(south,0.0,-0.12),4.2,9.4,3.2,-9.0,MAT_SHEET_METAL)
-    boxed(mut dst,mut n,lot(82.6,31.62),2.55,0.1,4.02,5.38,MAT_RED)
+    let posts = [0.0f32,4.6,10.3,16.2,21.8,27.4,31.0,37.3,41.8,45.9,50.3]
+    loggias(mut dst,mut n,c,length,posts,PENNY_DECK)
+    // The side to Breslauer Weg has the same galleries, closed with pale panels. The yard below was not seen.
+    let yard_side = aside(lot(86.2,31.55),-1.0)
+    boxed(mut dst,mut n,relative(yard_side,length*0.5,-0.1),length*0.5,0.1,-0.5,6.0,MAT_PLASTER)
+    // Around the corner the pharmacy has another window.
+    boxed(mut dst,mut n,relative(yard_side,3.9,0.02),3.3,0.03,0.3,3.1,MAT_DARK)
+    for k in 0..5 { boxed(mut dst,mut n,relative(yard_side,1.3+k.to_f32()*1.3,0.06),0.58,0.012,0.4,2.7,MAT_SHOP_WINDOW) }
+    boxed(mut dst,mut n,relative(yard_side,3.9,0.07),3.3,0.1,2.8,3.1,MAT_DARK)
+    loggias(mut dst,mut n,yard_side,length,posts,Deck { foot: 5.9, bars: false, eave: 15.0, rise: 0.24, ..PENNY_DECK })
+    street_end(mut dst,mut n)
+    let north = face_to(lot(86.25,-18.95),STERN_ANGLE+3.141593)
+    end_wall(mut dst,mut n,north,-0.5,[0.0f32,6.0,15.85,5.6])
+    end_wall(mut dst,mut n,north,5.6,[1.95f32,15.5,10.0,17.4,13.9,15.7])
+    end_rails(mut dst,mut n,face_to(relative(north,15.8,0.0),north.a+3.141593),PENNY_DECK)
+}
+// The end towards the street: grey panels of rough plaster, two flue pipes of steel, narrow windows, the pharmacy below.
+priv fn street_end(mut dst:[f32],mut n:u64) {
+    let c = lot(70.4,31.58)
+    end_wall(mut dst,mut n,c,5.6,[1.95f32,15.65,5.8,17.4,13.9,15.45])
+    end_rails(mut dst,mut n,c,PENNY_DECK)
+    end_rails(mut dst,mut n,face_to(relative(c,15.8,0.0),c.a+3.141593),Deck { foot: 5.9, bars: true, ..PENNY_DECK })
+    // Ground floor, a little wider than the flats, with its openings.
+    let front = relative(c,0.0,0.06)
+    let parts:[f32; 24] = [0.0,0.5,0.0,5.7, 0.5,1.9,3.2,5.7, 1.9,2.5,0.0,5.7, 2.5,5.1,3.05,5.7, 5.1,8.3,0.0,5.7, 8.3,16.4,3.05,5.7]
+    for k in 0..6 { boxed(mut dst,mut n,relative(front,(parts[k*4]+parts[k*4+1])*0.5,-0.12),(parts[k*4+1]-parts[k*4])*0.5,0.12,parts[k*4+2],parts[k*4+3],MAT_PLASTER) }
+    boxed(mut dst,mut n,relative(front,15.9,-0.12),0.5,0.12,0.0,3.1,MAT_PLASTER)
+    boxed(mut dst,mut n,relative(front,1.95,-0.9),0.06,0.95,0.0,3.45,MAT_PLASTER)
+    for k in 0..2 {
+        let a:f32 = if k == 0 { 2.5 } else { 8.3 }
+        let b:f32 = if k == 0 { 5.1 } else { 15.4 }
+        // A frame of rough grey plaster around each, and the box of the shutter.
+        boxed(mut dst,mut n,relative(front,(a+b)*0.5,0.01),(b-a)*0.5+0.28,0.02,3.0,3.42,MAT_RENDER+2.0)
+        for j in 0..2 { boxed(mut dst,mut n,relative(front,if j == 0 { a-0.14 } else { b+0.14 },0.01),0.14,0.02,0.1,3.05,MAT_RENDER+2.0) }
+        glazing(mut dst,mut n,relative(front,0.0,-0.12),a,b,2.95,-9.0,MAT_DARK)
+        boxed(mut dst,mut n,relative(front,(a+b)*0.5,0.03),(b-a)*0.5,0.1,2.74,3.05,MAT_DARK)
+    }
+    boxed(mut dst,mut n,relative(front,10.0,-0.05),1.68,0.02,0.25,1.05,MAT_IVORY)
+    boxed(mut dst,mut n,relative(front,12.45,-0.05),0.6,0.02,0.25,1.05,MAT_IVORY)
+    ring(mut dst,mut n,relative(front,12.45,0.0).x,relative(front,12.45,0.0).z,0.35,0.95,0.03,0.03,MAT_BOTTLE)
+    for j in 0..3 {
+        let y = 5.95+j.to_f32()*2.95
+        let top = if j == 2 { 2.35 } else { 2.0 }
+        boxed(mut dst,mut n,relative(c,3.95,0.015),1.6,0.02,y,y+top,MAT_RENDER+2.0)
+        end_window(mut dst,mut n,c,7.85,6.55+j.to_f32()*2.9,0.55,1.2,0.0)
+        end_window(mut dst,mut n,c,9.2,6.55+j.to_f32()*2.9,0.72,1.2,0.0)
+    }
+    for k in 0..2 {
+        let pipe = relative(c,6.4+k.to_f32()*0.62,0.36)
+        let r = 0.2-0.04*k.to_f32()
+        for j in 0..9 { ring(mut dst,mut n,pipe.x,pipe.z,0.1+j.to_f32()*2.08,2.15+j.to_f32()*2.08,r,r,MAT_ZINC); ring(mut dst,mut n,pipe.x,pipe.z,2.08+j.to_f32()*2.08,2.2+j.to_f32()*2.08,r+0.025,r+0.025,MAT_SHEET_METAL) }
+        for j in 0..4 { boxed(mut dst,mut n,relative(pipe,0.0,-0.18),0.04,0.18,3.0+j.to_f32()*3.6,3.06+j.to_f32()*3.6,MAT_ZINC) }
+    }
+    // The lamp of the pharmacy, a white and red box on an arm.
+    let box_at = face_to(relative(c,1.0,0.75),c.a+0.7853982)
+    bar(mut dst,mut n,c,p(1.0,4.35,0.0),p(1.0,4.7,0.7),0.035,MAT_ZINC)
+    boxed(mut dst,mut n,box_at,0.36,0.36,4.35,5.05,MAT_IVORY)
+    boxed(mut dst,mut n,box_at,0.375,0.24,4.45,4.95,MAT_RED)
+    boxed(mut dst,mut n,box_at,0.24,0.375,4.45,4.95,MAT_RED)
+    // Backs of the two signs.
+    boxed(mut dst,mut n,relative(front,13.4,0.1),2.2,0.1,4.2,5.3,MAT_RED)
+    boxed(mut dst,mut n,relative(front,3.75,0.08),1.55,0.08,4.2,4.95,MAT_ZINC)
 }
 
 // ---- What stands on the car park ----
@@ -318,17 +381,16 @@ priv fn racks(mut dst:[f32],mut n:u64,c:Mark,count:u64) {
 priv fn stop_shelter(mut dst:[f32],mut n:u64) {
     // Bus stop Am Stern, with a dark red frame.
     let c = lot(6.2,35.4)
-    for k in 0..3 { boxed(mut dst,mut n,relative(c,k.to_f32()*2.0-2.0,-0.65),0.05,0.05,0.05,2.4,MAT_CORNICE) }
-    for k in 0..2 { boxed(mut dst,mut n,relative(c,k.to_f32()*4.0-2.0,0.6),0.05,0.05,0.05,2.4,MAT_CORNICE) }
-    boxed(mut dst,mut n,c,2.25,0.85,2.4,2.6,MAT_CORNICE)
+    for k in 0..3 { boxed(mut dst,mut n,relative(c,k.to_f32()*2.0-2.0,-0.65),0.05,0.05,0.05,2.4,MAT_WALNUT) }
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,k.to_f32()*4.0-2.0,0.6),0.05,0.05,0.05,2.4,MAT_WALNUT) }
+    boxed(mut dst,mut n,c,2.25,0.85,2.4,2.6,MAT_WALNUT)
     boxed(mut dst,mut n,relative(c,0.0,-0.65),2.0,0.012,0.25,2.3,MAT_CLEAR)
     boxed(mut dst,mut n,relative(c,-2.0,0.0),0.012,0.6,0.25,2.3,MAT_CLEAR)
     boxed(mut dst,mut n,relative(c,2.0,0.0),0.06,0.6,0.3,2.2,MAT_RED)
     boxed(mut dst,mut n,relative(c,-0.3,-0.35),1.3,0.2,0.42,0.47,MAT_WALNUT)
-    let pole = lot(2.2,35.95)
+    let pole = lot(9.4,36.35)
     ring(mut dst,mut n,pole.x,pole.z,0.0,3.05,0.035,0.035,MAT_BOTTLE)
-    boxed(mut dst,mut n,lot(2.2,35.98),0.27,0.02,1.2,3.02,MAT_TEAL)
-    boxed(mut dst,mut n,lot(3.2,35.7),0.2,0.2,0.05,0.95,MAT_SAND)
+    boxed(mut dst,mut n,lot(9.4,36.38),0.27,0.02,1.2,3.02,MAT_TEAL)
 }
 priv fn furnish(mut dst:[f32],mut n:u64) {
     trolley_house(mut dst,mut n,aside(lot(26.3,2.8),1.0),2.4,1.15,MAT_ZINC)
@@ -344,11 +406,19 @@ priv fn furnish(mut dst:[f32],mut n:u64) {
     for k in 4..8 { floodlight(mut dst,mut n,face_to(mast_at(k),STERN_ANGLE+3.141593),1) }
     barrier(mut dst,mut n,lot(-8.1,32.2),true)
     barrier(mut dst,mut n,lot(57.3,30.4),true)
-    // Tall signs at the two drives.
-    for k in 0..2 { boxed(mut dst,mut n,lot(-20.15+k.to_f32()*1.9,34.55),0.05,0.09,0.0,6.9,MAT_IVORY) }
-    boxed(mut dst,mut n,lot(-19.2,34.55),0.87,0.05,2.45,6.8,MAT_IVORY)
-    for k in 0..2 { boxed(mut dst,mut n,lot(65.72+k.to_f32()*1.76,35.3),0.1,0.13,0.0,5.4,MAT_RED) }
-    boxed(mut dst,mut n,lot(66.6,35.3),0.8,0.1,1.75,5.35,MAT_RED)
+    // Tall signs at the two drives, to be read from both sides of the street. The red one stands on slanting feet.
+    for k in 0..2 { boxed(mut dst,mut n,lot(-18.3,31.0+k.to_f32()*2.3),0.1,0.09,0.0,5.35,MAT_ZINC) }
+    for k in 0..3 { let y = [2.0f32,3.2,4.2][k]; boxed(mut dst,mut n,lot(-18.3,32.15),0.06,1.06,y,y+[1.1f32,0.92,0.98][k],MAT_IVORY) }
+    for k in 0..2 {
+        let foot = lot(67.3,31.6+k.to_f32()*2.3)
+        boxed(mut dst,mut n,foot,0.1,0.11,0.7,5.45,MAT_RED)
+        let out = k.to_f32()*2.0-1.0
+        for j in 0..2 { let x = j.to_f32()*0.2-0.1; sheet(mut dst,mut n,foot,p(x,0.0,-0.11*out),p(x,0.0,0.45*out),p(x,0.85,0.11*out),p(x,0.85,-0.11*out),MAT_RED) }
+        sheet(mut dst,mut n,foot,p(-0.1,0.0,0.45*out),p(0.1,0.0,0.45*out),p(0.1,0.85,0.11*out),p(-0.1,0.85,0.11*out),MAT_RED)
+    }
+    for k in 0..4 { let y = [2.28f32,2.95,3.6,4.35][k]; boxed(mut dst,mut n,lot(67.3,32.75),0.08,1.08,y,y+[0.6f32,0.56,0.62,1.02][k],if k == 3 { MAT_RED } else { MAT_IVORY }) }
+    floor_of(mut dst,mut n,lot(0.0,0.0),65.4,30.0,69.6,34.0,0.07,MAT_GROUND_COVER)
+    floor_of(mut dst,mut n,lot(0.0,0.0),66.7,31.0,67.9,34.0,0.078,MAT_PATH_GRAVEL)
     stop_shelter(mut dst,mut n)
 }
 
@@ -407,6 +477,8 @@ priv fn edeka_yard(mut dst:[f32],mut n:u64) {
 
 fn stern(mut dst:[f32],mut n:u64,relief:[f32]) {
     paving(mut dst,mut n)
+    street_at_stern(mut dst,mut n)
+    hornbeams(mut dst,mut n)
     edeka_yard(mut dst,mut n)
     furnish(mut dst,mut n)
     // Everything on a building is level.
@@ -415,6 +487,7 @@ fn stern(mut dst:[f32],mut n:u64,relief:[f32]) {
     level(mut dst,from,n,height(relief,lot(23.0,1.0).x,lot(23.0,1.0).z))
     from = n
     wing(mut dst,mut n)
+    long_front(mut dst,mut n)
     level(mut dst,from,n,height(relief,lot(-26.0,12.0).x,lot(-26.0,12.0).z))
     from = n
     penny(mut dst,mut n)

@@ -125,7 +125,7 @@ export function createSearch({fly,camera,calm}){
   const ours=link=>/^#(district|street|place)=/.test(link)
   return {
     // marked is the result whose label is on the model.
-    visit,get,entries:()=>entries,marked:()=>marked?.entry ?? null,
+    visit,choose,get,close:()=>close(),entries:()=>entries,marked:()=>marked?.entry ?? null,
     // The entry a link points to, if the map has it.
     async linked(link){
       if(!ours(link)) return null

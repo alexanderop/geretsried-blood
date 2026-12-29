@@ -15,7 +15,7 @@ ROADS = {"primary":95, "secondary":80, "tertiary":76, "unclassified":45, "pedest
 CATEGORIES = {"city":46, "swim":60, "school":50, "grocery":44, "food":42, "shop":36, "health":34, "sport":34, "fitness":32, "home":30, "play":18, "transport":16}
 # Kinds that people use to find their way, and kinds that nobody looks for from afar.
 KINDS = {"Town hall":88, "Church":70, "Mosque":66, "Museum":66, "Library":60, "Stadium":66, "Ice rink":66, "School":64, "Market":64, "Shopping centre":68, "Fire station":56, "Police":56,
-         "Petrol station":30, "Public toilet":8, "ATM":8, "EV charging":8, "Car wash":14}
+         "Chapel":66, "Former church":62, "Ruin":58, "Monument":56, "Village centre":60, "Estate":62, "Power station":60, "New quarter":58, "Square":44, "Cemetery":60, "Fire service school":64, "Bridge":44, "Petrol station":30, "Public toilet":8, "ATM":8, "EV charging":8, "Car wash":14}
 
 def place_label(place, house, tenants, sign, whole):
     """house are the walls of the building with this place, tenants the number of places in it.

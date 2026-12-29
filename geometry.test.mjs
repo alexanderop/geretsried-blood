@@ -10,7 +10,7 @@ const {instance:{exports:e}}=await WebAssembly.instantiate(readFileSync(at('city
 e.__wasm_call_ctors?.()
 const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
-const {tile:size,materials,forms,tiles:town}=JSON.parse(readFileSync(at('names.json')))
+const {tile:size,materials,forms,records:R,tiles:town}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
 const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(80), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
@@ -70,9 +70,9 @@ for(const {at:[column,row],data,far,distant,look,flock} of tiles){
   e.lighting(...records,...bytes(field),...state)
   note(name+'lighting',field,field[1])
   note(name+'lamps',rows,e.lanterns(...records,...rows)*3)
-  // The distant version has the walls and roofs of the survey, rounded to 2 cm, and the same trees.
+  // The distant version has the walls and roofs of the survey, also those that are built by hand close up, rounded to 2 cm, and the same trees.
   const source=[...view(survey,raw.length/4)], picked=(from,wanted)=>{const list=[];for(let i=0;i<source.length;i+=10) if(wanted(source[i])) list.push(...source.slice(i+1,i+from));return list}
-  const walls=picked(10,m=>m>=1000 || m>=1 && m<2), grown=e.plants(...records,...rows,...relief)*8, trees=view(rows,grown).slice()
+  const walls=picked(10,m=>m>=1000 || m>=1 && m<2 || m>=R.far_roof && m<R.far_roof+1), grown=e.plants(...records,...rows,...relief)*8, trees=view(rows,grown).slice()
   const file=readFileSync(at(far)), small=unpack(file.buffer.slice(file.byteOffset,file.byteOffset+file.length),[column,row],(x,z)=>e.altitude(...relief,x,z)), corners=[]
   for(let i=0;i<small.mesh.length;i+=15) if(small.mesh[i+3]>=1000 || small.mesh[i+3]<2) for(const k of [0,5,10]) corners.push(...small.mesh.subarray(i+k,i+k+3))
   // Triangles that vanish when rounded are left out, so the highest and the outermost points are compared.

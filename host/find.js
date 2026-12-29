@@ -7,6 +7,9 @@ const GERMAN={'Beer garden':'Biergarten Gasthaus','Bakery':'Bäckerei','Bank':'G
   'Funeral director':'Bestattung','Gym':'Fitnessstudio','Hairdresser':'Friseur','Horse riding':'Reitplatz','Ice cream':'Eisdiele Eis','Ice rink':'Eisstadion','Kindergarten':'Kita','Library':'Bücherei Bibliothek','Market':'Wochenmarkt',
   'Optician':'Optiker Brillen','Petrol station':'Tankstelle','Pharmacy':'Apotheke','Physiotherapist':'Physiotherapie Krankengymnastik','Playground':'Spielplatz','Police':'Polizei','Post office':'Post Paket','Pub':'Kneipe',
   'Public toilet':'Toilette WC','Restaurant':'Gaststätte','School':'Schule','Sports hall':'Turnhalle','Supermarket':'Supermarkt Lebensmittel','Swimming pool':'Hallenbad Schwimmbad','Takeaway':'Imbiss','Tennis court':'Tennisplatz',
+  'Chapel':'Kapelle Kirche','Former church':'Kirche','Ruin':'Ruine','Monument':'Denkmal','Village centre':'Dorfplatz Ortsmitte Kirche','Estate':'Gutshof Gut','Fire service school':'Feuerwehr Schule','Power station':'Kraftwerk Erdwärme',
+  'New quarter':'Neubau Wohnungen','Square':'Platz','Cemetery':'Friedhof','Events venue':'Veranstaltung Konzert Theater','Adult education':'VHS Volkshochschule','Animal shelter':'Tierheim','Bridge':'Brücke','Factory':'Fabrik Firma',
+  'Public utility':'Stadtwerke','Recycling centre':'Wertstoffhof Müll','Civil protection':'Technisches Hilfswerk','Depot':'Bauhof',
   'Town hall':'Rathaus Stadtverwaltung','Travel agency':'Reisebüro','Vet':'Tierarzt'}
 // Shown before anyone types, at most two of a kind.
 const LANDMARKS=['Town hall','Market','Museum','Library','Church','Swimming pool','Ice rink'], SHOWN=6

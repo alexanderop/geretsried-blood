@@ -52,21 +52,30 @@ def clear(tile, frame):
         gone = kind in CLEARED and frame.within(x, z)
         gone |= kind == R.road and record[7] == 3 and frame.within(x, z)
         gone |= kind == R.parked_car and any(math.dist((x, z), frame.at(*mouth)) < 9 for mouth in frame.plan["mouths"])
+        # The edge of a roof above an open front is built together with the front.
+        gone |= kind == R.eave and any(along(frame, line, [record[1:4:2], record[4:7:2]]) for line in frame.plan["open"] if not line[4])
         if gone: continue
         keep = lambda kind, face: tile.data.extend(struct.pack("<10f", kind, *face))
+        if R.roof <= kind < R.roof+1 and any(all(west < d < east and north < s < south for d, s in local(frame, record[1:])) for west, north, east, south in frame.plan.get("lids", [])):
+            keep(kind-R.roof+R.far_roof, record[1:])
+            continue
         kept = opened(frame, record[1:]) if R.wall <= kind < R.far_wall else [record[1:]]
         for face in kept: keep(kind, face)
         # From far away the plain wall takes the place of the front.
         if kept != [record[1:]]: keep(kind-R.wall+R.far_wall, record[1:])
     tile.crowns = [crown for crown in tile.crowns if not frame.within(*crown[:2])]
 
+def local(frame, face): return [frame.back(face[k], face[k+2]) for k in (0,3,6)]
+def along(frame, line, points):
+    """Do all points lie on the front that a line of "open" describes?"""
+    axis, place, low, high, _ = line
+    across, beside = (0, 1) if axis == "d" else (1, 0)
+    return all(abs(p[across]-place) <= .5 and low-.3 < p[beside] < high+.3 for p in (frame.back(*q) for q in points))
+
 def opened(frame, face):
     """The part of a wall that stays above a shop front, or the wall as it was."""
-    local = [frame.back(face[k], face[k+2]) for k in (0,3,6)]
-    for axis, place, low, high, top in frame.plan["open"]:
-        across, along = (0, 1) if axis == "d" else (1, 0)
-        if any(abs(p[across]-place) > .5 or not low-.3 < p[along] < high+.3 for p in local) or not upright(face): continue
-        return above(face, top) if top else []
+    for line in frame.plan["open"]:
+        if along(frame, line, [(face[k], face[k+2]) for k in (0,3,6)]) and upright(face): return above(face, line[4]) if line[4] else []
     return [face]
 
 def above(face, height):
@@ -102,7 +111,9 @@ def hang(tile, frame, sign):
     width, height = sign["size"]
     tile.stand(tile.town.ground.at(*frame.at(*sign["at"])))
     # The frame around it is part of the sign, only ordinary shops get an iron one.
-    tile.emit(R.shop, *frame.at(*sign["at"]), *frame.way(*sign["face"]), len(tile.cells), width, sign["y"], height)
+    (d, s), (u, v) = sign["at"], sign["face"]
+    tile.emit(R.shop, *frame.at(d, s), *frame.way(u, v), len(tile.cells), width, sign["y"], height)
+    if "both" in sign: tile.emit(R.shop, *frame.at(d-u*sign["both"], s-v*sign["both"]), *frame.way(-u, -v), len(tile.cells), width, sign["y"], height)
     tile.cells.append(cell(len(tile.cells), sign["text"], sign["style"], width, height))
 
 def cell(k, text, style, width, height):
@@ -135,10 +146,12 @@ def ring(text, w, h):
     yield f'<circle r="{.46*h}" fill="#b9bcbe"/><circle r="{.42*h}" fill="{WHITE}"/><circle r="{.34*h}" fill="none" stroke="{RED}" stroke-width="{.075*h}"/>'
     yield words(text, 0, 0, .42*h, RED, 0, SERIF)
 def orterer(text, w, h):
+    # The bows stay on the sign, however flat it is. What sticks out would show on the next one.
+    wide = min(w, 1.15*h)
     for k, colour in enumerate((RED, WHITE, "#e8641b", WHITE)):
-        r = (.40-k*.09)*w
+        r = (.40-k*.09)*wide
         yield f'<path d="M{-r:.2f} {.02*h:.2f}A{r:.2f} {r:.2f} 0 0 1 {r:.2f} {.02*h:.2f}Z" fill="{colour}"/>'
-    yield words(text, 0, .2*h, .3*h, BLUE, .82*w)
+    yield words(text, 0, .2*h, .3*h, BLUE, .82*wide)
 def green(text, w, h):
     first, *rest = text.split(" ") if " " in text else text.split("-")
     yield plate(w, h, GREEN); yield words(first, 0, -.2*h, .3*h, WHITE, 0); yield words(" ".join(rest), 0, .18*h, .32*h, WHITE, .84*w)
@@ -173,6 +186,36 @@ def marc(text, w, h):
     yield f'<rect x="{-.48*w}" y="{.26*h:.2f}" width="{.94*w}" height="{.07*h:.2f}" fill="#d9a514"/>'
 def waldorf(text, w, h):
     for word, x, y, size in zip(text.split(" "), (-.18, 0, .2), (-.3, 0, .3), (.24, .27, .24)): yield words(word, x*w, y*h, size*h, "#2f6a7c", .94*w if y == 0 else 0)
+def daniele(text, w, h):
+    # The name in script below a steaming cup.
+    yield words(text, -.1*w, .16*h, .42*h, "#3b2a28", .74*w, SCRIPT)
+    for path in (f"M{.2*w} {-.2*h}h{.2*w}q0 {.26*h} {-.1*w} {.26*h}t{-.1*w} {-.26*h}Z", f"M{.4*w} {-.16*h}q{.09*w} 0 {.02*w} {.14*h}", f"M{.27*w} {-.28*h}q{.05*w} {-.08*h} 0 {-.16*h}", f"M{.33*w} {-.28*h}q{.05*w} {-.08*h} 0 {-.16*h}", f"M{.14*w} {.12*h}h{.32*w}"):
+        yield f'<path d="{path}" fill="none" stroke="#3b2a28" stroke-width="{.035*h}"/>'
+def pair(text, w, h):
+    # Two firms share the lowest board.
+    first, name = text.rsplit(" ", 1)
+    yield plate(w, h, "#f3f1ea"); yield words(first, -.27*w, .05*h, .42*h, "#3b2a28", .34*w, SCRIPT)
+    yield f'<rect x="{-.01*w}" y="{-.4*h}" width="{.012*w}" height="{.8*h}" fill="#c9c6bd"/>'
+    yield words("Schlüsseldienst", .26*w, -.2*h, .24*h, "#222", .4*w, ' font-weight="normal"'); yield words(name, .26*w, .2*h, .4*h, "#111", .38*w)
+def wyrwich(text, w, h):
+    # The name in red at both ends, what the firm does in the middle.
+    yield plate(w, h, "#f2f2ef")
+    for x in (-.33, .33): yield words(text, x*w, 0, .62*h, "#cf3430", .24*w)
+    yield f'<path d="M{-.17*w:.2f} {.3*h:.2f}q{-.012*w:.3f} {-.35*h:.2f} {.008*w:.3f} {-.62*h:.2f}q{.0:.1f} {.25*h:.2f} {.012*w:.3f} {.62*h:.2f}Z" fill="#e2553c"/>'
+    yield words("Heizung | Sanitär | Klimatechnik", .01*w, 0, .3*h, "#2b3e63", .27*w, ' font-weight="normal"')
+def halves(over, under, more):
+    """Two lines on two colours, for the boards of a newspaper shop."""
+    def draw(text, w, h):
+        yield plate(w, h, over); yield f'<rect x="{-w/2}" y="{.05*h:.2f}" width="{w}" height="{.45*h:.2f}" fill="{under[0]}"/>'
+        yield words(text, 0, -.22*h, .34*h, WHITE, .88*w, SERIF); yield words(more, 0, .27*h, .3*h, under[1], .7*w)
+    return draw
+def lotto(text, w, h):
+    yield plate(w, h, YELLOW)
+    for k in range(4): yield f'<ellipse cx="{-.3*w}" cy="{-.1*h}" rx="{.05*h}" ry="{.16*h}" transform="rotate({45+90*k} {-.3*w} {-.1*h}) translate(0 {-.14*h})" fill="{RED}"/>'
+    yield words(text, .1*w, -.1*h, .5*h, RED, .56*w); yield words("Lotto · Tabak · Zeitschriften", 0, .36*h, .2*h, "#222", .84*w)
+def stele(text, w, h):
+    yield plate(w, h, "#9c1c22")
+    yield f'<g transform="rotate(-90)">{words(text, 0, 0, .5*w, WHITE, .8*h)}</g>'
 def stop(text, w, h):
     yield plate(w, h, YELLOW); yield f'<circle r="{.44*h}" fill="#00713d"/><circle r="{.36*h}" fill="{YELLOW}"/>'; yield words(text, 0, 0, .5*h, "#00713d", 0)
 def timetable(text, w, h):
@@ -190,8 +233,9 @@ def halt(text, w, h):
     yield text
 
 STYLES = {"penny":penny, "halt":halt, "number":plain(BLUE, WHITE, .5, .7), "rossmann":plain(None, "#d5232a", .92, .74, SERIF), "rossmann-door":plain("#15171a", "#d5232a", .7, .72, SERIF), "ring":ring, "orterer":orterer, "orterer-board":lambda text, w, h: [plate(w, h, "#f3f1ea"), *orterer(text, w, h)],
-          "takko":plain("#ffd500", "#1b2a6b", .78, .5), "denns":plain(None, GREEN, .94, .62), "green":green, "geyer":geyer, "daniele":plain(None, "#3b2a28", .8, .5, SCRIPT), "daniele-board":plain("#f3f1ea", "#3b2a28", .8, .6, SCRIPT),
+          "takko":plain("#ffd500", "#1b2a6b", .78, .5), "denns":plain(None, GREEN, .94, .62), "green":green, "geyer":geyer, "daniele":daniele,
           "rossmann-board":plain("#f3f1ea", "#d5232a", .92, .6, SERIF),
-          "school":plain("#e6e5e0", "#2a2d5c", .84, .66), "pool":plain(None, "#33373b", .98, .8), "board":plain("#e9eef0", "#24477c", .92, .2), "marc":marc, "waldorf":waldorf, "park":plain("#23272d", WHITE, .8, .6),
+          "school":plain("#e6e5e0", "#2a2d5c", .84, .66), "pool":plain(None, "#33373b", .98, .8), "board":plain("#e9eef0", "#24477c", .92, .2), "marc":marc, "waldorf":waldorf, "stele":stele, "museum":plain(None, "#7c1f24", .96, .72), "firesign":lines("#b01c22", WHITE, .8), "hinterhalt":plain(None, "#23272d", .94, .8), "park":plain("#23272d", WHITE, .8, .6),
           "screen":plain("#24704a", "#eef3ec", .9, .55), "timber":plain("#dfe3e6", "#23272d", .86, .5), "banner":plain("#a81d35", WHITE, .8, .52, SCRIPT), "apotheke":plain(None, "#2f8d45", .94, .7), "heininger":heininger, "edeka":edeka, "fleisch":lines("#1f3f8f", WHITE),
-          "hours":lines("#3a271c", "#f2ead0", .7), "pylon":pylon, "parking":parking, "stop":stop, "timetable":timetable, "charging":charging}
+          "fascia":plain("#e9ebe8", "#2b3a33", .8, .5), "lightbox":plain("#f1f2ee", "#7ab648", .86, .56, ' font-weight="normal"'), "hair":plain("#23262a", "#e9e9e6", .86, .6), "broker":plain("#c9ced2", "#2c5560", .84, .5, SERIF), "entry":lines("#dfe3e4", "#33424a", .7),
+          "wyrwich":wyrwich, "pair":pair, "merkur":halves("#1d4f8f", (YELLOW, "#5a1d1d"), "MEHR ZEITUNG"), "papers":halves("#0f7a6b", ("#c4212b", WHITE), "Abendzeitung"), "lotto":lotto, "hours":lines("#3a271c", "#f2ead0", .7), "pylon":pylon, "parking":parking, "stop":stop, "timetable":timetable, "charging":charging}

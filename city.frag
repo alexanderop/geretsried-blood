@@ -830,6 +830,58 @@ Wall campus_wall(int kind,float y,vec3 n,vec3 v){
     }
     return w;
 }
+// ---- Landmarks ----
+// Which coat a wall has, in the order of "coats" in names.json, or -1. They fill the gaps that the numbers of the schools and halls leave, see COATS in
+// survey/facades.py.
+int coat_of(float seed){int k=int(floor(seed*1024.));return k>=1004&&k<=1007?k-1004:k>=1010&&k<=1013?k-1006:-1;}
+// q runs along the wall and up. Windows and doors are built by engine/landmarks.blood, only the flats at Banater Straße have theirs here.
+Wall coated(int kind,vec2 q){
+    Wall o=Wall(vec3(.8),vec3(0.),0.,.04,1.);
+    if(kind==0) coat(o,q,vec3(.865,.845,.765));
+    else if(kind==1){
+        // Shingles of larch, grey from the weather, in courses of 14 cm.
+        float course=q.y/.14, row=floor(course), wide=(q.x+.37*mod(row*7.,5.))/.115, fine=1.-smoothstep(.2,.7,fwidth(course));
+        float pick=noise(vec2(floor(wide),row));
+        o.base=mix(vec3(.37,.31,.255),vec3(.60,.545,.48),pick*.65+.35*soft(q*vec2(.5,.35)))*mix(.86,(.55+.45*smoothstep(.0,.25,fract(course)))*(.75+.25*smoothstep(.03,.12,fract(wide))),fine);
+        // Below the eaves the wood is still red.
+        o.base=mix(o.base,vec3(.44,.25,.165)*(.7+.4*pick),.5*smoothstep(.5,.95,soft(vec2(q.x*.7,q.y*.2)+3.)));
+    }
+    else if(kind==2){
+        o.base=CONCRETE*(.98+.14*relief(q/2.3,3).x)*(.84+.18*soft(vec2(q.x*2.7,q.y*.22)));
+        // Boards of the formwork.
+        o.base*=mix(.90+.10*smoothstep(.0,.08,fract(q.y/.62)),.97,smoothstep(.1,.5,fwidth(q.y/.62)));
+    }
+    else if(kind==3){float b=q.y*6.5;o.base=mix(vec3(.17,.115,.085),vec3(.33,.225,.155),noise(vec2(floor(b),floor(q.x/3.6))))*mix(.60+.4*smoothstep(.05,.22,fract(b)),.93,smoothstep(.2,.7,fwidth(b)));}
+    else if(kind==4){o.base=vec3(.64,.66,.67)*boards(q.x,4.);o.gloss=.3;o.f0=.1;}
+    else if(kind==5) slabbed(o,q,vec2(2.6,1.35),vec3(.365,.37,.37));
+    else if(kind==6){
+        float level=floor((q.y-.1)/2.95), y=q.y-.1-level*2.95, bay=floor(q.x/3.3), x=q.x-bay*3.3, pick=noise(vec2(bay*3.,level*5.+2.));
+        coat(o,q+vec2(0.,1.),vec3(.885,.875,.84));
+        // The lowest storey stands on a grey plinth.
+        if(q.y<.55) o.base=vec3(.47,.47,.455)*(.85+.15*relief(q/2.7,3).x);
+        float left=pick<.5?.5:1.15;
+        if(level>=0. && y>.55 && y<2.55 && x>left && x<left+1.5){
+            glaze(o,vec2(mod(x-left,.75),y-.55),vec2(.75,2.),.05,vec3(.21,.19,.17),vec2(bay,level));
+            if(mode!=0) o.glow=room(vec2(bay,level*3.))*.8;
+            o.hollow=.75+.25*smoothstep(0.,.25,2.55-y);
+        }
+        // A panel of the same brown beside every window.
+        else if(level>=0. && y>.55 && y<2.55 && (pick<.5?x>=left+1.5 && x<left+2.:x>left-.5 && x<=left)) o.base=vec3(.42,.345,.28)*(.8+.2*smoothstep(-.4,.4,sin(q.x*42.)));
+    }
+    else coat(o,q,vec3(.80,.80,.775));
+    return o;
+}
+// Seen from far away it is the mean of four samples.
+Wall coated_wall(int kind,vec2 q){
+    Wall w=coated(kind,q);
+    vec2 right=dFdx(q), upward=dFdy(q);
+    if(max(length(right),length(upward))>.12) for(int k=0;k<3;k++){
+        Wall more=coated(kind,q+right*(k==1?0.:.5)+upward*(k==0?0.:.5));
+        float part=1./float(k+2);
+        w.base=mix(w.base,more.base,part);w.glow=mix(w.glow,more.glow,part);w.gloss=mix(w.gloss,more.gloss,part);w.hollow=mix(w.hollow,more.hollow,part);
+    }
+    return w;
+}
 // The photo of the Loisach-Isar canal south of Gelting, where it was full.
 const vec3 DEEP=vec3(.25,.295,.23);
 void main(){
@@ -986,6 +1038,9 @@ void main(){
             if(seed>.9685 && seed<.9715) base=vec3(.43,.45,.44)*(.8+.25*relief(pos.xz/3.,4).x);
             if(seed>.975 && seed<.98) base=mix(aerial,vec3(.52,.25,.17),.55)*tiles;
             if(seed>.86 && seed<.88) base=vec3(.60,.60,.59)*(.75+.3*relief(pos.xz/2.,0).x);
+            // Shingles on the older churches, slate on Maria Hilf. In the photo both are bleached by the sun.
+            int cap=coat_of(seed);
+            if(pitch>.12 && (cap==0 || cap==7)) base=(cap==0?mix(aerial*vec3(.62,.56,.50),vec3(.27,.225,.185),.72):vec3(.20,.205,.215))*tiles*1.15;
             if(seed>.93 && seed<.95){
                 // Ice rink: standing seams that run from the ridge to the eaves, and pavers on its terrace.
                 vec2 rib=vec2(dot(pos.xz,vec2(.786,-.618)),dot(pos.xz,vec2(.618,.786)));
@@ -993,7 +1048,7 @@ void main(){
                 base=pitch>.03 || pos.y>10.?vec3(.60,.625,.645)*mix(.74+.26*seam,.96,smoothstep(.15,.6,wide))*(.95+.08*soft(rib*vec2(.12,.5))):slabs(rib,near,n)*.72;
                 gloss=pos.y>5.?.35:0.;f0=.12;
             }
-            if(seed>.98 && seed<.99) base=vec3(.50,.385,.31)*(.78+.22*smoothstep(.04,.12,abs(fract(dot(pos.xz,vec2(.504,.864))/.5)-.5)));
+            if(seed>.9845 && seed<.9855) base=vec3(.50,.385,.31)*(.78+.22*smoothstep(.04,.12,abs(fract(dot(pos.xz,vec2(.504,.864))/.5)-.5)));
             if(seed>.95 && seed<.96) base=vec3(.60,.60,.585)*(.72+.32*relief(pos.xz/3.,4).x);
             if(school_>4){
                 // Green roofs, solar panels, sheets and tiles as the photo has them.
@@ -1161,6 +1216,8 @@ void main(){
             }
             if(!hall && seed>.70) mask=0.;
             if(school_>=0){Wall w=campus_wall(school_,up,n,v);base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
+            int coat_=coat_of(seed);
+            if(coat_>=0){Wall w=coated_wall(coat_,vec2(width,up));base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
             if(seed>.93 && seed<.96){
                 // Ice rink: white plaster above the terrace, grey below it and on the wing with the changing rooms.
                 bool low=seed>.95 || pos.y<2.38;
@@ -1415,6 +1472,15 @@ void main(){
             base*=(.80+.30*noise(floor(slab)))*(.7+.3*gap.x*gap.y)*(.85+.3*soft(pos.xz*30.));
         }
     }
+    else if(id==MAT_PATINA){
+        // Copper sheets on the domes, dark green with paler streaks.
+        base=mix(vec3(.075,.105,.095),vec3(.20,.29,.25),soft(vec2(atan(n.x,n.z)*9.,pos.y*.5))*.75+.2*soft(pos.xz*2.+pos.y));gloss=.4;f0=.1;
+    }
+    else if(id==MAT_SHINGLES){
+        float course=pos.y/.16;
+        base=mix(vec3(.17,.135,.11),vec3(.36,.31,.27),noise(vec2(floor(course),floor(atan(n.x,n.z)*9.+dot(pos.xz,vec2(n.z,-n.x))*7.))))*mix(.6+.4*smoothstep(0.,.3,fract(course)),.9,smoothstep(.2,.7,fwidth(course)));
+    }
+    else if(id==MAT_GOLD){base=vec3(.93,.66,.20);gloss=.8;f0=.45;}
     else if(id==MAT_PATH_ASPHALT){
         // Shared path: old pale asphalt, stones showing, grass creeping in from the edge.
         vec3 tar=relief(pos.xz/1.3,0), broad=relief(pos.zx/6.,4);
@@ -1427,6 +1493,10 @@ void main(){
     }
     else if(id==MAT_PATH_SLABS){
         base=slabs(pos.xz,near,n);
+        // Those on Sudetenstraße at Am Stern are old and dark.
+        vec2 q=pos.xz-vec2(1689.2,1864.6);
+        float d=dot(q,vec2(.8583,.5131)), s=dot(q,vec2(-.5131,.8583));
+        if(abs(d-9.)<88. && s>34. && s<53.) base*=vec3(.70,.715,.725);
     }
     else if(id==MAT_PATH_GRAVEL){
         // Compacted gravel with a greener middle strip.
@@ -1511,6 +1581,23 @@ void main(){
         vec3 tint[11]=vec3[11](vec3(.87,.69,.44),vec3(.72,.76,.37),vec3(.905,.82,.56),vec3(.47,.57,.75),vec3(.88,.61,.50),
             vec3(.73,.45,.35),vec3(.92,.84,.67),vec3(.815,.84,.53),vec3(.475,.445,.415),vec3(.56,.67,.78),vec3(.63,.67,.71));
         base=tint[id-MAT_PAINT]*(.80+.22*relief(vec2(pos.x+pos.z,pos.y)/2.4,3).x)*(1.-.08*smoothstep(.5,.0,pos.y));
+    }
+    else if(id>=MAT_RENDER && id<MAT_RENDER_END){
+        // Am Stern and the houses opposite: plaster in peach, sand yellow, pale grey, beige grey and the dark grey around the windows, steel panels
+        // of the balconies, orange and ochre blinds, and the setts around the trees.
+        vec3 tint[9]=vec3[9](vec3(.88,.77,.635),vec3(.86,.80,.645),vec3(.72,.72,.71),vec3(.67,.635,.575),vec3(.40,.40,.39),
+            vec3(.50,.52,.53),vec3(.36,.17,.07),vec3(.50,.43,.27),vec3(.50,.49,.465));
+        base=tint[id-MAT_RENDER]*(.84+.18*relief(vec2(pos.x+pos.z,pos.y)/2.4,3).x);
+        if(id==MAT_RENDER+5){gloss=.35;f0=.08;}
+        if(id==MAT_RENDER+8){
+            // Rows of rough stones as wide as a hand, no two alike, with moss in the joints.
+            vec2 q=vec2(dot(pos.xz,vec2(.8583,.5131)),dot(pos.xz,vec2(-.5131,.8583)))/vec2(.17,.13);
+            q.x+=.5*mod(floor(q.y),2.)+.3*noise(vec2(floor(q.y),3.));
+            vec2 rim=min(fract(q),1.-fract(q));
+            float fine=1.-smoothstep(.15,.6,length(fwidth(q))), stone=smoothstep(.03,.2,min(rim.x,rim.y));
+            base*=(.72+.5*noise(floor(q)))*mix(1.,mix(.52,1.,stone),fine);
+            base=mix(base,vec3(.13,.17,.07),(1.-stone)*fine*step(.6,soft(pos.xz*1.3)));
+        }
     }
     else if(id==MAT_CHANNEL_GLASS || id==MAT_CORRUGATED_GLASS){
         // Upright channels of cast glass, or the matt panes of a balcony.

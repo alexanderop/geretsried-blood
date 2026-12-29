@@ -501,6 +501,47 @@ async function weather(){
  console.log('Weather: the same second looks the same, near and far')
 }
 const calm={reducedMotion:'reduce'}
+// The list of sights: every one is there with its picture, and a click leads to it. A narrow page then makes room for the place.
+async function sights(width){
+ asked.length=0
+ const phone=width===390, page=await visit(width,calm), sights=JSON.parse(await readFile(new URL('./sights.json',import.meta.url))).flatMap(([,list])=>list)
+ await all(page)
+ const open=page.getByRole('button',{name:'Sights',exact:true}), box=page.getByRole('dialog',{name:'Sights'}), cards=box.locator('section button')
+ assert.equal(asked.filter(([path])=>path.startsWith('/sights')).length,0,'Nothing of the list is loaded before it is opened')
+ const {width:w,height:h,x,y}=await open.boundingBox()
+ assert.ok(x>=0 && y>=0 && x+w<=width && (!phone || h>=44),'The button should be on the page and easy to hit')
+ await open.press('Enter')
+ await cards.first().waitFor()
+ assert.equal(await cards.count(),sights.length)
+ await page.waitForFunction(()=>[...document.querySelectorAll('#shown img')].every(image=>image.naturalWidth===320),null,{timeout:10000})
+ const area=await box.boundingBox()
+ assert.ok(area.x>=0 && area.x+area.width<=width && area.y>=0 && area.y+area.height<=(phone?844:900))
+ await page.screenshot({path:'/tmp/isar-sights-'+width+'.png'})
+ await page.keyboard.press('Escape')
+ assert.ok(await box.isHidden())
+ assert.ok(await open.evaluate(el=>el===document.activeElement),'Escape should return to the button')
+ await open.click()
+ // The last one, for which the list has to scroll.
+ const [id,name]=sights.at(-1), last=cards.filter({hasText:name}), before=await page.locator('canvas').screenshot(bare)
+ await last.click()
+ assert.equal(await page.evaluate(()=>location.hash),'#place='+id)
+ assert.equal(await box.isVisible(),!phone)
+ if(!phone) assert.equal(await last.getAttribute('aria-current'),'true')
+ // What is missing there is asked for with the next frame.
+ await page.waitForTimeout(500)
+ await arrived(page)
+ assert.ok(!before.equals(await page.locator('canvas').screenshot(bare)),'The camera should move to the sight')
+ await page.screenshot({path:'/tmp/isar-sight-'+width+'.png'})
+ // The list and the search do not cover each other.
+ if(phone) await open.click()
+ if(!phone){
+  await page.locator('#search').click()
+  assert.ok(await box.isHidden())
+ }
+ assert.equal(page.errors.length,0)
+ await page.close()
+ console.log('Sights',width,sights.length)
+}
 // Without any tile the ground is there all the same. Later attempts fill it in, also while the animation is paused.
 async function without(overview){
  let down=true
@@ -559,9 +600,9 @@ async function arrivals(){
 
 // ---- The parts ----
 const at=run=>[1440,390].map(width=>[width,()=>run(width)]), named=(name,run)=>at(run).map(([width,go])=>[name+'-'+width,go])
-const PARTS=new Map([...named('views',views),...named('search',searches),...named('names',namesOnModel),['weather',weather],['arrivals',arrivals],...named('speed',speed),...named('tiles',tilesArrive),['blinks',blinks]])
+const PARTS=new Map([...named('views',views),...named('search',searches),...named('names',namesOnModel),...named('sights',sights),['weather',weather],['arrivals',arrivals],...named('speed',speed),...named('tiles',tilesArrive),['blinks',blinks]])
 // Another file is looked at alone, without the website.
-const SITE=/^(names|weather|arrivals|tiles)/, chosen=parts.length?parts:[...PARTS.keys()].filter(name=>!page || !SITE.test(name))
+const SITE=/^(names|sights|weather|arrivals|tiles)/, chosen=parts.length?parts:[...PARTS.keys()].filter(name=>!page || !SITE.test(name))
 try{
  const strange=chosen.filter(name=>!PARTS.has(name))
  assert.deepEqual(strange,[],'The parts are '+[...PARTS.keys()].join(', '))

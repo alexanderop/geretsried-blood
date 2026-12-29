@@ -1,0 +1,423 @@
+namespace isar
+
+// Parts of churches, monuments, farms and works that are special in the town: windows, doors and clocks on their walls, onion domes, and what stands
+// around them. survey/landmarks.py says where. A part of a wall has its mark on that wall, s leads away from it. Other parts have it in their middle.
+// look holds one or two materials, the second one times 256. The four numbers of a part are explained at each function.
+
+@derive(Copy)
+struct Piece { a:f32, b:f32, y:f32, d:f32, m:f32, n:f32 }
+
+// The outline of a window with a round top, filled: from the sill to where the arch begins, and above it. low also rounds the lower end.
+priv fn rounded(mut dst:[f32],mut n:u64,c:Mark,w:f32,y:f32,h:f32,s:f32,low:bool,m:f32) {
+    let r = w*0.5
+    let foot = if low { y+r*0.6 } else { y }
+    sheet(mut dst,mut n,c,p(-r,foot,s),p(r,foot,s),p(r,y+h-r,s),p(-r,y+h-r,s),m)
+    for k in 0..8 {
+        let t = k.to_f32()*0.39269908
+        let q = t+0.39269908
+        sheet(mut dst,mut n,c,p(0.0,y+h-r,s),p(r*t.cos(),y+h-r+r*t.sin(),s),p(r*q.cos(),y+h-r+r*q.sin(),s),p(0.0,y+h-r,s),m)
+        if low { sheet(mut dst,mut n,c,p(0.0,foot,s),p(r*t.cos(),foot-r*0.6*t.sin(),s),p(r*q.cos(),foot-r*0.6*q.sin(),s),p(0.0,foot,s),m) }
+    }
+}
+// A church window: a (width) by b (height) from y, a frame of plaster, panes behind iron bars. d 1: rounded below as well, 2: without a frame.
+priv fn church_window(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let low = q.d == 1.0
+    if q.d != 2.0 { rounded(mut dst,mut n,c,q.a+0.44,q.y-0.22,q.b+0.44,0.035,low,q.m) }
+    rounded(mut dst,mut n,c,q.a,q.y,q.b,0.06,low,q.n)
+    let rows = (q.b/0.42).floor()
+    for k in 1..rows.to_u64() {
+        let y = q.y+k.to_f32()*0.42
+        let r = q.a*0.5
+        let half = if y > q.y+q.b-r { (r*r-(y-q.y-q.b+r)*(y-q.y-q.b+r)).max(0.0).sqrt() } else { r }
+        boxed(mut dst,mut n,relative(c,0.0,0.085),half,0.012,y,y+0.03,MAT_IRON)
+    }
+    let bars = (q.a/0.36).floor().max(1.0)
+    for k in 0..bars.to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*q.a/bars-q.a*0.5,0.085),0.013,0.012,q.y+0.1,q.y+q.b-q.a*0.35,MAT_IRON) }
+}
+// Window with a frame and leaves. d 1: with open shutters of the second material, 2: only a dark hole, 3: a window box as well as shutters, 4: painted frame of the
+// second material around it, 5: roller shutters, some of them down, in the first material, 6: both.
+priv fn window_of(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    if q.d == 2.0 {
+        boxed(mut dst,mut n,relative(c,0.0,0.03),w,0.02,q.y,q.y+q.b,q.m)
+        return
+    }
+    if q.d == 4.0 || q.d == 6.0 { boxed(mut dst,mut n,relative(c,0.0,0.02),w+0.2,0.025,q.y-0.2,q.y+q.b+0.24,q.n) }
+    boxed(mut dst,mut n,relative(c,0.0,0.04),w,0.03,q.y,q.y+q.b,q.m)
+    let leaves = (q.a/0.62+0.4).floor().max(1.0)
+    let part = q.a/leaves
+    for k in 0..leaves.to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*part-w,0.07),part*0.5-0.05,0.012,q.y+0.07,q.y+q.b-0.07,MAT_PANE) }
+    boxed(mut dst,mut n,relative(c,0.0,0.09),w+0.06,0.09,q.y-0.06,q.y-0.01,MAT_STONE)
+    if q.d >= 5.0 {
+        let shut = (chance(c.x*3.1+c.z+q.y*1.7)*1.5-0.35).max(0.13).min(0.95)
+        boxed(mut dst,mut n,relative(c,0.0,0.09),w-0.03,0.012,q.y+q.b*(1.0-shut),q.y+q.b-0.02,q.m)
+    }
+    if q.d == 1.0 || q.d == 3.0 {
+        for k in 0..2 {
+            let leaf = relative(c,(k.to_f32()*2.0-1.0)*(w+part*0.5+0.03),0.05)
+            boxed(mut dst,mut n,leaf,part*0.5,0.025,q.y-0.02,q.y+q.b+0.02,q.n)
+        }
+    }
+    if q.d == 3.0 {
+        boxed(mut dst,mut n,relative(c,0.0,0.24),w,0.1,q.y-0.2,q.y+0.0,MAT_WALNUT)
+        for k in 0..(q.a*4.0).to_u64() { let bush = relative(c,(k.to_f32()+0.5)*0.25-w,0.25); ring(mut dst,mut n,bush.x,bush.z,q.y-0.02,q.y+0.2,0.14,0.05,if k%3 == 1 { MAT_BOTTLE } else { MAT_RED }) }
+    }
+}
+// Slats of a belfry in an opening a by b from y. d 1: with a round top.
+priv fn louvre(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    if q.d == 1.0 {
+        rounded(mut dst,mut n,c,q.a+0.24,q.y-0.12,q.b+0.24,0.03,false,q.n)
+        rounded(mut dst,mut n,c,q.a,q.y,q.b,0.05,false,MAT_BLACK)
+    } else { boxed(mut dst,mut n,relative(c,0.0,0.03),q.a*0.5,0.02,q.y,q.y+q.b,MAT_BLACK) }
+    let count = (q.b/0.2).floor()
+    let r = q.a*0.5
+    for k in 0..count.to_u64() {
+        let y = q.y+(k.to_f32()+0.3)*0.2
+        let over = y+0.1-(q.y+q.b-r)
+        let half = if q.d == 1.0 && over > 0.0 { (r*r-over*over).max(0.0).sqrt() } else { r }
+        sheet(mut dst,mut n,c,p(-half,y,0.12),p(half,y,0.12),p(half,y+0.15,0.055),p(-half,y+0.15,0.055),q.m)
+    }
+}
+// Clock with a radius of a around y. The face in the first material, rim, marks and hands in the second. d 1: square.
+priv fn clock_face(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..12 {
+        let t = k.to_f32()*0.5235988
+        let u = t+0.5235988
+        if q.d == 0.0 {
+            sheet(mut dst,mut n,c,p(0.0,q.y,0.05),p(q.a*t.cos(),q.y+q.a*t.sin(),0.05),p(q.a*u.cos(),q.y+q.a*u.sin(),0.05),p(0.0,q.y,0.05),q.m)
+            bar(mut dst,mut n,c,p(q.a*t.cos(),q.y+q.a*t.sin(),0.06),p(q.a*u.cos(),q.y+q.a*u.sin(),0.06),q.a*0.035,q.n)
+        }
+        bar(mut dst,mut n,c,p(q.a*0.72*t.cos(),q.y+q.a*0.72*t.sin(),0.07),p(q.a*0.9*t.cos(),q.y+q.a*0.9*t.sin(),0.07),q.a*0.032,q.n)
+    }
+    if q.d == 1.0 { boxed(mut dst,mut n,relative(c,0.0,0.03),q.a,0.03,q.y-q.a,q.y+q.a,q.m) }
+    // Ten past ten, as on the clock of the school.
+    bar(mut dst,mut n,c,p(0.0,q.y,0.085),p(-q.a*0.42,q.y+q.a*0.26,0.085),q.a*0.05,q.n)
+    bar(mut dst,mut n,c,p(0.0,q.y,0.09),p(q.a*0.66,q.y+q.a*0.4,0.09),q.a*0.035,q.n)
+}
+// Door a wide and b high above y: leaf and frame. d 1: with a round top, 2: a gate of boards in two halves, 3: a rolling gate with a row of panes.
+priv fn door_of(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    if q.d == 1.0 {
+        rounded(mut dst,mut n,c,q.a+0.4,q.y,q.b+0.2,0.035,false,q.n)
+        rounded(mut dst,mut n,c,q.a,q.y,q.b,0.06,false,q.m)
+        boxed(mut dst,mut n,relative(c,0.0,0.08),0.025,0.015,q.y,q.y+q.b-0.05,MAT_BLACK)
+    } else {
+        boxed(mut dst,mut n,relative(c,0.0,0.03),w+0.12,0.03,q.y,q.y+q.b+0.12,q.n)
+        boxed(mut dst,mut n,relative(c,0.0,0.06),w,0.025,q.y+0.02,q.y+q.b,q.m)
+    }
+    if q.d == 2.0 { for k in 0..2 { let s = k.to_f32()*2.0-1.0; bar(mut dst,mut n,c,p(s*0.1,q.y+0.2,0.1),p(s*(w-0.1),q.y+q.b-0.3,0.1),0.05,q.n) } }
+    if q.d == 3.0 {
+        let panes = (q.a/0.9).floor().max(1.0)
+        for j in 0..2 { for k in 0..panes.to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*q.a/panes-w,0.09),q.a/panes*0.5-0.06,0.01,q.y+1.2+j.to_f32()*0.7,q.y+1.8+j.to_f32()*0.7,MAT_GLASS) } }
+    }
+    if q.d == 0.0 { boxed(mut dst,mut n,relative(c,w-0.14,0.11),0.02,0.03,q.y+0.95,q.y+1.12,MAT_ZINC) }
+}
+// Upright boards of uneven width in front of glass: a by b above y, a board every d metres.
+priv fn planks(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,relative(c,0.0,0.03),q.a*0.5,0.02,q.y,q.y+q.b,q.n)
+    let count = (q.a/q.d).floor().max(1.0)
+    for k in 0..count.to_u64() {
+        let pick = chance(k.to_f32()*2.7+c.x)
+        if pick > 0.86 { continue }
+        let half = q.a/count*(0.30+0.19*pick)
+        boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*q.a/count-q.a*0.5,0.11),half,0.02,q.y,q.y+q.b,q.m)
+    }
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,0.0,0.1),q.a*0.5+0.05,0.06,q.y+k.to_f32()*(q.b+0.08)-0.08,q.y+k.to_f32()*(q.b+0.08),MAT_DARK) }
+}
+// Glass a by b above y with a post every d metres. Frames in the first material, panes in the second.
+priv fn wide_glass(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,relative(c,0.0,0.03),q.a*0.5,0.02,q.y,q.y+q.b,q.n)
+    let count = (q.a/q.d+0.5).floor().max(1.0)
+    for k in 0..count.to_u64()+1 { boxed(mut dst,mut n,relative(c,(k.to_f32()/count-0.5)*q.a,0.06),0.045,0.04,q.y,q.y+q.b,q.m) }
+    let bands = (q.b/2.4+0.5).floor().max(1.0)
+    for k in 0..bands.to_u64()+1 { boxed(mut dst,mut n,relative(c,0.0,0.06),q.a*0.5+0.04,0.045,q.y+k.to_f32()/bands*q.b-0.04,q.y+k.to_f32()/bands*q.b+0.04,q.m) }
+}
+// Balcony a long, d deep, with a rail b high on a floor at y. The rail is of upright boards, or closed if the materials are the same.
+priv fn deck(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    boxed(mut dst,mut n,relative(c,0.0,q.d*0.5),w,q.d*0.5,q.y-0.16,q.y,q.n)
+    boxed(mut dst,mut n,relative(c,0.0,q.d),w,0.04,q.y+q.b-0.06,q.y+q.b,q.m)
+    if q.m == q.n {
+        boxed(mut dst,mut n,relative(c,0.0,q.d),w,0.03,q.y-0.2,q.y+q.b,q.m)
+        for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*w,q.d*0.5),0.03,q.d*0.5,q.y-0.2,q.y+q.b,q.m) }
+        return
+    }
+    let count = (q.a/0.2).floor()
+    for k in 0..count.to_u64() { let x = (k.to_f32()+0.5)*q.a/count-w; sheet(mut dst,mut n,c,p(x-0.07,q.y-0.1,q.d),p(x+0.07,q.y-0.1,q.d),p(x+0.07,q.y+q.b-0.06,q.d),p(x-0.07,q.y+q.b-0.06,q.d),q.m) }
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*w,q.d*0.5),0.03,q.d*0.5,q.y+0.05,q.y+q.b,q.m) }
+}
+// A tube with eight sides that changes its radius from r to s.
+priv fn eight(mut dst:[f32],mut n:u64,c:Mark,y:f32,top:f32,r:f32,s:f32,m:f32) {
+    for k in 0..8 {
+        let t = k.to_f32()*0.7853982+0.39269908
+        let q = t+0.7853982
+        sheet(mut dst,mut n,c,p(r*t.cos(),y,r*t.sin()),p(r*q.cos(),y,r*q.sin()),p(s*q.cos(),top,s*q.sin()),p(s*t.cos(),top,s*t.sin()),m)
+    }
+}
+// Onion dome on a tower: a its radius at the eaves, y where it begins, d its height without ball and cross.
+priv fn onion(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let at:[f32; 26] = [0.00,1.02, 0.05,1.10, 0.14,1.24, 0.24,1.31, 0.34,1.28, 0.44,1.12, 0.53,0.86, 0.61,0.58, 0.68,0.37, 0.76,0.22, 0.86,0.11, 0.95,0.06, 1.00,0.05]
+    for k in 0..12 { eight(mut dst,mut n,c,q.y+at[k*2]*q.d,q.y+at[k*2+2]*q.d,q.a*at[k*2+1],q.a*at[k*2+3],q.m) }
+    eight(mut dst,mut n,c,q.y-0.12,q.y,q.a*0.98,q.a*1.05,q.m)
+    ball_and_cross(mut dst,mut n,c,q.y+q.d,q.a*0.13,q.a*0.85)
+}
+// Gilded ball with a cross of two beams on it.
+priv fn ball_and_cross(mut dst:[f32],mut n:u64,c:Mark,y:f32,r:f32,high:f32) {
+    eight(mut dst,mut n,c,y-r*0.2,y+r*0.8,r*0.4,r,MAT_GOLD)
+    eight(mut dst,mut n,c,y+r*0.8,y+r*1.9,r,r*0.3,MAT_GOLD)
+    let foot = y+r*1.8
+    bar(mut dst,mut n,c,p(0.0,foot,0.0),p(0.0,foot+high,0.0),0.035,MAT_GOLD)
+    for k in 0..2 { let half = high*(0.26-0.08*k.to_f32()); bar(mut dst,mut n,c,p(-half,foot+high*(0.55+0.2*k.to_f32()),0.0),p(half,foot+high*(0.55+0.2*k.to_f32()),0.0),0.03,MAT_GOLD) }
+}
+// Pointed roof with b sides (4 or 8) on a radius of a, from y, d high.
+priv fn spire(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    if q.b == 4.0 {
+        for k in 0..4 {
+            let e = face_to(c,c.a+k.to_f32()*1.5707963)
+            sheet(mut dst,mut n,e,p(-q.a,q.y,q.a),p(q.a,q.y,q.a),p(0.0,q.y+q.d,0.0),p(0.0,q.y+q.d,0.0),q.m)
+        }
+        return
+    }
+    eight(mut dst,mut n,c,q.y,q.y+q.d,q.a,0.03,q.m)
+}
+// Round tank or post: radius a below, b above, from y to d. Closed on top with the second material.
+priv fn drum(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..24 {
+        let t = k.to_f32()*0.2617994
+        let u = t+0.2617994
+        sheet(mut dst,mut n,c,p(q.a*t.cos(),q.y,q.a*t.sin()),p(q.a*u.cos(),q.y,q.a*u.sin()),p(q.b*u.cos(),q.d,q.b*u.sin()),p(q.b*t.cos(),q.d,q.b*t.sin()),q.m)
+        let lid = if q.m == q.n { q.d } else { q.d-0.25 }
+        sheet(mut dst,mut n,c,p(0.0,lid,0.0),p(q.b*t.cos(),lid,q.b*t.sin()),p(q.b*u.cos(),lid,q.b*u.sin()),p(0.0,lid,0.0),q.n)
+    }
+}
+// Upright block with b sides (3 to 12) on a radius of a, from y to d. The second material lies on top.
+priv fn prism(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let step = 6.2831853/q.b
+    for k in 0..q.b.to_u64() {
+        let t = (k.to_f32()+0.5)*step
+        let u = t+step
+        sheet(mut dst,mut n,c,p(q.a*t.cos(),q.y,q.a*t.sin()),p(q.a*u.cos(),q.y,q.a*u.sin()),p(q.a*u.cos(),q.d,q.a*u.sin()),p(q.a*t.cos(),q.d,q.a*t.sin()),q.m)
+        for j in 0..2 { let y = if j == 0 { q.y } else { q.d }; sheet(mut dst,mut n,c,p(0.0,y,0.0),p(q.a*t.cos(),y,q.a*t.sin()),p(q.a*u.cos(),y,q.a*u.sin()),p(0.0,y,0.0),q.n) }
+    }
+}
+// Gable roof with its ridge along the mark: half a long, half b wide, eaves at y, ridge d higher. The second material closes the gables.
+priv fn gable_roof(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        for j in 0..2 { let y = j.to_f32()*0.12; sheet(mut dst,mut n,c,p(-q.a,q.y+y,s*q.b),p(q.a,q.y+y,s*q.b),p(q.a,q.y+q.d+y,0.0),p(-q.a,q.y+q.d+y,0.0),if j == 0 { MAT_WALNUT } else { q.m }) }
+        bar(mut dst,mut n,c,p(-q.a,q.y+0.04,s*q.b),p(q.a,q.y+0.04,s*q.b),0.06,MAT_WALNUT)
+        let e = s*(q.a-0.4)
+        sheet(mut dst,mut n,c,p(e,q.y,-q.b+0.3),p(e,q.y,q.b-0.3),p(e,q.y+q.d-0.1,0.0),p(e,q.y+q.d-0.1,0.0),q.n)
+        for j in 0..2 { bar(mut dst,mut n,c,p(s*q.a,q.y+0.06,(j.to_f32()*2.0-1.0)*q.b),p(s*q.a,q.y+q.d+0.06,0.0),0.07,MAT_WALNUT) }
+    }
+}
+// Fan of the cooler: a ring with radius a from y, d high, with six blades.
+priv fn fan(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..16 {
+        let t = k.to_f32()*0.3926991
+        let u = t+0.3926991
+        for j in 0..2 { let r = q.a-j.to_f32()*0.16; sheet(mut dst,mut n,c,p(r*1.06*t.cos(),q.y,r*1.06*t.sin()),p(r*1.06*u.cos(),q.y,r*1.06*u.sin()),p(r*u.cos(),q.y+q.d,r*u.sin()),p(r*t.cos(),q.y+q.d,r*t.sin()),q.m) }
+        sheet(mut dst,mut n,c,p(0.0,q.y+0.08,0.0),p(q.a*t.cos(),q.y+0.08,q.a*t.sin()),p(q.a*u.cos(),q.y+0.08,q.a*u.sin()),p(0.0,q.y+0.08,0.0),MAT_BLACK)
+    }
+    for k in 0..6 {
+        let t = k.to_f32()*1.0471976+c.x
+        sheet(mut dst,mut n,c,p(0.3*t.cos(),q.y+q.d*0.55,0.3*t.sin()),p(q.a*0.94*t.cos(),q.y+q.d*0.5,q.a*0.94*t.sin()),p(q.a*0.94*(t+0.22).cos(),q.y+q.d*0.68,q.a*0.94*(t+0.22).sin()),p(0.3*(t+0.6).cos(),q.y+q.d*0.68,0.3*(t+0.6).sin()),q.n)
+    }
+    eight(mut dst,mut n,c,q.y+0.1,q.y+q.d*0.75,0.34,0.3,q.n)
+}
+// A grave: border, planting, and a stone or a cross. a chooses, from 0 to 1.
+priv fn grave(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let stone = [MAT_STONE,MAT_DARK,MAT_PAINT+8.0,MAT_ZINC,MAT_WALNUT][(q.a*4.99).to_u64()]
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*0.48,0.95),0.05,0.95,0.0,0.16,MAT_STONE) }
+    boxed(mut dst,mut n,relative(c,0.0,1.88),0.5,0.05,0.0,0.16,MAT_STONE)
+    boxed(mut dst,mut n,relative(c,0.0,0.95),0.43,0.88,0.0,0.12,MAT_MULCH)
+    for k in 0..2 { let bush = relative(c,k.to_f32()*0.36-0.18,0.5+k.to_f32()*0.7); ring(mut dst,mut n,bush.x,bush.z,0.08,0.34,0.24,0.06,[MAT_BOTTLE,MAT_GROUND_COVER,MAT_RED,MAT_BOTTLE,MAT_VIOLET][(k+(q.a*9.0).to_u64())%5]) }
+    if q.a > 0.82 {
+        bar(mut dst,mut n,c,p(0.0,0.0,0.0),p(0.0,1.35,0.0),0.05,MAT_IRON)
+        bar(mut dst,mut n,c,p(-0.32,1.0,0.0),p(0.32,1.0,0.0),0.045,MAT_IRON)
+        return
+    }
+    let high = 0.75+0.35*chance(q.a*37.0)
+    boxed(mut dst,mut n,c,0.42-0.12*q.a,0.09,0.0,high,stone)
+    if q.a < 0.4 { rounded(mut dst,mut n,c,0.7,high-0.1,0.45,0.09,false,stone) }
+}
+// Railway wagon half a long, on its wheels. d 0: coach with windows, 1: tank, 2: open goods wagon.
+priv fn wagon(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,c,q.a,1.2,0.85,1.15,MAT_DARK)
+    for k in 0..4 {
+        let x = (if k < 2 { -1.0 } else { 1.0 })*(q.a-2.6)+(k%2).to_f32()*2.2-1.1
+        for j in 0..2 { let wheel = relative(c,x,j.to_f32()*1.5-0.75); boxed(mut dst,mut n,wheel,0.42,0.07,0.1,0.94,MAT_BLACK) }
+    }
+    if q.d == 1.0 {
+        for k in 0..12 {
+            let t = k.to_f32()*0.5235988
+            let u = t+0.5235988
+            sheet(mut dst,mut n,c,p(0.4-q.a,2.55+1.4*t.sin(),1.4*t.cos()),p(q.a-0.4,2.55+1.4*t.sin(),1.4*t.cos()),p(q.a-0.4,2.55+1.4*u.sin(),1.4*u.cos()),p(0.4-q.a,2.55+1.4*u.sin(),1.4*u.cos()),q.m)
+            for j in 0..2 { let e = (j.to_f32()*2.0-1.0)*(q.a-0.4); sheet(mut dst,mut n,c,p(e,2.55,0.0),p(e,2.55+1.4*t.sin(),1.4*t.cos()),p(e,2.55+1.4*u.sin(),1.4*u.cos()),p(e,2.55,0.0),q.m) }
+        }
+        return
+    }
+    if q.d == 2.0 { boxed(mut dst,mut n,c,q.a,1.4,1.15,2.5,q.m); return }
+    boxed(mut dst,mut n,c,q.a,1.42,1.15,3.55,q.m)
+    boxed(mut dst,mut n,c,q.a-0.1,1.2,3.55,3.9,q.n)
+    let bays = (q.a/1.05).floor()
+    for k in 0..bays.to_u64() {
+        for j in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*q.a*2.0/bays-q.a,(j.to_f32()*2.0-1.0)*1.425),0.62,0.015,2.05,2.95,MAT_GLASS) }
+    }
+    boxed(mut dst,mut n,c,q.a+0.01,1.43,1.5,1.62,MAT_IVORY)
+}
+// Track half a long: sleepers and two rails. The ballast below follows the ground, see survey/landmarks.py.
+priv fn track(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,0.0,k.to_f32()*1.5-0.75),q.a,0.04,0.05,0.2,MAT_IRON) }
+    for k in 0..(q.a*2.0/0.7).to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*0.7-q.a,0.0),0.12,1.25,0.0,0.1,MAT_STONE) }
+}
+// Maypole d high: blue and white spiral, signs of the trades on both sides, and a cross.
+priv fn maypole(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,c,0.3,0.3,0.0,1.1,MAT_DARK)
+    let steps = (q.d/0.3).floor()
+    for k in 0..steps.to_u64() {
+        let y = k.to_f32()/steps*q.d
+        let r = 0.21-0.13*y/q.d
+        for j in 0..8 {
+            let g = j.to_f32()*0.7853982
+            let h = g+0.7853982
+            // Once around in 2.4 metres.
+            let turn = y/2.4+j.to_f32()/8.0
+            sheet(mut dst,mut n,c,p(r*g.cos(),y,r*g.sin()),p(r*h.cos(),y,r*h.sin()),p(r*h.cos(),y+0.3,r*h.sin()),p(r*g.cos(),y+0.3,r*g.sin()),if turn-turn.floor() < 0.5 { MAT_BLUE } else { MAT_IVORY })
+        }
+    }
+    for k in 0..6 {
+        let y = 5.0+k.to_f32()*1.05
+        boxed(mut dst,mut n,c,1.25-0.09*k.to_f32(),0.05,y-0.05,y+0.03,MAT_BLUE)
+        for j in 0..4 { boxed(mut dst,mut n,relative(c,(j.to_f32()-1.5)*0.7+(if j < 2 { -0.12 } else { 0.12 }),0.0),0.2,0.03,y+0.05,y+0.5,[MAT_RED,MAT_IVORY,MAT_YELLOW,MAT_BOTTLE][(k+j)%4]) }
+    }
+    bar(mut dst,mut n,c,p(0.0,q.d,0.0),p(0.0,q.d+1.5,0.0),0.04,MAT_IVORY)
+    bar(mut dst,mut n,c,p(-0.4,q.d+1.05,0.0),p(0.4,q.d+1.05,0.0),0.04,MAT_IVORY)
+}
+// Paint sprayed on a wall, a by b above y: strokes in the first material on patches of the second. Free shapes.
+priv fn graffiti(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..5 {
+        let x = (k.to_f32()-2.0)*q.a*0.19
+        let up = q.b*(0.62+0.3*chance(k.to_f32()+c.x))
+        sheet(mut dst,mut n,c,p(x-q.a*0.13,q.y+0.1*k.to_f32()%0.3,0.03),p(x+q.a*0.12,q.y,0.03),p(x+q.a*0.14,q.y+up,0.03),p(x-q.a*0.10,q.y+up*0.9,0.03),q.n)
+        for j in 0..3 {
+            let t = j.to_f32()*2.1+k.to_f32()
+            bar(mut dst,mut n,c,p(x+q.a*0.09*t.cos(),q.y+up*(0.5+0.35*t.sin()),0.05),p(x+q.a*0.09*(t+1.7).cos(),q.y+up*(0.5+0.35*(t+1.7).sin()),0.05),0.07,q.m)
+        }
+    }
+}
+// Beam of concrete over a wide opening: half a the span, half b its depth, underside at y at the ends and d higher in the middle, with slanting ends.
+priv fn vault(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let at:[f32; 10] = [-1.0,0.0, -0.52,1.0, 0.0,1.06, 0.52,1.0, 1.0,0.0]
+    for k in 0..4 {
+        let u = at[k*2]*q.a
+        let v = at[k*2+2]*q.a
+        let y = q.y+at[k*2+1]*q.d
+        let z = q.y+at[k*2+3]*q.d
+        for j in 0..2 { let s = (j.to_f32()*2.0-1.0)*q.b; sheet(mut dst,mut n,c,p(u,y,s),p(v,z,s),p(v,q.y+q.d+1.1-v.abs()/q.a*0.25,s),p(u,q.y+q.d+1.1-u.abs()/q.a*0.25,s),q.m) }
+        sheet(mut dst,mut n,c,p(u,y,-q.b),p(v,z,-q.b),p(v,z,q.b),p(u,y,q.b),q.m)
+        sheet(mut dst,mut n,c,p(u,q.y+q.d+1.1-u.abs()/q.a*0.25,-q.b),p(v,q.y+q.d+1.1-v.abs()/q.a*0.25,-q.b),p(v,q.y+q.d+1.1-v.abs()/q.a*0.25,q.b),p(u,q.y+q.d+1.1-u.abs()/q.a*0.25,q.b),q.n)
+    }
+}
+// Posts and braces of steel below a deck: half a by half b, from y to d, a frame about every five metres.
+priv fn lattice(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let bays = (q.a*2.0/5.0+0.5).floor().max(1.0)
+    let rows = (q.b*2.0/7.0+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 {
+        for j in 0..rows.to_u64()+1 {
+            let x = (k.to_f32()/bays*2.0-1.0)*q.a
+            let z = (j.to_f32()/rows*2.0-1.0)*q.b
+            boxed(mut dst,mut n,relative(c,x,z),0.14,0.14,q.y,q.d,q.m)
+            let edge = j == 0 || j.to_f32() == rows
+            if edge && k.to_f32() < bays && k%2 == 0 {
+                bar(mut dst,mut n,c,p(x,q.y+0.2,z),p(x+q.a*2.0/bays,q.d-0.2,z),0.07,q.m)
+                bar(mut dst,mut n,c,p(x+q.a*2.0/bays,q.y+0.2,z),p(x,q.d-0.2,z),0.07,q.m)
+            }
+        }
+    }
+    for j in 0..2 { boxed(mut dst,mut n,relative(c,0.0,(j.to_f32()*2.0-1.0)*q.b),q.a,0.1,(q.y+q.d)*0.5-0.12,(q.y+q.d)*0.5+0.12,q.m) }
+}
+// Pipes side by side on low frames: half a long, b of them, the lowest at y, d apart.
+priv fn pipes(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..q.b.to_u64() {
+        let s = (k.to_f32()-(q.b-1.0)*0.5)*q.d
+        let y = q.y+(k%2).to_f32()*0.5
+        bar(mut dst,mut n,c,p(-q.a,y,s),p(q.a,y,s),0.2,q.m)
+        for j in 0..2 { bar(mut dst,mut n,c,p((j.to_f32()*2.0-1.0)*q.a,y,s),p((j.to_f32()*2.0-1.0)*q.a,0.0,s),0.2,q.m) }
+    }
+    for k in 0..(q.a*2.0/4.0).ceil().to_u64()+1 { boxed(mut dst,mut n,relative(c,(k.to_f32()*4.0-q.a).min(q.a),0.0),0.08,q.b*q.d*0.5,0.0,q.y-0.2,q.n) }
+}
+// Plants that climb up a wall, a wide, from y, up to b high.
+priv fn vines(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let count = (q.a/0.5).floor().max(1.0)
+    for k in 0..count.to_u64() {
+        let x = (k.to_f32()+0.5)*q.a/count-q.a*0.5
+        let high = q.b*(0.5+0.5*chance(k.to_f32()*1.9+c.z))
+        for j in 0..(high/1.3).to_u64()+1 {
+            let y = q.y+j.to_f32()*1.3
+            let half = 0.2+0.18*chance(j.to_f32()*3.1+k.to_f32())
+            sheet(mut dst,mut n,c,p(x-half,y,0.05),p(x+half,y+0.2,0.16),p(x+half*0.7,y+1.5,0.05),p(x-half*0.8,y+1.4,0.18),if (j+k)%4 == 0 { q.n } else { q.m })
+        }
+    }
+}
+// Roof of glass panes on slim rafters over a shop front: a long, b deep, fixed to the wall at y, its edge d lower. Glass in the second material.
+priv fn glass_canopy(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    sheet(mut dst,mut n,c,p(-w,q.y,0.04),p(w,q.y,0.04),p(w,q.y-q.d,q.b),p(-w,q.y-q.d,q.b),q.n)
+    let count = (q.a/0.62+0.5).floor().max(1.0)
+    for k in 0..count.to_u64()+1 { let x = k.to_f32()/count*q.a-w; bar(mut dst,mut n,c,p(x,q.y+0.02,0.02),p(x,q.y-q.d+0.02,q.b),0.032,q.m) }
+    boxed(mut dst,mut n,relative(c,0.0,q.b),w,0.035,q.y-q.d-0.09,q.y-q.d+0.03,q.m)
+    boxed(mut dst,mut n,relative(c,0.0,0.05),w,0.05,q.y-0.04,q.y+0.08,q.m)
+}
+// Joints in plaster: a wide, from y up to b above it, one every d metres.
+priv fn grooves(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 1..(q.b/q.d).to_u64()+1 { boxed(mut dst,mut n,relative(c,0.0,0.032),q.a*0.5,0.012,q.y+k.to_f32()*q.d-0.025,q.y+k.to_f32()*q.d,q.m) }
+}
+// One record: x, z, angle, kind, materials, and four numbers.
+fn landmark(mut dst:[f32],mut n:u64,e:[f32]) {
+    let c = mark(e[1],e[2],e[3])
+    let kind = e[4].to_u64()
+    let look = e[5].to_u64()
+    let q = Piece { a: e[6], b: e[7], y: e[8], d: e[9], m: (look%256).to_f32(), n: (look/256).to_f32() }
+    if kind == PIECE_BOX { boxed(mut dst,mut n,c,q.a,q.b,q.y,q.d,q.m) }
+    if kind == PIECE_PANEL { boxed(mut dst,mut n,relative(c,0.0,q.d*0.5),q.a*0.5,q.d*0.5,q.y,q.y+q.b,q.m) }
+    if kind == PIECE_ARCH { church_window(mut dst,mut n,c,q) }
+    if kind == PIECE_WINDOW { window_of(mut dst,mut n,c,q) }
+    if kind == PIECE_LOUVRE { louvre(mut dst,mut n,c,q) }
+    if kind == PIECE_CLOCK { clock_face(mut dst,mut n,c,q) }
+    if kind == PIECE_DOOR { door_of(mut dst,mut n,c,q) }
+    if kind == PIECE_PLANKS { planks(mut dst,mut n,c,q) }
+    if kind == PIECE_GLASS { wide_glass(mut dst,mut n,c,q) }
+    if kind == PIECE_BALCONY { deck(mut dst,mut n,c,q) }
+    if kind == PIECE_ONION { onion(mut dst,mut n,c,q) }
+    if kind == PIECE_SPIRE { spire(mut dst,mut n,c,q) }
+    if kind == PIECE_CROSS { ball_and_cross(mut dst,mut n,c,q.y,q.a,q.b) }
+    if kind == PIECE_DRUM { drum(mut dst,mut n,c,q) }
+    if kind == PIECE_PRISM { prism(mut dst,mut n,c,q) }
+    if kind == PIECE_GABLE { gable_roof(mut dst,mut n,c,q) }
+    standing(mut dst,mut n,c,kind,q)
+}
+priv fn standing(mut dst:[f32],mut n:u64,c:Mark,kind:u64,q:Piece) {
+    if kind == PIECE_FAN { fan(mut dst,mut n,c,q) }
+    if kind == PIECE_GRAVE { grave(mut dst,mut n,c,q) }
+    if kind == PIECE_WAGON { wagon(mut dst,mut n,c,q) }
+    if kind == PIECE_TRACK { track(mut dst,mut n,c,q) }
+    if kind == PIECE_MAYPOLE { maypole(mut dst,mut n,c,q) }
+    if kind == PIECE_GRAFFITI { graffiti(mut dst,mut n,c,q) }
+    if kind == PIECE_VAULT { vault(mut dst,mut n,c,q) }
+    if kind == PIECE_LATTICE { lattice(mut dst,mut n,c,q) }
+    if kind == PIECE_PIPES { pipes(mut dst,mut n,c,q) }
+    if kind == PIECE_VINES { vines(mut dst,mut n,c,q) }
+    if kind == PIECE_CANOPY { glass_canopy(mut dst,mut n,c,q) }
+    if kind == PIECE_GROOVES { grooves(mut dst,mut n,c,q) }
+}
+test "a church window stays inside its frame, and an onion dome above its tower" {
+    let dst = [0.0f32; 60000]
+    let n:u64 = 0
+    church_window(mut dst,mut n,mark(10.0,20.0,0.0),Piece { a: 1.2, b: 3.0, y: 2.0, d: 1.0, m: MAT_IVORY, n: MAT_GLASS })
+    assert n > 300
+    for k in 0..n/5 { assert dst[k*5+1] > 1.7 && dst[k*5+1] < 5.25 && (dst[k*5]-10.0).abs() < 0.85 }
+    let from = n
+    onion(mut dst,mut n,mark(10.0,20.0,0.0),Piece { a: 2.0, b: 0.0, y: 10.0, d: 6.0, m: MAT_PATINA, n: 0.0 })
+    for k in from/5..n/5 { assert dst[k*5+1] > 9.8 && dst[k*5+1] < 18.6 }
+}

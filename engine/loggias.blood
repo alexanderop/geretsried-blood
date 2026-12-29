@@ -1,0 +1,184 @@
+namespace isar
+
+// The flats above the shops at Am Stern: open galleries two metres deep under a roof that juts out, and the white end walls beside them.
+// Heights and distances were measured on Street View pictures (August 2022), laid flat onto the surveyed walls.
+
+const LOGGIA: f32 = 1.95
+// foot and storey: height of the lowest floor and from one to the next. eave and rise: height of the roof above the front, and how much it climbs per metre
+// inwards. bars: upright rods and white plaster as above Penny, otherwise steel panels and concrete. shade: the blinds below the roof.
+@derive(Copy)
+struct Deck { foot:f32, floors:u64, storey:f32, eave:f32, rise:f32, bars:bool, shade:f32 }
+
+// The windows of the living rooms: dark frames from floor to ceiling.
+priv fn window_wall(mut dst:[f32],mut n:u64,c:Mark,wide:f32,y:f32,high:f32,pick:f32) {
+    boxed(mut dst,mut n,c,wide*0.5,0.03,y,y+high,MAT_NAVY)
+    let panes = (wide/0.95+0.5).floor()
+    let part = wide/panes
+    for k in 0..panes.to_u64() {
+        let x = (k.to_f32()+0.5)*part-wide*0.5
+        let blind = chance(k.to_f32()*1.3+pick*17.0)
+        boxed(mut dst,mut n,relative(c,x,0.035),part*0.5-0.05,0.012,y+0.08,y+high-0.08,MAT_PANE)
+        if pick > 0.55 && blind > 0.35 { boxed(mut dst,mut n,relative(c,x,0.055),part*0.5-0.03,0.012,y+high*(0.75-0.45*pick),y+high-0.04,MAT_SHEET_METAL) }
+    }
+    boxed(mut dst,mut n,relative(c,0.0,0.04),wide*0.5,0.03,y+0.92,y+0.98,MAT_NAVY)
+}
+// Front door and a window with a roller shutter, as along the long gallery above Penny.
+priv fn door_and_window(mut dst:[f32],mut n:u64,c:Mark,wide:f32,y:f32,pick:f32) {
+    let flip:f32 = if pick < 0.5 { -1.0 } else { 1.0 }
+    // Few of the doors are of dark wood, most are painted like the wall.
+    boxed(mut dst,mut n,relative(c,flip*wide*0.26,0.0),0.5,0.03,y,y+2.1,if pick < 0.22 { MAT_WALNUT } else if pick > 0.84 { MAT_OAK } else { MAT_RENDER+5.0 })
+    let window = relative(c,-flip*wide*0.18,0.0)
+    if pick > 0.6 {
+        // The door of a living room behind it.
+        boxed(mut dst,mut n,window,0.85,0.03,y+0.02,y+2.2,MAT_DARK)
+        for k in 0..2 { boxed(mut dst,mut n,relative(window,k.to_f32()*0.82-0.41,0.03),0.36,0.012,y+0.1,y+2.12,MAT_PANE) }
+        if pick > 0.8 { boxed(mut dst,mut n,relative(window,0.0,0.05),0.8,0.012,y+0.9,y+2.16,MAT_SHEET_METAL) }
+        return
+    }
+    boxed(mut dst,mut n,window,0.6,0.03,y+0.85,y+2.15,MAT_DARK)
+    boxed(mut dst,mut n,relative(window,0.0,0.03),0.52,0.012,y+0.93,y+2.07,MAT_PANE)
+    if pick < 0.2 { boxed(mut dst,mut n,relative(window,0.0,0.05),0.55,0.012,y+1.25,y+2.1,MAT_IVORY) }
+}
+// Railing from a to b along a front. Its posts reach down over the edge of the floor.
+priv fn railing(mut dst:[f32],mut n:u64,c:Mark,a:f32,b:f32,y:f32,bars:bool) {
+    let middle = relative(c,(a+b)*0.5,0.06)
+    let half = (b-a)*0.5
+    boxed(mut dst,mut n,middle,half,0.03,y+1.0,y+1.05,MAT_ZINC)
+    let posts = ((b-a)/1.45+0.5).floor().max(1.0)
+    for k in 0..posts.to_u64()+1 {
+        let post = relative(c,a+(b-a)*k.to_f32()/posts,0.07)
+        boxed(mut dst,mut n,post,0.025,0.035,y-0.32,y+1.0,if bars { MAT_IRON } else { MAT_ZINC })
+    }
+    if !bars {
+        boxed(mut dst,mut n,middle,half-0.03,0.012,y+0.06,y+0.84,MAT_RENDER+5.0)
+        return
+    }
+    boxed(mut dst,mut n,middle,half,0.015,y+0.07,y+0.1,MAT_IRON)
+    let count = ((b-a)/0.13).floor()
+    let from = relative(c,a,0.06)
+    for k in 0..count.to_u64() {
+        let q = relative(from,(k.to_f32()+0.5)*(b-a)/count,0.0)
+        let e = relative(q,0.028,0.0)
+        quad(mut dst,mut n,p(q.x,y+0.08,q.z),p(e.x,y+0.08,e.z),p(e.x,y+1.0,e.z),p(q.x,y+1.0,q.z),MAT_IRON)
+    }
+    // A flower box here and there.
+    for k in 0..posts.to_u64() {
+        if chance(k.to_f32()*3.3+y+a) < 0.86 { continue }
+        for j in 0..5 { let bush = relative(from,(k.to_f32()+0.2+0.15*j.to_f32())*(b-a)/posts,0.1); ring(mut dst,mut n,bush.x,bush.z,y+0.72,y+1.1,0.14,0.06,if j == 2 && k%3 == 0 { MAT_RED } else { MAT_BOTTLE }) }
+    }
+}
+// The roof over the front: boards and rafters below, tiles on top, a gutter along the edge.
+priv fn wide_eave(mut dst:[f32],mut n:u64,c:Mark,length:f32,g:Deck) {
+    let out:f32 = 1.0
+    let a = 0.0-0.5
+    let b = length+0.5
+    let low = g.eave-out*g.rise
+    let high = g.eave+LOGGIA*g.rise
+    sheet(mut dst,mut n,c,p(a,low-0.16,out),p(b,low-0.16,out),p(b,high-0.16,-LOGGIA),p(a,high-0.16,-LOGGIA),MAT_RENDER+3.0)
+    sheet(mut dst,mut n,c,p(a,low+0.03,out),p(b,low+0.03,out),p(b,g.eave+0.04,-0.04),p(a,g.eave+0.04,-0.04),MAT_ROOF_TILES)
+    for k in 0..2 { let x = if k == 0 { a } else { b }; sheet(mut dst,mut n,c,p(x,low-0.16,out),p(x,low+0.03,out),p(x,high+0.04,-LOGGIA),p(x,high-0.16,-LOGGIA),MAT_SHEET_METAL) }
+    boxed(mut dst,mut n,relative(c,(a+b)*0.5,out+0.05),(b-a)*0.5,0.07,low-0.14,low+0.02,MAT_ZINC)
+    let count = (length/0.85).floor()
+    for k in 0..count.to_u64()+1 {
+        let x = length*k.to_f32()/count
+        for j in 0..2 { let e = x+j.to_f32()*0.1-0.05; sheet(mut dst,mut n,c,p(e,low-0.17,out),p(e,low-0.36,out),p(e,high-0.36,-LOGGIA),p(e,high-0.17,-LOGGIA),MAT_RENDER+3.0) }
+        sheet(mut dst,mut n,c,p(x-0.05,low-0.36,out),p(x+0.05,low-0.36,out),p(x+0.05,high-0.36,-LOGGIA),p(x-0.05,high-0.36,-LOGGIA),MAT_RENDER+3.0)
+    }
+    // Beam on the posts.
+    boxed(mut dst,mut n,relative(c,length*0.5,-0.16),length*0.5,0.09,g.eave-0.62,g.eave-0.32,if g.bars { MAT_PLASTER } else { MAT_STONE })
+}
+// One front with all its floors. c is its left end, seen from outside, posts are metres from there, the last one at the right end.
+fn loggias(mut dst:[f32],mut n:u64,c:Mark,length:f32,posts:[f32],g:Deck) {
+    let solid = if g.bars { MAT_PLASTER } else { MAT_STONE }
+    for j in 0..g.floors {
+        let y = g.foot+j.to_f32()*g.storey
+        let last = j+1 == g.floors
+        let top = if last { g.eave+LOGGIA*g.rise } else { y+g.storey }
+        boxed(mut dst,mut n,relative(c,length*0.5,-LOGGIA*0.5),length*0.5,LOGGIA*0.5,y-0.26,y,if g.bars { MAT_PLASTER } else { MAT_IVORY })
+        boxed(mut dst,mut n,relative(c,length*0.5,-0.06),length*0.5,0.07,y-(if g.bars { 0.72 } else { 0.5 }),y+0.02,solid)
+        boxed(mut dst,mut n,relative(c,length*0.5,-LOGGIA-0.04),length*0.5,0.04,y,top,MAT_RENDER+2.0)
+        if j > 0 { floor_of(mut dst,mut n,c,0.0,-LOGGIA,length,0.0,y-0.265,MAT_RENDER+2.0) }
+        if g.bars {
+            let parts = (length/4.1+0.5).floor()
+            for k in 0..parts.to_u64() { door_and_window(mut dst,mut n,relative(c,(k.to_f32()+0.5)*length/parts,-LOGGIA+0.03),length/parts,y,chance(k.to_f32()*3.7+j.to_f32()*11.0+length)) }
+            railing(mut dst,mut n,c,0.12,length-0.12,y,true)
+        }
+        for k in 0..posts.len()-1 {
+            let a = posts[k]
+            let b = posts[k+1]
+            let middle = relative(c,(a+b)*0.5,0.0)
+            let pick = chance(k.to_f32()*5.1+j.to_f32()*2.3+g.foot)
+            if !g.bars {
+                window_wall(mut dst,mut n,relative(middle,0.0,-LOGGIA+0.03),b-a-0.3,y,if last { 2.55 } else { g.storey-0.28 },pick)
+                railing(mut dst,mut n,c,a+0.1,b-0.1,y,false)
+                // Blinds below the roof, in the colour of the house.
+                if last {
+                    let strips = ((b-a)/0.8).floor()
+                    for q in 0..strips.to_u64() { boxed(mut dst,mut n,relative(c,a+0.2+(q.to_f32()+0.5)*(b-a-0.4)/strips,-LOGGIA+0.09),(b-a-0.4)/strips*0.5-0.04,0.012,y+2.58,top-0.42,g.shade) }
+                }
+                // Slats of reddish wood between two neighbours.
+                if k > 0 && (k+j)%2 == 0 { for q in 0..9 { boxed(mut dst,mut n,relative(c,a+0.13,-LOGGIA+0.55),0.03,0.5,y+0.05+q.to_f32()*0.23,y+0.23+q.to_f32()*0.23,MAT_OAK) } }
+            } else if k > 0 && pick > 0.6 {
+                boxed(mut dst,mut n,relative(c,a+0.1,-LOGGIA*0.5-0.1),0.04,LOGGIA*0.45,y,y+2.0,MAT_WALNUT)
+            }
+            let pot = relative(middle,(pick-0.5)*(b-a)*0.7,-0.6)
+            if pick < 0.4 { ring(mut dst,mut n,pot.x,pot.z,y,y+0.75,0.14,0.26,MAT_BOTTLE) }
+            if pick > 0.86 {
+                // A folded parasol, or an open one.
+                ring(mut dst,mut n,pot.x,pot.z,y,y+2.1,0.03,0.03,MAT_ZINC)
+                if pick > 0.94 { ring(mut dst,mut n,pot.x,pot.z,y+1.75,y+2.1,1.1,0.05,MAT_IVORY) } else { ring(mut dst,mut n,pot.x,pot.z,y+0.9,y+2.15,0.14,0.03,if k%2 == 0 { MAT_FABRIC } else { MAT_IVORY }) }
+            }
+        }
+    }
+    for k in 0..posts.len() {
+        let x = posts[k].max(0.14).min(length-0.14)
+        boxed(mut dst,mut n,relative(c,x,-0.18),if g.bars { 0.17 } else { 0.11 },if g.bars { 0.17 } else { 0.13 },g.foot-0.2,g.eave-0.3,solid)
+        if k%3 == 1 {
+            // Rainwater from the gutter runs down beside a post.
+            let pipe = relative(c,x+0.28,0.17)
+            ring(mut dst,mut n,pipe.x,pipe.z,0.1,g.eave-0.6,0.055,0.055,MAT_ZINC)
+            bar(mut dst,mut n,pipe,p(0.0,g.eave-0.62,0.0),p(0.0,g.eave-0.35-g.rise,0.82),0.055,MAT_ZINC)
+        }
+    }
+    wide_eave(mut dst,mut n,c,length,g)
+}
+// Railing across the open end of a gallery. c lies at the front corner, d leads inwards along the end wall.
+fn end_rails(mut dst:[f32],mut n:u64,c:Mark,g:Deck) {
+    for j in 0..g.floors {
+        let y = g.foot+j.to_f32()*g.storey
+        railing(mut dst,mut n,c,0.3,LOGGIA-0.05,y,true)
+        if g.bars { boxed(mut dst,mut n,relative(c,LOGGIA*0.5+0.1,0.1),LOGGIA*0.5-0.2,0.012,y+0.1,y+0.95,MAT_RENDER+5.0) }
+        boxed(mut dst,mut n,relative(c,LOGGIA*0.5,-0.06),LOGGIA*0.5,0.07,y-0.5,y+0.02,if g.bars { MAT_PLASTER } else { MAT_STONE })
+    }
+}
+// White wall under a sloping roof: pairs of metres along it and height, from the left end as seen from outside.
+fn end_wall(mut dst:[f32],mut n:u64,c:Mark,foot:f32,line:[f32]) {
+    for k in 0..line.len()/2-1 {
+        let i = k*2
+        if (line[i+2]-line[i]).abs() < 0.01 { continue }
+        sheet(mut dst,mut n,c,p(line[i],foot,0.0),p(line[i+2],foot,0.0),p(line[i+2],line[i+3],0.0),p(line[i],line[i+1],0.0),MAT_PLASTER)
+        // Metal along the edge of the roof.
+        for j in 0..2 { let y = j.to_f32()*0.22-0.08; sheet(mut dst,mut n,c,p(line[i],line[i+1]+y,0.3-0.28*(1.0-j.to_f32())),p(line[i+2],line[i+3]+y,0.3-0.28*(1.0-j.to_f32())),p(line[i+2],line[i+3]+0.14,if j == 0 { 0.3 } else { -0.2 }),p(line[i],line[i+1]+0.14,if j == 0 { 0.3 } else { -0.2 }),MAT_RENDER+5.0) }
+    }
+}
+// Window in an end wall, with a dark frame and its shutter part of the way down.
+fn end_window(mut dst:[f32],mut n:u64,c:Mark,x:f32,y:f32,w:f32,h:f32,shut:f32) {
+    let q = relative(c,x,0.02)
+    boxed(mut dst,mut n,q,w*0.5,0.025,y,y+h,MAT_DARK)
+    let leaves:u64 = if w > 1.0 { 2 } else { 1 }
+    for k in 0..leaves { boxed(mut dst,mut n,relative(q,(k.to_f32()+0.5)*w/leaves.to_f32()-w*0.5,0.03),w/leaves.to_f32()*0.5-0.05,0.012,y+0.06,y+h-0.06,MAT_PANE) }
+    if shut > 0.0 { boxed(mut dst,mut n,relative(q,0.0,0.045),w*0.5-0.03,0.012,y+h*(1.0-shut),y+h-0.03,MAT_IVORY) }
+    boxed(mut dst,mut n,relative(q,0.0,0.07),w*0.5+0.08,0.09,y-0.07,y-0.02,MAT_SHEET_METAL)
+}
+
+test "a gallery stays between its floor and its roof, and has a railing on every floor" {
+    let dst = [0.0f32; 400000]
+    let n:u64 = 0
+    loggias(mut dst,mut n,mark(10.0,20.0,0.0),10.0,[0.0f32,5.0,10.0],Deck { foot: 6.0, floors: 2, storey: 3.0, eave: 12.4, rise: 0.25, bars: false, shade: MAT_RENDER+6.0 })
+    let rails:u64 = 0
+    for k in 0..n/5 {
+        assert dst[k*5+1] > 0.0 && dst[k*5+1] < 13.1
+        if dst[k*5+3] == MAT_RENDER+5.0 && dst[k*5+1] > 9.0 { rails += 1 }
+    }
+    assert rails > 0
+}

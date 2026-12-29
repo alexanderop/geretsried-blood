@@ -12,8 +12,9 @@ TRADES = {"Bank", "Museum", "Post office", "Restaurant", "Takeaway", "Café", "S
 COLOURS = {"Beer garden":"#592d19","Pharmacy":"#b3151d", "Bank":"#c00d0d", "Bakery":"#6a3b1f", "Café":"#5a3524", "Supermarket":"#184a86", "Post office":"#d9a800",
            "Restaurant":"#5c2626", "Takeaway":"#22653a", "Ice cream":"#a83b6b", "Museum":"#46586a"}
 
-# These have signs of their own, see stern.py.
-BRANDED = {"penny", "rossmann-2", "da-daniele", "ahorn-apotheke", "denns-biomarkt", "takko-fashion", "edeka-heininger", "baeckerei-backhupferl"}
+# These have signs of their own, see stern.py and landmarks.py.
+BRANDED = {"penny", "rossmann-2", "da-daniele", "ahorn-apotheke", "denns-biomarkt", "takko-fashion", "edeka-heininger", "baeckerei-backhupferl", "museum-der-stadt-geretsried",
+           "deutsche-post-filiale-571", "b-l-hairstyling"}
 
 def hang_signs(tile):
     for p in tile.town.atlas["places"]:

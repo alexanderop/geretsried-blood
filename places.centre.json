@@ -46,7 +46,7 @@
 ["Karl 13","Café · Karl-Lederer-Platz 13a","karl-13",100.9,-82.8,3,0.9,0.42,64,{"rank":48,"kind":"food","sign":0.9,"hours":"Mo-Sa 09:00-19:00, Su 09:00-17:00"}],
 ["Le Nails Nagelstudio","Beauty salon · Egerlandstraße 66","le-nails-nagelstudio",155.8,-164.9,3,2.48,0.42,64,{"rank":39,"kind":"shop","sign":2.48,"hours":"Mo-Fr 09:00-19:00, Sa 09:00-16:00"}],
 ["Lotto- und Tabakladen Stirl","Tobacconist · Egerlandstraße 72","lotto-und-tabakladen-stirl",113.9,-152.8,3,0.13,0.55,64,{"rank":39,"kind":"shop","sign":-0.67,"hours":"Mo-Sa 07:30-18:00; PH off"}],
-["Museum der Stadt Geretsried","Museum · Graslitzer Straße 1","museum-der-stadt-geretsried",-75.0,-50.8,3.2,0.9,0.55,90,{"rank":70,"kind":"city","at":[-75.0,-50.8,11.2],"sign":-0.77,"hours":"Tu-Su 14:00-16:00; Th 17:00-19:00"}],
+["Museum der Stadt Geretsried","Museum · Graslitzer Straße 1","museum-der-stadt-geretsried",-75.5,-64.0,2,2.35,0.35,56,{"rank":70,"kind":"city","at":[-75.0,-50.8,11.2],"sign":2.35,"hours":"Tu-Su 14:00-16:00; Th 17:00-19:00"}],
 ["Orchidee Nagel Studio","Beauty salon · Egerlandstraße","orchidee-nagel-studio",159.3,-72.6,3,-1.07,0.42,64,{"rank":39,"kind":"shop","sign":-2.23,"hours":"Mo-Fr 10:00-19:00; Sa 10:00-15:00"}],
 ["Paracelsus Apotheke","Pharmacy · Egerlandstraße 56","paracelsus-apotheke",195.1,-91.8,3,-0.64,0.42,64,{"rank":38,"kind":"health","sign":-0.64,"hours":"Mo-Fr 08:30-18:30; Sa 08:30-13:00"}],
 ["Playground","Amselweg","playground-amselweg",134.9,-186.7,1,0.9,0.42,64,{"rank":18,"kind":"play","plain":1}],

@@ -8,11 +8,12 @@
 <div id="names" role="group" aria-label="Names on the model"></div>
 <header><div class="brand"><svg width="25" height="24" viewBox="0 0 25 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 7 12.5 1 24 7 12.5 13Z M1 12 12.5 18 24 12 M1 17 12.5 23 24 17"/></svg>ISARTAL LAB</div>
 <h1>Geretsried</h1><p>Model of the town centre · 440 × 440 m</p></header>
-<div class="views" role="group" aria-label="Fly to"><button data-view="7">Overview</button><button data-view="5">Rathaus</button><button data-view="6">Grüner Markt</button><button data-view="11">B11</button><button id="search" aria-expanded="false" aria-controls="finder" aria-label="Search streets and places" title="Search streets and places"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Search</span></button></div>
+<div class="views" role="group" aria-label="Fly to"><button data-view="7">Overview</button><button data-view="5">Rathaus</button><button data-view="6">Grüner Markt</button><button data-view="11">B11</button><button id="sights" aria-expanded="false" aria-controls="gallery"><svg viewBox="0 0 24 24"><path d="M4 20V10l8-6 8 6v10ZM9.5 20v-6h5v6"/></svg>Sights</button><button id="search" aria-expanded="false" aria-controls="finder" aria-label="Search streets and places" title="Search streets and places"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Search</span></button></div>
 <div id="finder" role="search" hidden><div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
 <input id="query" type="text" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" aria-label="Street, place or district" placeholder="Street or place" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
 <button id="close" aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
 <div id="found" role="listbox" aria-label="Results"></div><p id="nothing"></p></div>
+<div id="gallery" role="dialog" aria-labelledby="gallery-title" hidden><div class="top"><h2 id="gallery-title">Sights</h2><button id="leave" aria-label="Close sights" title="Close sights"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div id="shown"></div><p id="unseen" role="status"></p></div>
 <div id="label" aria-hidden="true" hidden><div><b></b><span></span></div></div>
 <div id="card" role="group" hidden></div>
 <div id="status" role="status"></div>
