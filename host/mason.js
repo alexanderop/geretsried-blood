@@ -21,7 +21,7 @@ export async function startMason(module,heights){
   }
   // Everything is allocated up front: growing the Wasm memory later would detach the views.
   const side=LIGHT.cells+2*LIGHT.rim
-  const relief=allocate(heights.byteLength/4), input=allocate(512*1024), ends=allocate(4), city=allocate(8*1024*1024)
+  const relief=allocate(heights.byteLength/4), input=allocate(512*1024), ends=allocate(4), city=allocate(10*1024*1024)
   const rows=allocate(65536), state=allocate(60), field=allocate(side*side/2), grid=allocate(ROOF_CELLS**2/4)
   const bytes=([ptr,length])=>[ptr,length*4]
   const floats=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)

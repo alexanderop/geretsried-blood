@@ -1,7 +1,7 @@
 """Fetches the public streets and pedestrian zones of the whole town with their traffic rules: python3 tools/roads.py
 Writes src/data/towns/geretsried-roads.json. Needed once for all tiles, and again when streets have changed.
 Needs a network connection."""
-import datetime, json
+import datetime, json, sys
 from town import source, east, north, overpass
 
 BOX = "47.835,11.415,47.905,11.515"
@@ -25,6 +25,10 @@ for one in found:
         ends = {m["role"]: m["ref"] for m in one["members"]}
         if "restriction" in tags and {"from", "via", "to"} <= ends.keys():
             bans.append({"osm":one["id"], "rule":tags["restriction"], **{k: ends[k] for k in ("from", "via", "to")}})
+# Where the photographs show a street in another place, its points are moved.
+sys.path.insert(0, str(source.parent.parent.parent))
+from survey.streets import straightened
+ways = straightened(ways)
 (source/"geretsried-roads.json").write_text(json.dumps(
     {"source":f"OpenStreetMap contributors, ODbL, {datetime.date.today()}", "ways":ways, "signs":signs, "bans":bans}, ensure_ascii=False, separators=(",", ":")))
 print(len(ways), "streets", len(signs), "signs and signals", len(bans), "turn restrictions")

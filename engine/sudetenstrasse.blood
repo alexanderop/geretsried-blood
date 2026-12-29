@@ -2,13 +2,29 @@ namespace isar
 
 // Sudetenstraße in front of Am Stern: bays between trees on both sides, cobbled beds that reach out to the gutter, slabs, and the bent lamps.
 // Trees and bays are in geretsried-sudetenstrasse.json, which also dresses the houses on the other side. d runs along the street, s across it.
+// To the west the street goes on to Richard-Wagner-Straße. There everything is data as well, and the functions at the end build one part each.
 
 priv fn kerbside(d:f32,s:f32) -> Mark { relative(mark(STERN_X,STERN_Z,STERN_ANGLE),d,s) }
 // Here the lamps of the rule are left out.
 fn at_sudetenstrasse(x:f32,z:f32) -> bool {
     let u = (x-STERN_X)*STERN_ANGLE.cos()+(z-STERN_Z)*STERN_ANGLE.sin()
     let v = (z-STERN_Z)*STERN_ANGLE.cos()-(x-STERN_X)*STERN_ANGLE.sin()
-    u > -86.0 && u < 100.0 && v > 28.0 && v < 56.0
+    u > -86.0 && u < 100.0 && v > 28.0 && v < 56.0 || shopping_street(u,v) || outer_street(u,v)
+}
+// From Richard-Wagner-Straße to Mozartweg, whose pavements are traced. The street bends a little, so v grows by 8 metres on the way.
+priv fn shopping_street(u:f32,v:f32) -> bool { u > -421.0 && u <= -86.0 && (v-44.0-u*0.021).abs() < 9.0 }
+// And from Breslauer Weg to Jeschkenstraße, where it bends by ten metres to the north.
+priv fn outer_street(u:f32,v:f32) -> bool { u > 131.0 && u < 1226.0 && (v-43.0+(u-131.0)*0.0092).abs() < 9.0 }
+// The side streets there have pavements of asphalt as well.
+fn beyond_breslauer(x:f32,z:f32) -> bool {
+    let u = (x-STERN_X)*STERN_ANGLE.cos()+(z-STERN_Z)*STERN_ANGLE.sin()
+    let v = (z-STERN_Z)*STERN_ANGLE.cos()-(x-STERN_X)*STERN_ANGLE.sin()
+    u > 150.0 && u < 1290.0 && v > -80.0 && v < 130.0
+}
+fn own_pavement(x:f32,z:f32) -> bool {
+    let u = (x-STERN_X)*STERN_ANGLE.cos()+(z-STERN_Z)*STERN_ANGLE.sin()
+    let v = (z-STERN_Z)*STERN_ANGLE.cos()-(x-STERN_X)*STERN_ANGLE.sin()
+    shopping_street(u,v) || outer_street(u,v)
 }
 // One about every 42 metres, all on the side of the shops.
 priv fn bent_at(k:u64) -> Mark { kerbside(k.to_f32()*42.6-74.0,34.0) }
@@ -37,9 +53,8 @@ priv fn bent_lamp(mut dst:[f32],mut n:u64,c:Mark) {
 }
 priv fn band(mut dst:[f32],mut n:u64,a:f32,b:f32,north:f32,south:f32,y:f32,m:f32) { floor_of(mut dst,mut n,kerbside(0.0,0.0),a,north,b,south,y,m) }
 // A bed for one tree, with a kerb around its cobbles. It fills the strip of the bays from the pavement to the gutter.
-priv fn tree_bed(mut dst:[f32],mut n:u64,d:f32,north:f32,south:f32,half:f32) {
-    let c = kerbside(d,(north+south)*0.5)
-    let w = (south-north)*0.5
+priv fn tree_bed(mut dst:[f32],mut n:u64,d:f32,north:f32,south:f32,half:f32) { planted_bed(mut dst,mut n,kerbside(d,(north+south)*0.5),half,(south-north)*0.5,d) }
+priv fn planted_bed(mut dst:[f32],mut n:u64,c:Mark,half:f32,w:f32,d:f32) {
     boxed(mut dst,mut n,c,half,w,0.0,0.13,MAT_STONE)
     strip(mut dst,mut n,c.x,0.142,c.z,c.a.cos(),c.a.sin(),half-0.13,w-0.13,MAT_RENDER+8.0)
     // Around the trunk grass grows in the open ground.
@@ -121,4 +136,36 @@ fn hornbeams(mut dst:[f32],mut n:u64) {
             quad(mut dst,mut n,p(q.x-v,y,q.z+u),p(q.x+v,y+0.06,q.z-u),p(q.x+v+u*0.6,y+0.34,q.z-u+v*0.6),p(q.x-v+u*0.6,y+0.28,q.z+u+v*0.6),if k%5 == 0 { MAT_BOTTLE } else { MAT_GROUND_COVER })
         }
     }
+}
+
+// ---- Parts of the street that are data ----
+// They follow the ground, unlike the parts of houses. a is half the length and b half the width.
+fn on_street(e:[f32]) -> bool { e[4].to_u64() >= PIECE_PAVING }
+fn street_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,q:Piece) {
+    if kind == PIECE_PAVING {
+        // Worn asphalt needs to know where its edges are, because grass grows in from there.
+        if q.m == MAT_PATH_ASPHALT { lane(mut dst,mut n,c.x,c.z,c.a.cos(),c.a.sin(),q.a,q.b,q.y,q.m) } else { strip(mut dst,mut n,c.x,q.y,c.z,c.a.cos(),c.a.sin(),q.a,q.b,q.m) }
+    }
+    if kind == PIECE_KERB { boxed(mut dst,mut n,c,q.a,q.b,0.0,q.y,q.m) }
+    if kind == PIECE_BED { planted_bed(mut dst,mut n,c,q.a,q.b,c.x) }
+    if kind == PIECE_LAWN {
+        // Grass or pavers in a kerb.
+        boxed(mut dst,mut n,c,q.a,q.b,0.0,0.13,MAT_STONE)
+        strip(mut dst,mut n,c.x,0.142,c.z,c.a.cos(),c.a.sin(),q.a-0.12,q.b-0.12,q.m)
+    }
+    if kind == PIECE_FLOWERBED {
+        // The islands at the crossing: a rounded kerb around low plants with red and pink flowers.
+        for k in 0..2 { let end = relative(c,(k.to_f32()*2.0-1.0)*q.a,0.0); ring(mut dst,mut n,end.x,end.z,0.0,0.14,q.b,q.b,MAT_STONE); ring(mut dst,mut n,end.x,end.z,0.13,0.24,q.b-0.1,q.b*0.5,MAT_BOTTLE); ring(mut dst,mut n,end.x,end.z,0.24,0.25,q.b*0.5,0.0,MAT_BOTTLE) }
+        boxed(mut dst,mut n,c,q.a,q.b,0.0,0.14,MAT_STONE)
+        boxed(mut dst,mut n,c,q.a,q.b-0.12,0.14,0.24,MAT_BOTTLE)
+        for k in 0..((q.a+q.b)*q.b*260.0).to_u64() {
+            let x = (chance(k.to_f32()*1.3+c.x)*2.0-1.0)*(q.a+q.b*0.6)
+            let at = relative(c,x,(chance(k.to_f32()*2.9+c.z)*2.0-1.0)*(q.b-0.1)*(if x.abs() > q.a { 0.7 } else { 1.0 }))
+            let pick = chance(k.to_f32()*5.3)
+            let y = 0.22+0.08*pick*q.d
+            let r = 0.045+0.035*chance(k.to_f32()*0.7)
+            quad(mut dst,mut n,p(at.x-r,y,at.z-r),p(at.x+r,y+0.03,at.z-r),p(at.x+r,y+0.05,at.z+r),p(at.x-r,y+0.02,at.z+r),if pick < 0.38 { MAT_RED } else if pick < 0.75 { MAT_LILAC } else { MAT_BOTTLE })
+        }
+    }
+    if kind == PIECE_LEANING { bent_lamp(mut dst,mut n,c) }
 }

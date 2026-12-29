@@ -30,6 +30,11 @@ NEWER = [house for site in json.loads((Path(__file__).parent.parent/"src/data/to
 SHRUNK = {1774:.5}
 # The canopy of the former Versöhnungskirche stands on posts. survey/landmarks.py builds it.
 CANOPIES |= {4411}
+# The dark canopy of Sudetenstraße 4.
+CANOPIES |= {4367}
+# The roof over the pumps of the petrol station at Sudetenstraße 67, and the terrace of Club 57, which survey/landmarks.py
+# builds with their posts.
+CANOPIES |= {9937, 11176}
 
 def survey_buildings(lines, paths):
     # The survey counts road bridges as buildings. Their walls would close the road.

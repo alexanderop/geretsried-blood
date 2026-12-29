@@ -175,13 +175,16 @@ priv fn notice(mut dst:[f32],mut n:u64,c:Mark,half:f32,top:f32) {
     boxed(mut dst,mut n,c,half,0.03,top-half*1.7,top,MAT_IVORY)
 }
 // A fence of old upright boards.
-priv fn pales(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+priv fn pales(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32,closed:bool) {
+    // Weathered boards that overlap leave no gap.
+    let wide = if closed { 0.083f32 } else { 0.055 }
+    let m = if closed { MAT_PAINT+8.0 } else { MAT_WALNUT }
     bar(mut dst,mut n,c,p(-half,-0.2,-0.08),p(-half,high-0.1,-0.08),0.07,MAT_WALNUT)
     for k in 0..2 { boxed(mut dst,mut n,relative(c,0.0,-0.04),half,0.025,0.3+k.to_f32()*(high-0.65),0.38+k.to_f32()*(high-0.65),MAT_WALNUT) }
     let count = (half*2.0/0.16).floor()
     for k in 0..count.to_u64() {
         let d = ((k.to_f32()+0.5)/count*2.0-1.0)*half
-        sheet(mut dst,mut n,c,p(d-0.055,0.02,0.0),p(d+0.055,0.02,0.0),p(d+0.055,high+(d*7.3).sin()*0.05,0.0),p(d-0.055,high+(d*7.3).sin()*0.05,0.0),MAT_WALNUT)
+        sheet(mut dst,mut n,c,p(d-wide,0.02,0.0),p(d+wide,0.02,0.0),p(d+wide,high+(d*7.3).sin()*0.05,0.0),p(d-wide,high+(d*7.3).sin()*0.05,0.0),if closed && k%3 == 1 { MAT_SHINGLES } else { m })
     }
 }
 
@@ -194,7 +197,7 @@ fn porch_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,a:f32,b:f32,d:f32) {
     if kind == KIT_CLIMBER { climber(mut dst,mut n,c,a) }
     if kind == KIT_PLANK { plank(mut dst,mut n,c,a) }
     if kind == KIT_NOTICE { notice(mut dst,mut n,c,a,b) }
-    if kind == KIT_PALES { pales(mut dst,mut n,c,a,b) }
+    if kind == KIT_PALES { pales(mut dst,mut n,c,a,b,d == 1.0) }
 }
 test "a porch leans against its house and stays above the ground" {
     let dst = [0.0f32; 60000]

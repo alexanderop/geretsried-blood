@@ -1,9 +1,29 @@
 """Streets from the survey and OpenStreetMap, foot and cycle paths."""
-import math
+from pathlib import Path
+import json, math
 from land import local, read, unit
 from names import R
 from survey.shapes import segment_gap
 from survey.tile import HALF
+
+# Where DOP20 and the photographs show a street in another place than both maps: the middle of its carriageway and half its width, see "carriageway" in
+# geretsried-sudetenstrasse.json. tools/roads.py moves the points of OpenStreetMap onto the same line, so that the cars drive there as well.
+MEASURED = json.loads((Path(__file__).parent.parent/"src/data/towns/geretsried-sudetenstrasse.json").read_text())["carriageway"]
+
+def beside(line, p, reach=5): return any(segment_gap(p, a, b) < reach for a, b in zip(line, line[1:]))
+def onto(line, p):
+    """The point of a line that is nearest to p."""
+    def nearest(a, b):
+        t = min(1, max(0, ((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/math.dist(a, b)**2))
+        return a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
+    return min((nearest(a, b) for a, b in zip(line, line[1:])), key=lambda q: math.dist(p, q))
+def straightened(ways):
+    """Moves the points of a measured street in OpenStreetMap, and with them the ends of the streets that join it."""
+    line = [(x+54, 253-z) for x, z in MEASURED["points"]]
+    main = next(way for way in ways if way["osm"] == MEASURED["osm"])
+    moved = {node: [round(v, 1) for v in onto(line, p)] for node, p in zip(main["nodes"][1:-1], main["points"][1:-1])}
+    for way in ways: way["points"] = [moved.get(node, p) for node, p in zip(way["nodes"], way["points"])]
+    return ways
 
 # Drawn streets: kind, width in decimetres and points. kind&7 is 0 for main roads, 1 secondary and 2 residential
 # streets, 3 drives, 4 and 5 tracks; 8 marks a bridge and 16 a one-way street.
@@ -17,6 +37,7 @@ def surveyed():
         line = [local(a*unit,b*unit) for a,b in (next(points) for _ in range(n))]
         # Martin-Luther-Weg is about 5 m wide on the aerial, the survey class says less.
         if any(math.dist(q, (104.4, 26.2)) < 2 for q in line): width = max(width, 50)
+        if kind == 1 and len(line) > 2 and all(beside(MEASURED["points"], q) for q in line): width, line = MEASURED["half"]*20, [tuple(q) for q in reversed(MEASURED["points"])]
         yield kind, width, line
 
 def missing(ways, lines):

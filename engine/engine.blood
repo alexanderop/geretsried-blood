@@ -216,7 +216,7 @@ pub fn mesh(src:[f32],mut dst:[f32],relief:[f32],column:i32,row:i32) -> u32 {
         } else {
             // Trees are placed by plants().
         }
-        if surveyed(m) || on_house(m) { level(mut dst,from,n,floor) }
+        if surveyed(m) || on_house(m) && !(m == REC_PIECE && on_street(src[i..i+10])) { level(mut dst,from,n,floor) }
         // Doors stand on the ground in front of them.
         if m == REC_GARAGE_DOOR || m == REC_FRONT_DOOR { level(mut dst,from,n,height(relief,x+src[i+3]*0.6,z+src[i+4]*0.6)) }
     }
@@ -361,6 +361,7 @@ pub fn lanterns(src:[f32],mut dst:[f32]) -> u32 {
             let c = relative(mark(src[i+1],src[i+2],src[i+3]),src[i+6]*1.5,0.0)
             lantern(mut dst,mut n,c.x,c.z,4.0+src[i+6]*4.0)
         }
+        if src[i] == REC_PIECE && src[i+4].to_u64() == PIECE_LEANING { let c = relative(mark(src[i+1],src[i+2],src[i+3]),0.0,2.6); lantern(mut dst,mut n,c.x,c.z,16.0) }
         if src[i] != REC_ROAD || src[i+6] > 2.0 { continue }
         let x = src[i+1]
         let z = src[i+2]

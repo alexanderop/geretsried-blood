@@ -74,10 +74,10 @@ On the full map, search for [Einkaufszentrum Am Stern](https://alexanderop.githu
 [Edeka](https://alexanderop.github.io/geretsried-blood/#place=edeka-heininger). [This link](https://alexanderop.github.io/geretsried-blood/#life=shopping)
 shows a customer at Penny. The two car parks lie on tile 4,4.
 
-Every ten minutes 52 cars come from the street, drive along the aisles and turn into a free bay. The driver fetches a trolley from the
+Every ten minutes 49 cars come from the street, drive along the aisles and turn into a free bay. The driver fetches a trolley from the
 shelter, takes it through the door, comes back with the shopping, loads the car, returns the trolley and gets in. The car
 backs out and leaves by one of the drives. Small shops are visited without a trolley. Where nobody finds a gap to cross, the driver
-stays in the car (2 of 52). These visits are simulated: how many come, where they park and what they buy is invented.
+stays in the car (1 of 49). These visits are simulated: how many come, where they park and what they buy is invented.
 
 - Traced on DOP20: the rows, the aisles, hedges, trees, trolley shelters and lamps, in metres along each car park, in
   `src/data/towns/geretsried-stern.json`. Drives and gates agree with OpenStreetMap (read on 27 December 2026).
@@ -105,12 +105,74 @@ Estimated:
 - What no picture shows: the backs of the houses opposite, which are plain, the west ends of the building of Orterer, the north end and the yard behind Penny, and the inner side of the lower building behind Takko.
 - Heights of canopies and signs, the order of doors and windows behind the railings, which blinds are down, which bays are taken and what lies behind the shop windows.
 - The balconies of number 38 towards Breslauer Weg were only seen at an angle.
-- The lawn and the striped paving at the corner of Breslauer Weg are still what the aerial photo gives.
 
 The signs are own drawings in the colours of the shops. The rider of Rossmann is only a letter. Shops change: this is how the place looked on those dates.
 
 `survey/stern.py` clears what the general rules put there, opens the walls behind the fronts and emits bays, plants and signs. `engine/stern.blood` builds the ground floors and everything on the car parks,
 `engine/loggias.blood` the galleries, their roofs and the end walls. `traffic/shops.mjs` finds the way into each bay and the walks to the shops.
+
+### Sudetenstraße towards Richard-Wagner-Straße
+
+On the full map, search for [Bistro Malor](https://alexanderop.github.io/geretsried-blood/#place=bistro-malor), [Mühlenbäck](https://alexanderop.github.io/geretsried-blood/#place=muehlenbaeck),
+[Spielwaren Krömer](https://alexanderop.github.io/geretsried-blood/#place=spielwaren-kroemer), TEDi, Woolworth or Autohaus Billion. The street goes on to the west with shops on both sides, on the tiles 3,4 and 4,4.
+
+- Seen in Street View in July and August 2022 and in September 2023, from about twenty places on the street (for example [the bistro and KIND](https://www.google.com/maps/@?api=1&map_action=pano&pano=1hTp3a7jgscx9mSDKbPyNw&heading=213&pitch=8), [Dolce Gelato](https://www.google.com/maps/@?api=1&map_action=pano&pano=Du2WEAR71isJyMzJsBuY1g&heading=33&pitch=8), [Spielwaren Krömer](https://www.google.com/maps/@?api=1&map_action=pano&pano=UHE7IKmyT2JDFgNoDxt5Rg&heading=213&pitch=9)), and undated in
+  Apple Look Around from three. As at Am Stern the pictures were laid flat onto the
+  surveyed walls, so most storeys, windows, doors and signs stand within about a metre of where they are.
+- Traced on DOP20 (19 August 2025): bays, beds, islands, trees and the car parks. The street bends a little, so what lies along it is measured from its middle line.
+- **South-west side:** a canteen below a dark canopy, two low houses behind parking spaces, the white block with curved balconies, KIND and the bistro with its red parasols, Autohof Jorde with its glass hall
+  and workshop, the grey houses on arches with the pharmacy, the orange house with blue balconies and glass stairs, the long white house with yellow boxes above its windows and a glass canopy, the gateway to
+  the yard, the house with two brown oriels, and TEDi.
+- **North-east side:** trees and Café Waldmann, the care home St. Ursula in cream and ochre, VR Bank, Body Street, the flower shop and the ice cream parlour below red awnings, the tall white house with glass balconies,
+  Mühlenbäck, Autohaus Billion with flags and cars in front, and the car park of Woolworth below its flats.
+- **Street:** bays along the kerb on the north, at an angle on the south, with trees in cobbles or in pavers with grass between them, gutters of setts, lamps that lean over the street, the zebra crossing at Berliner Weg, and flower beds in the middle of the crossing.
+
+Shops change. In July 2022 and in Look Around the shop in the building of Woolworth is called Picks Raus, in September 2023 it is Woolworth. The newest name counts here. How the street looks today was not checked.
+
+Estimated:
+
+- All sides that no picture shows: the backs, most side walls and the yards. They have plain windows by rule, drawn by `street_wall()` in `city.frag`.
+- What stands behind trees, above all the ground floor of Café Waldmann and parts of the care home. Which shutters are down, which cars stand where, and what lies in the racks in front of the shops.
+- Size and place of the two small islands on Adalbert-Stifter-Straße and Richard-Wagner-Straße. The large one is narrower than in reality, because the drawn lanes leave less room, and the signals keep the posts that the rule gives them.
+- The front of the car dealer in Kirchweg ends early, because the bus of line 310 needs the room there.
+
+`survey/landmarks.py` puts the parts on the walls and along the street, from the site `shoppingstreet` in `geretsried-sudetenstrasse.json`. `engine/shopstreet.blood` builds arches, curved balconies, dormers, awnings and what stands
+in front of the shops, `street_part()` in `engine/sudetenstrasse.blood` the ground. The colour of a wall comes from its place along the street (`shell_of()` in `city.frag`). Signs are own drawings: the carmaker is a ring with two letters.
+
+### Sudetenstraße from Breslauer Weg to Jeschkenstraße
+
+On the full map, search for [ClubVital](https://alexanderop.github.io/geretsried-blood/#place=clubvital), [Imperial Ballsaal](https://alexanderop.github.io/geretsried-blood/#place=imperial-ballsaal),
+Aldi Süd, Autotechnik Dudek or Carglass. The last 1.1 km of the street, on the tiles 4,4 to 6,6, are works, workshops, car yards and woods.
+
+- Seen in Street View in September 2023 (the corner of Breslauer Weg also in August 2022, Gustav-Adolf-Straße in July 2022), every 45 metres and to both sides (for example [number 53](https://www.google.com/maps/@?api=1&map_action=pano&pano=6LGJ8A_z_HNUNy7if_UpPg&heading=32&pitch=6),
+  [the petrol station](https://www.google.com/maps/@?api=1&map_action=pano&pano=IyV6v-H6m7bViotWGRWv7g&heading=32&pitch=6), [ClubVital](https://www.google.com/maps/@?api=1&map_action=pano&pano=OS0RQJ_SGZKHpNSqQgE9vw&heading=31&pitch=6) and [Teppich-Welt](https://www.google.com/maps/@?api=1&map_action=pano&pano=OS0RQJ_SGZKHpNSqQgE9vw&heading=211&pitch=6)), and undated in Apple Look Around from five places.
+  The fronts towards the street were measured on these pictures as in the parts before.
+- Traced on DOP20 (19 August 2025): yards, piles, cars, tents, beds, trees and roofs. Names and numbers also come from OpenStreetMap.
+- **Corner of Breslauer Weg:** striped paving, the bronze figure on the lawn, the clock, the Bildungszentrum with its glazed bridge, and the stepped flats at Altvaterstraße.
+- **North-east side:** the white house with the amusement arcade, number 49 with timber below its eaves and a tiled canopy, the doctors' house, number 53 with its green glass, a car yard, a white house with pools to look at,
+  the yard with loaders, the board of Premio, the dance school with its round balconies, the petrol station, tents over used cars, Autotechnik Dudek, ClubVital with the red band and red windows, the wood, and the fences of the fire service school.
+- **South-west side:** old trees behind hedges, stacks of timber, the red hut of Carglass, used cars, the concrete halls of oku behind their high hedge, a wood, the car park and gable of Aldi, Betonwerk Kühne with silos and rings of concrete,
+  Club 57, Teppich-Welt with its balloons and round windows, the ballroom, the long white house in Keplerweg, Shapeg, a yard with pallets and the brown brick house at the end.
+- **Street:** one lane each way with a broken line, narrow pavements of patched asphalt, kerbs of granite that become setts at every drive, lamps that lean over, hedges and mesh fences right behind the pavement.
+
+Street View and DOP20 put the carriageway up to four metres beside the line of both maps. `carriageway` in `geretsried-sudetenstrasse.json` holds its measured middle line. `survey/streets.py` draws the street there, and
+`tools/roads.py` moves the points of OpenStreetMap onto it, so that cars and buses drive on the drawn lanes.
+
+Where the sources differ, the newest one counts:
+
+- Where Street View shows a car dealer between number 42 and Carglass, DOP20 shows a timber yard, which is built here.
+- The petrol station was OMV in September 2023. OpenStreetMap calls it Esso now, and so does the search. No picture of it as Esso was looked at, so it still has the older colours. The prices on its board are not real ones.
+- The missing letters of "Teppich-Reste" were missing in September 2023.
+
+Estimated:
+
+- All backs and most sides, which have plain windows by rule or none (`yard_of()` in `city.frag`), and everything behind the first row of buildings.
+- Heights of yards full of things, how many cars, boards and concrete rings lie where, and what the loaders and the lorry look like in detail.
+- What trees hide: the ground floor of number 51, the lower half of Shapeg and the walls of the fire service school. The woods are filled by a rule between the trees that were seen.
+- Number 53 has a storey above its terrace that the survey lacks. Its depth is a guess.
+- The two islands in Jeschkenstraße and the signs at that junction are left out.
+
+`survey/landmarks.py` puts the parts there from the site `outerstreet`, `engine/outerstreet.blood` builds what only this part of the street has.
 
 ## Königsberger Weg 4
 

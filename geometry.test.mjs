@@ -12,7 +12,7 @@ const allocate=length=>[e.blood_alloc(length*4,16),length]
 const view=([ptr,length],count=length)=>new Float32Array(e.memory.buffer,ptr,count)
 const {tile:size,materials,forms,records:R,tiles:town}=JSON.parse(readFileSync(at('names.json')))
 const tiles=JSON.parse(readFileSync(at('tiles.json')))
-const survey=allocate(512*1024), city=allocate(8*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
+const survey=allocate(512*1024), city=allocate(10*1024*1024), rows=allocate(65536), mould=allocate(9*24000), ends=allocate(4)
 const state=allocate(80), field=allocate(512*512/2), grid=allocate((size*2)**2/4), bytes=([ptr,length])=>[ptr,length*4]
 const heights=readFileSync(at('heights.bin')), relief=allocate(heights.length/4)
 new Uint8Array(e.memory.buffer,relief[0],heights.length).set(heights)

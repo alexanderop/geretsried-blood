@@ -42,9 +42,10 @@ def fix(tile, plot, number, kind, d, s, out, size):
 def hang(tile, plot, sign):
     x, z = plot.at(*sign["at"])
     house = tile.houses.get(sign["building"])
-    if not house or tile.away(x, z) > HALF: return
-    turn = plot.angle+sign.get("turn", OUT[sign["out"]]*math.pi/2 if "out" in sign else 0)
     width, height = sign["size"]
+    # A long one that reaches over the edge of the tile hangs on both, and each shows its part.
+    if not house or tile.away(x, z) > HALF+(width/2 if width > 3 else 0): return
+    turn = plot.angle+sign.get("turn", OUT[sign["out"]]*math.pi/2 if "out" in sign else 0)
     tile.stand(house.floor)
     tile.emit(R.shop, x, z, -math.sin(turn), math.cos(turn), len(tile.cells), width, sign["y"], height)
     tile.cells.append(cell(len(tile.cells), sign["text"], sign["style"], width, height))

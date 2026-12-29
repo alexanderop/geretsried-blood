@@ -46,7 +46,7 @@ fn footway(mut dst:[f32],mut n:u64,e:[f32]) {
 }
 // Slab pavement with a granite kerb on both sides of a residential street.
 fn pavement(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32) {
-    if forecourt_zone(x,z) || traced(x,z,2.0) || paved_centre(x,z) { return }
+    if forecourt_zone(x,z) || traced(x,z,2.0) || paved_centre(x,z) || own_pavement(x,z) { return }
     // These streets have only a gutter of small stones between the asphalt and the lawn.
     if at_flats(x,z) {
         lane(mut dst,mut n,x,z,u,v,half+0.2,w+0.34,0.052,MAT_STONE)
@@ -55,7 +55,8 @@ fn pavement(mut dst:[f32],mut n:u64,x:f32,z:f32,u:f32,v:f32,half:f32,w:f32) {
     let t = (x-81.0)*-0.64+(z+48.0)*0.768
     let s = (x-81.0)*0.768+(z+48.0)*0.64
     if t > -26.0 && t < 75.0 && s.abs() < 13.0 { return }
-    lane(mut dst,mut n,x,z,u,v,half+0.3,w+1.75,0.050,MAT_PATH_SLABS)
+    // 0.96 stands for the middle of a path, where no grass comes in from its edge.
+    if beyond_breslauer(x,z) { strip(mut dst,mut n,x,0.050,z,u,v,half+0.3,w+1.75,MAT_PATH_ASPHALT+0.96) } else { lane(mut dst,mut n,x,z,u,v,half+0.3,w+1.75,0.050,MAT_PATH_SLABS) }
     lane(mut dst,mut n,x,z,u,v,half+0.15,w+0.16,0.082,MAT_STONE)
 }
 

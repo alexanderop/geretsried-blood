@@ -1,0 +1,197 @@
+namespace isar
+
+// Parts of Sudetenstraße between Breslauer Weg and Jeschkenstraße, where the works, workshops and car yards are: timber below the eaves, tents over cars, piles,
+// concrete rings, loaders, gates, columns of thuja and the bronze figure at the corner. survey/landmarks.py says where, from the site "outerstreet" in
+// geretsried-sudetenstrasse.json. Marks and numbers are as in landmarks.blood.
+
+// Timber brackets like the letter V that carry a roof: a wide, reaching out by b, from y up by d.
+priv fn brackets(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let count = (q.a/0.95).floor().max(1.0)
+    for k in 0..count.to_u64() {
+        let x = (k.to_f32()+0.5)*q.a/count-q.a*0.5
+        for j in 0..2 { bar(mut dst,mut n,c,p(x,q.y,0.08),p(x+(j.to_f32()*2.0-1.0)*0.26,q.y+q.d,q.b),0.06,q.m) }
+        bar(mut dst,mut n,c,p(x,q.y+q.d*0.98,0.0),p(x,q.y+q.d,q.b),0.05,q.m)
+    }
+    boxed(mut dst,mut n,relative(c,0.0,q.b),q.a*0.5,0.05,q.y+q.d,q.y+q.d+0.16,q.n)
+}
+// Roof that leans against a wall: a wide, b deep, its upper edge at y, the lower one d below it. The second material lies under it and along its edge.
+priv fn leanto(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    let low = q.y-q.d
+    sheet(mut dst,mut n,c,p(-w,q.y,0.0),p(w,q.y,0.0),p(w,low,q.b),p(-w,low,q.b),q.m)
+    sheet(mut dst,mut n,c,p(-w,q.y-0.16,0.0),p(w,q.y-0.16,0.0),p(w,low-0.16,q.b),p(-w,low-0.16,q.b),q.n)
+    boxed(mut dst,mut n,relative(c,0.0,q.b),w,0.05,low-0.2,low-0.02,q.n)
+    for k in 0..2 { let x = (k.to_f32()*2.0-1.0)*w; sheet(mut dst,mut n,c,p(x,q.y-0.16,0.0),p(x,q.y,0.0),p(x,low,q.b),p(x,low-0.16,q.b),q.n) }
+}
+// Tent without walls: half a along its ridge, half b across, eaves at y, ridge d higher. Cloth in the first material.
+priv fn tent(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let bays = (q.a*0.4+0.5).floor().max(1.0)
+    for k in 0..bays.to_u64()+1 {
+        let x = (k.to_f32()/bays*2.0-1.0)*q.a
+        for j in 0..2 {
+            let s = (j.to_f32()*2.0-1.0)*(q.b-0.1)
+            boxed(mut dst,mut n,relative(c,x,s),0.05,0.05,0.0,q.y,MAT_ZINC)
+            if k > 0 {
+                // The cloth hangs a little between two frames.
+                let u = x-q.a*2.0/bays
+                let m = (x+u)*0.5
+                sheet(mut dst,mut n,c,p(u,q.y,s*1.04),p(m,q.y-0.05,s*1.04),p(m,q.y+q.d-0.1,0.0),p(u,q.y+q.d,0.0),q.m)
+                sheet(mut dst,mut n,c,p(m,q.y-0.05,s*1.04),p(x,q.y,s*1.04),p(x,q.y+q.d,0.0),p(m,q.y+q.d-0.1,0.0),q.m)
+                sheet(mut dst,mut n,c,p(u,q.y-0.28,s*1.04),p(x,q.y-0.28,s*1.04),p(x,q.y,s*1.04),p(u,q.y,s*1.04),q.m)
+            }
+        }
+    }
+    for k in 0..2 { let x = (k.to_f32()*2.0-1.0)*q.a; sheet(mut dst,mut n,c,p(x,q.y-0.2,-q.b),p(x,q.y-0.2,q.b),p(x,q.y+q.d,0.0),p(x,q.y+q.d,0.0),q.n) }
+}
+// Boards or pallets in layers with gaps between them: half a long, half b wide, from y to d.
+priv fn pile(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let count = ((q.d-q.y)/0.17).floor().max(1.0)
+    for k in 0..count.to_u64() {
+        let y = q.y+k.to_f32()*0.17
+        let slip = 0.12*chance(k.to_f32()*1.7+c.x)-0.06
+        boxed(mut dst,mut n,relative(c,slip,-slip),q.a,q.b,y+0.05,y+0.17,if k%4 == 3 { q.n } else { q.m })
+    }
+    for k in 0..3 { boxed(mut dst,mut n,relative(c,(k.to_f32()-1.0)*q.a*0.8,0.0),0.05,q.b*0.96,q.y,q.d-0.1,MAT_WALNUT) }
+}
+// Rings of concrete for shafts, side by side and open on top: they cover half a by half b, each with a radius of y, up to d.
+priv fn shafts(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let step = q.y*2.1
+    for i in 0..(q.a*2.0/step).floor().max(1.0).to_u64() {
+        for j in 0..(q.b*2.0/step).floor().max(1.0).to_u64() {
+            let at = relative(c,(i.to_f32()+0.5)*step-q.a,(j.to_f32()+0.5)*step-q.b)
+            let pick = chance(at.x*1.3+at.z)
+            if pick < 0.08 { continue }
+            let top = q.d*(if pick > 0.6 { 1.0 } else { 0.62 })
+            ring(mut dst,mut n,at.x,at.z,0.0,top,q.y,q.y,q.m)
+            ring(mut dst,mut n,at.x,at.z,top,top,q.y,q.y*0.82,q.m)
+            ring(mut dst,mut n,at.x,at.z,top-0.5,top,q.y*0.8,q.y*0.82,q.n)
+        }
+    }
+}
+// Wheel loader or dumper, a times as large as a small one of three metres. d 1: with a tray instead of an arm.
+priv fn loader(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let a = q.a
+    for k in 0..4 {
+        let wheel = relative(c,(if k < 2 { -0.75 } else { 0.8 })*a,((k%2).to_f32()*2.0-1.0)*0.62*a)
+        for j in 0..8 {
+            let t = j.to_f32()*0.7853982
+            let u = t+0.7853982
+            let r = 0.42*a
+            sheet(mut dst,mut n,wheel,p(r*t.cos(),r+r*t.sin(),-0.14*a),p(r*u.cos(),r+r*u.sin(),-0.14*a),p(r*u.cos(),r+r*u.sin(),0.14*a),p(r*t.cos(),r+r*t.sin(),0.14*a),MAT_BLACK)
+            for i in 0..2 { let s = (i.to_f32()*2.0-1.0)*0.14*a; sheet(mut dst,mut n,wheel,p(0.0,r,s),p(r*t.cos(),r+r*t.sin(),s),p(r*u.cos(),r+r*u.sin(),s),p(0.0,r,s),if i == 0 { MAT_BLACK } else { MAT_DARK }) }
+        }
+    }
+    boxed(mut dst,mut n,relative(c,-0.7*a,0.0),0.72*a,0.46*a,0.5*a,1.15*a,q.m)
+    boxed(mut dst,mut n,relative(c,0.45*a,0.0),0.5*a,0.4*a,0.45*a,0.8*a,MAT_DARK)
+    if q.d == 1.0 {
+        // The tray opens to the front and is rusty inside.
+        for k in 0..2 { let s = (k.to_f32()*2.0-1.0)*0.62*a; sheet(mut dst,mut n,c,p(0.0,0.8*a,s),p(1.6*a,1.0*a,s),p(1.6*a,1.25*a,s),p(0.0,1.45*a,s),q.m) }
+        sheet(mut dst,mut n,c,p(0.0,0.8*a,-0.62*a),p(1.6*a,1.0*a,-0.62*a),p(1.6*a,1.0*a,0.62*a),p(0.0,0.8*a,0.62*a),q.n)
+        sheet(mut dst,mut n,c,p(0.0,0.8*a,-0.62*a),p(0.0,1.45*a,-0.62*a),p(0.0,1.45*a,0.62*a),p(0.0,0.8*a,0.62*a),q.m)
+        return
+    }
+    for k in 0..4 { boxed(mut dst,mut n,relative(c,(k/2).to_f32()*0.95*a-0.55*a,((k%2).to_f32()*2.0-1.0)*0.42*a),0.035*a,0.035*a,1.1*a,2.05*a,MAT_DARK) }
+    boxed(mut dst,mut n,relative(c,-0.08*a,0.0),0.56*a,0.5*a,2.05*a,2.13*a,q.m)
+    boxed(mut dst,mut n,relative(c,-0.1*a,0.0),0.42*a,0.38*a,1.15*a,2.05*a,MAT_GLASS)
+    for k in 0..2 { let s = (k.to_f32()*2.0-1.0)*0.3*a; bar(mut dst,mut n,c,p(0.4*a,1.25*a,s),p(1.35*a,0.95*a,s),0.07*a,q.m); bar(mut dst,mut n,c,p(1.35*a,0.95*a,s),p(1.75*a,0.35*a,s),0.07*a,q.m) }
+    sheet(mut dst,mut n,c,p(1.75*a,0.15*a,-0.75*a),p(1.75*a,0.15*a,0.75*a),p(1.7*a,0.85*a,0.75*a),p(1.7*a,0.85*a,-0.75*a),q.n)
+    sheet(mut dst,mut n,c,p(1.75*a,0.15*a,-0.75*a),p(1.75*a,0.15*a,0.75*a),p(2.35*a,0.1*a,0.75*a),p(2.35*a,0.1*a,-0.75*a),q.n)
+}
+// Steps from d up to y over a length of a, b wide, with closed banners on both sides in the first material and rails above them.
+priv fn bannered_stair(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let rise = q.y-q.d
+    let count = (rise/0.18).ceil()
+    for k in 0..count.to_u64() {
+        let t = (k.to_f32()+0.5)/count
+        boxed(mut dst,mut n,relative(c,(t-0.5)*q.a,0.0),q.a/count*0.55,q.b*0.5,q.d+rise*t-0.02,q.d+rise*t+0.03,q.n)
+    }
+    for k in 0..2 {
+        let s = (k.to_f32()*2.0-1.0)*q.b*0.5
+        sheet(mut dst,mut n,c,p(-q.a*0.5,q.d,s),p(q.a*0.5,q.y,s),p(q.a*0.5,q.y-0.25,s),p(-q.a*0.5,q.d-0.25,s),q.n)
+        if q.m != q.n { sheet(mut dst,mut n,c,p(-q.a*0.5,q.d+0.25,s),p(q.a*0.5,q.y+0.25,s),p(q.a*0.5,q.y+1.05,s),p(-q.a*0.5,q.d+1.05,s),q.m) }
+        bar(mut dst,mut n,c,p(-q.a*0.5,q.d+1.1,s),p(q.a*0.5,q.y+1.1,s),0.035,MAT_ZINC)
+        for j in 0..7 { let t = j.to_f32()/6.0; bar(mut dst,mut n,c,p((t-0.5)*q.a,q.d+rise*t,s),p((t-0.5)*q.a,q.d+rise*t+1.1,s),0.03,MAT_ZINC) }
+    }
+}
+// The bronze at the corner of Breslauer Weg: a slim figure with one hand at its head and one knee raised, a high. Free, without a face. Stone below it.
+priv fn figure(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,c,0.42,0.36,0.0,0.42,q.n)
+    let f = q.a/1.75
+    let y:f32 = 0.42
+    let joints:[f32; 60] = [0.0,0.0,0.0,0.05,0.45,0.0, 0.05,0.45,0.0,0.0,0.92,0.0, 0.0,0.92,0.0,0.03,1.42,0.0, 0.02,0.92,0.1,0.34,0.72,0.12, 0.34,0.72,0.12,0.14,0.36,0.1,
+        0.03,1.40,-0.18,0.3,1.52,-0.16, 0.3,1.52,-0.16,0.1,1.66,-0.08, 0.03,1.40,0.18,-0.12,1.12,0.2, -0.12,1.12,0.2,-0.1,0.86,0.14, 0.03,1.42,0.0,0.05,1.52,0.0]
+    let thick = [0.075f32,0.095,0.14,0.095,0.065,0.05,0.045,0.055,0.045,0.055]
+    for k in 0..10 { let i = k*6; bar(mut dst,mut n,c,p(joints[i]*f,y+joints[i+1]*f,joints[i+2]*f),p(joints[i+3]*f,y+joints[i+4]*f,joints[i+5]*f),thick[k]*f,q.m) }
+    let head = relative(c,0.06*f,0.0)
+    ring(mut dst,mut n,head.x,head.z,y+1.5*f,y+1.62*f,0.06*f,0.11*f,q.m)
+    ring(mut dst,mut n,head.x,head.z,y+1.62*f,y+1.76*f,0.11*f,0.03*f,q.m)
+}
+// Gate of upright bars: half a long, b high.
+priv fn gate(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..2 { boxed(mut dst,mut n,c,q.a,0.04,0.1+k.to_f32()*(q.b-0.2),0.18+k.to_f32()*(q.b-0.2),q.m); boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*q.a,0.0),0.07,0.07,0.0,q.b+0.12,q.m) }
+    let count = (q.a*2.0/0.14).floor()
+    for k in 0..count.to_u64() { let x = ((k.to_f32()+0.5)/count*2.0-1.0)*q.a; sheet(mut dst,mut n,c,p(x-0.017,0.15,0.0),p(x+0.017,0.15,0.0),p(x+0.017,q.b-0.05,0.0),p(x-0.017,q.b-0.05,0.0),q.m) }
+}
+// Rail in front of a tall window or around a balcony: a wide, b high, its foot at y, d in front of the wall.
+priv fn bar_rail(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,0.0,q.d),q.a*0.5,0.02,q.y+k.to_f32()*(q.b-0.04),q.y+0.04+k.to_f32()*(q.b-0.04),q.m); boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*q.a*0.5,q.d*0.5),0.02,q.d*0.5,q.y+q.b-0.04,q.y+q.b,q.m) }
+    let count = (q.a/0.13).floor().max(1.0)
+    for k in 0..count.to_u64() { let x = (k.to_f32()+0.5)*q.a/count-q.a*0.5; sheet(mut dst,mut n,c,p(x-0.012,q.y,q.d),p(x+0.012,q.y,q.d),p(x+0.012,q.y+q.b,q.d),p(x-0.012,q.y+q.b,q.d),q.m) }
+}
+// Column of leaves, such as a thuja or a clipped hornbeam: radius a, y high. b tells how far up it stays wide: 0 pointed, 1 round.
+priv fn cypress(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    ring(mut dst,mut n,c.x,c.z,0.0,0.6,0.07,0.06,MAT_WALNUT)
+    // A dark core, so that nobody looks through it.
+    ring(mut dst,mut n,c.x,c.z,0.3,q.y*0.55,q.a*0.62,q.a*(0.4+0.25*q.b),MAT_BOTTLE)
+    ring(mut dst,mut n,c.x,c.z,q.y*0.55,q.y*0.95,q.a*(0.4+0.25*q.b),q.a*0.2,MAT_BOTTLE)
+    let count = (q.y*q.a*230.0).min(820.0)
+    for k in 0..count.to_u64() {
+        let t = k.to_f32()/count
+        let a = k.to_f32()*2.39996
+        let taper = if q.b > 0.5 { (1.0-t*t*t*t).max(0.05).sqrt() } else { 1.0-t*0.9 }
+        let r = q.a*taper*(0.7+0.4*chance(k.to_f32()*1.1+c.x))
+        let at = relative(c,r*a.cos(),r*a.sin())
+        // Small sprays that lean outwards, each turned a little differently.
+        let w = 0.07+0.07*chance(k.to_f32()*2.3)
+        let y = 0.12+(q.y-0.32)*t
+        let g = a+0.9+1.3*chance(k.to_f32()*3.7)
+        let u = g.cos()*w
+        let v = g.sin()*w
+        let out = 0.12*chance(k.to_f32()*0.9)
+        sheet(mut dst,mut n,mark(at.x,at.z,c.a),p(-u,y,-v),p(u,y+0.05,v),p(u*0.6+a.cos()*out,y+0.22,v*0.6+a.sin()*out),p(-u*0.6+a.cos()*out,y+0.19,-v*0.6+a.sin()*out),if chance(k.to_f32()*5.1+c.z) < 0.3 { q.n } else { q.m })
+    }
+}
+// Round window with a radius of a around y.
+priv fn porthole(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    for k in 0..14 {
+        let t = k.to_f32()*0.44879895
+        let u = t+0.44879895
+        sheet(mut dst,mut n,c,p(0.0,q.y,0.05),p(q.a*t.cos(),q.y+q.a*t.sin(),0.05),p(q.a*u.cos(),q.y+q.a*u.sin(),0.05),p(0.0,q.y,0.05),q.n)
+        bar(mut dst,mut n,c,p(q.a*t.cos(),q.y+q.a*t.sin(),0.05),p(q.a*u.cos(),q.y+q.a*u.sin(),0.05),0.04,q.m)
+    }
+}
+fn outer_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,q:Piece) {
+    if kind == PIECE_BRACKETS { brackets(mut dst,mut n,c,q) }
+    if kind == PIECE_LEANTO { leanto(mut dst,mut n,c,q) }
+    if kind == PIECE_TENT { tent(mut dst,mut n,c,q) }
+    if kind == PIECE_PILE { pile(mut dst,mut n,c,q) }
+    if kind == PIECE_SHAFTS { shafts(mut dst,mut n,c,q) }
+    if kind == PIECE_LOADER { loader(mut dst,mut n,c,q) }
+    if kind == PIECE_FLIGHT { bannered_stair(mut dst,mut n,c,q) }
+    if kind == PIECE_FIGURE { figure(mut dst,mut n,c,q) }
+    if kind == PIECE_GATE { gate(mut dst,mut n,c,q) }
+    if kind == PIECE_RAILING { bar_rail(mut dst,mut n,c,q) }
+    if kind == PIECE_CYPRESS { cypress(mut dst,mut n,c,q) }
+    if kind == PIECE_PORTHOLE { porthole(mut dst,mut n,c,q) }
+}
+
+test "nothing of a tent hangs lower than a driver, and a figure stands on its stone" {
+    let dst = [0.0f32; 60000]
+    let n:u64 = 0
+    tent(mut dst,mut n,mark(10.0,20.0,0.3),Piece { a: 10.0, b: 8.0, y: 2.6, d: 2.0, m: MAT_IVORY, n: MAT_IVORY })
+    // Only the posts reach the ground, and they are zinc.
+    for k in 0..n/5 { assert dst[k*5+1] > 2.2 && dst[k*5+1] < 4.7 || dst[k*5+3] == MAT_ZINC }
+    let from = n
+    figure(mut dst,mut n,mark(10.0,20.0,0.0),Piece { a: 1.75, b: 0.0, y: 0.0, d: 0.0, m: MAT_BRONZE, n: MAT_STONE })
+    for k in from/5..n/5 { assert dst[k*5+1] < 2.4 && (dst[k*5+3] == MAT_STONE || dst[k*5+1] > 0.3) }
+}

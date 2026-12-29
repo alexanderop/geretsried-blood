@@ -40,11 +40,11 @@ TIMBER = {1512:.9766, 10643:.9785, 4482:.9785}
 CLUB = {8365:.970}
 # Roofs without a survey: brown sheets and red tiles.
 BROWN_ROOF, RED_ROOF = .985, .5
-# Landmarks and churches. survey/landmarks.py puts windows, doors and clocks on them, so the walls themselves only have a coat. The eight coats of
+# Landmarks and churches. survey/landmarks.py puts windows, doors and clocks on them, so the walls themselves only have a coat. The nine coats of
 # city.frag (coated) take the numbers that schools and halls leave free, white is the plaster of garages.
 SITES = {name: site for file in ("landmarks", "sudetenstrasse") for name, site in json.loads((source/f"geretsried-{file}.json").read_text())["sites"].items()}
 LANDMARKS = {number: coat for site in SITES.values() for number, coat in site.get("coats", [])}
-COATS = {"white":PLAIN} | {name: (number+.5)/1024 for name, number in zip(names["coats"], (1004, 1005, 1006, 1007, 1010, 1011, 1012, 1013))}
+COATS = {"white":PLAIN} | {name: (number+.5)/1024 for name, number in zip(names["coats"], (1004, 1005, 1006, 1007, 1010, 1011, 1012, 1013, 1009))}
 # No church has the windows of a house, whether somebody has looked at it or not.
 CHURCHES = {place["building"] for place in json.loads((source/"geretsried.json").read_text())["places"] if place["kind"] == "Church"}
 # Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.

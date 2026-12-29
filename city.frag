@@ -833,7 +833,197 @@ Wall campus_wall(int kind,float y,vec3 n,vec3 v){
 // ---- Landmarks ----
 // Which coat a wall has, in the order of "coats" in names.json, or -1. They fill the gaps that the numbers of the schools and halls leave, see COATS in
 // survey/facades.py.
-int coat_of(float seed){int k=int(floor(seed*1024.));return k>=1004&&k<=1007?k-1004:k>=1010&&k<=1013?k-1006:-1;}
+int coat_of(float seed){int k=int(floor(seed*1024.));return k>=1004&&k<=1007?k-1004:k>=1010&&k<=1013?k-1006:k==1009?8:-1;}
+// ---- Sudetenstrasse between Richard-Wagner-Strasse and Mozartweg ----
+// Where a house stands along the street tells its colour. Windows towards the street are parts of geretsried-sudetenstrasse.json, except those of the care home.
+// The other sides were not seen, they get plain windows.
+struct Shell {vec3 tone,foot;float edge,floors;vec2 span;};
+Shell shell_of(vec2 at){
+    vec3 white=vec3(.87,.87,.855), cream=vec3(.87,.82,.68);
+    if(at.y>44.){
+        if(at.x<-370.) return Shell(white,cream,4.,2.,vec2(-408.3,-385.3));
+        if(at.x<-350.7) return Shell(white,white,0.,2.,vec2(-361.8,-350.7));
+        if(at.x<-337.) return Shell(cream,cream,0.,2.,vec2(-350.7,-339.8));
+        if(at.x<-298.) return Shell(white,white,0.,4.,vec2(-334.5,-302.));
+        if(at.x<-223.) return Shell(vec3(.83,.83,.81),vec3(.80,.80,.78),0.,at.x<-241.2?2.:1.,vec2(-269.6,-241.));
+        if(at.x<-187.3) return Shell(vec3(.665,.68,.695),vec3(.76,.765,.76),3.75,3.,vec2(-222.5,-187.2));
+        if(at.x<-161.6) return Shell(vec3(.74,.385,.24),vec3(.60,.61,.62),2.95,4.,vec2(-187.2,-161.5));
+        if(at.x<-67.3) return Shell(vec3(.90,.90,.89),vec3(.90,.90,.89),0.,4.,at.x<-96.?vec2(-161.5,-96.):vec2(-96.,-67.4));
+        if(at.x<-62.4) return Shell(vec3(.88,.65,.51),vec3(.86,.77,.57),3.,3.,vec2(-67.4,-47.2));
+        return Shell(vec3(.85,.76,.57),vec3(.74,.48,.36),3.,3.,vec2(-67.4,-47.2));
+    }
+    if(at.x<-393. && at.y<-13.4) return Shell(vec3(.88,.77,.49),vec3(.88,.77,.49),0.,3.,vec2(-13.4,-60.));
+    if(at.x>-413. && at.x<-393.) return Shell(vec3(.88,.79,.56),vec3(.80,.79,.76),3.6,3.,vec2(-413.,-396.4));
+    if(at.x<-393.) return Shell(vec3(.72,.73,.75),vec3(.55,.55,.55),3.4,3.,vec2(-13.4,6.5));
+    if(at.x<-301.05) return Shell(white,vec3(.86,.49,.26),3.4,3.,vec2(-311.1,-301.));
+    if(at.x<-290.9) return Shell(vec3(.85,.79,.62),vec3(.50,.49,.47),3.4,3.,vec2(-301.,-290.9));
+    if(at.x<-270.8) return Shell(vec3(.71,.67,.53),vec3(.52,.46,.38),3.4,3.,vec2(-290.8,-270.8));
+    if(at.x<-258.95) return Shell(white,white,0.,4.,vec2(-270.7,-259.));
+    if(at.x<-236.) return Shell(vec3(.90,.87,.765),vec3(.80,.79,.76),3.3,3.,vec2(-258.9,-236.1));
+    if(at.x<-155.) return Shell(white,white,0.,at.x>-186.7?2.:1.,vec2(-186.6,-160.2));
+    return Shell(white,vec3(.63,.61,.565),at.y>7.?3.9:0.,4.,vec2(-151.3,-96.3));
+}
+// ---- Sudetenstrasse between Breslauer Weg and Jeschkenstrasse ----
+// look 0: plaster, 1: upright sheets, 2: slabs of concrete, 3: brown bricks, 4: smooth panels, 5: upright boards above the edge. floors counts rows of plain windows
+// with frames of the third colour, which the sides get that nobody has seen. A wall with parts of its own towards the street has none there.
+struct Yard {vec3 tone,foot,frame;float edge;int look;float floors;};
+Yard yard_of(vec2 at){
+    vec3 white=vec3(.875,.875,.86), dark=vec3(.17,.15,.14), pale=vec3(.84);
+    if(at.y<37.){
+        if(at.x<190.) return Yard(at.x>143.1 && at.x<148.2 && at.y>20. || at.x<137. && at.y<14.?vec3(.88,.845,.72):vec3(.88,.875,.83),white,pale,0.,0,4.);
+        if(at.x<245.) return Yard(vec3(.89,.89,.88),white,vec3(.24,.13,.10),0.,0,3.);
+        if(at.x<312.) return Yard(white,white,dark,0.,0,0.);
+        if(at.x<355.) return Yard(vec3(.89,.885,.87),white,dark,0.,0,3.);
+        if(at.x<405.) return Yard(vec3(.895,.895,.89),white,dark,0.,0,0.);
+        if(at.x<444. && at.y>8.) return Yard(vec3(.80,.79,.75),white,pale,0.,0,0.);
+        if(at.x<474. && at.y>-9.) return Yard(vec3(.885,.885,.88),vec3(.66,.71,.76),vec3(.10,.14,.34),3.6,0,0.);
+        if(at.x<560.) return Yard(vec3(.88,.875,.86),white,pale,0.,0,at.x>520.?1.:0.);
+        if(at.x<600.) return Yard(vec3(.80,.79,.76),white,dark,0.,0,1.);
+        if(at.x<655.) return Yard(vec3(.86,.85,.80),white,pale,0.,0,0.);
+        if(at.x<690.) {if(at.y>14.9) return Yard(vec3(.89,.89,.88),white,pale,0.,0,0.);return Yard(vec3(.74,.755,.76),white,pale,0.,1,0.);}
+        if(at.x<750.) return Yard(vec3(.88,.88,.87),white,pale,0.,4,0.);
+        if(at.x<817.) return Yard(vec3(.885,.88,.86),white,pale,0.,0,1.);
+        if(at.x<850.) return Yard(at.x>838.?vec3(.70,.68,.62):vec3(.89,.885,.87),white,pale,0.,0,0.);
+        if(at.x<900.) {if(at.x>885.7) return Yard(vec3(.89,.88,.87),white,vec3(.55,.10,.08),0.,0,0.);return Yard(at.x<867. && at.y>18.?vec3(.60,.65,.67):vec3(.88,.88,.88),vec3(.89,.89,.885),pale,3.2,0,0.);}
+        if(at.x<1034.) return Yard(vec3(.83,.83,.80),white,vec3(.30,.33,.32),0.,4,0.);
+        return Yard(vec3(.86,.85,.80),white,pale,0.,0,0.);
+    }
+    if(at.x<172.){
+        // The flats at Altvaterstrasse: blocks in white, pale yellow and a blue like lilac, side by side.
+        vec3 yellow=vec3(.88,.81,.63), blue=vec3(.62,.68,.78);
+        if(at.y<77. && at.x>142.) return Yard(at.x>156.2?vec3(.87,.855,.795):at.x>147.2?yellow:white,white,dark,0.,0,at.x>156.2?3.:at.x>147.2?6.:5.);
+        return Yard(at.x>134.?(at.y<77.?yellow:white):at.x>127.6?blue:white,white,dark,0.,0,7.);
+    }
+    if(at.x<215.) {if(at.y-68.4>1.19*(at.x-202.8)+.4 && at.y>68.) return Yard(vec3(.62,.36,.17),white,dark,3.6,5,2.);return Yard(vec3(.865,.86,.84),white,dark,0.,0,2.);}
+    if(at.x<298. && at.y<70.) return Yard(vec3(.52,.075,.065),white,dark,0.,0,0.);
+    if(at.x<298.) return Yard(vec3(.82,.79,.68),white,pale,0.,0,2.);
+    if(at.x<350.) return Yard(vec3(.80,.81,.81),white,dark,0.,0,0.);
+    if(at.x<376.) return Yard(vec3(.87,.865,.85),white,dark,0.,0,1.);
+    if(at.x<488. && at.y<81.) return Yard(vec3(.52,.505,.475),white,pale,0.,2,0.);
+    if(at.x<620.) return Yard(at.x<500.?vec3(.83,.83,.82):vec3(.70,.715,.725),vec3(.86),pale,at.x<500.?4.4:0.,1,0.);
+    if(at.x<660.) return Yard(vec3(.33,.315,.30),vec3(.87,.87,.86),dark,4.1,5,0.);
+    if(at.x<710.) return Yard(at.y<53.5?vec3(.27,.28,.31):vec3(.88,.88,.87),vec3(.88,.88,.87),pale,6.7,0,0.);
+    if(at.x<774.) return Yard(vec3(.87,.87,.855),white,pale,0.,4,0.);
+    if(at.x<803.) return Yard(vec3(.24,.185,.17),vec3(.74,.735,.71),dark,6.9,5,0.);
+    if(at.x<839.) return Yard(vec3(.88,.88,.86),white,dark,0.,0,2.);
+    if(at.x<856. || at.x<869.4 && at.y<62.) return Yard(vec3(.16,.10,.075),vec3(.87,.865,.85),dark,at.y<62.7?3.:0.,5,0.);
+    if(at.x<905.) return Yard(vec3(.88,.875,.86),white,dark,0.,0,0.);
+    if(at.x<925.) return Yard(vec3(.68,.64,.53),white,dark,0.,0,0.);
+    if(at.x<958.) return Yard(vec3(.87,.865,.84),white,dark,0.,0,0.);
+    if(at.x<1012.) return Yard(vec3(.67,.69,.725),white,pale,0.,4,at.y>50.?2.:0.);
+    if(at.x<1040.) return Yard(vec3(.89,.885,.87),white,pale,0.,0,0.);
+    if(at.x<1110.) return Yard(vec3(.87,.86,.83),white,vec3(.27,.17,.12),0.,0,3.);
+    if(at.x<1140.) return Yard(vec3(.87,.87,.86),white,dark,0.,0,0.);
+    if(at.x<1176.2) return Yard(vec3(.83,.84,.845),vec3(.885,.885,.88),dark,4.7,1,0.);
+    if(at.x<1210.) return Yard(vec3(.53,.44,.355),white,dark,0.,3,0.);
+    return Yard(at.y>62.?vec3(.86):vec3(.36,.365,.39),at.y>62.?vec3(.86):vec3(.88,.88,.87),dark,5.9,0,0.);
+}
+void yard_wall(inout Wall o,vec2 q,vec2 at,vec2 side){
+    Yard s=yard_of(at);
+    bool north=at.y<37., front=north?side.y>.7:side.y<-.7, across=abs(side.x)>.7;
+    float run=across?at.y:at.x, y=q.y;
+    bool upper=y>=s.edge;
+    vec3 tone=upper?s.tone:s.foot;
+    coat(o,q,tone);
+    if(!upper) {}
+    else if(s.look==1){o.base=tone*boards(q.x,4.);o.gloss=.3;o.f0=.08;}
+    else if(s.look==4) slabbed(o,q,vec2(6.2,1.36),tone);
+    else if(s.look==5) o.base=tone*boards(q.x,6.)*(.86+.2*relief(q/1.7,1).x);
+    else if(s.look==3){
+        // Bricks in courses of eight centimetres, darker and lighter ones.
+        vec2 b=vec2(q.x/.25,y/.083);
+        b.x+=.5*mod(floor(b.y),2.);
+        float fine=1.-smoothstep(.2,.7,fwidth(b.y));
+        vec2 rim=min(fract(b),1.-fract(b))*vec2(.25,.083);
+        o.base=tone*mix(1.,(.72+.55*noise(floor(b)+4.))*(.62+.38*smoothstep(.004,.012,min(rim.x,rim.y))),fine);
+        if(abs(mod(y,3.35)-.1)<.05) o.base*=.6;
+    }
+    else if(s.look==2){
+        if(at.x<443.55){
+            // Washed concrete with a smooth band on top and a row of tall panes below it.
+            vec2 joint=vec2(mod(run-.4,5.75),0.);
+            bool top=y>8.65;
+            o.base=(top?vec3(.72,.73,.72):vec3(.62,.60,.56)*(.84+.32*noise(floor(q*42.))*(1.-smoothstep(.2,.7,fwidth(q.y*42.)))))*(.88+.14*relief(q/2.4,3).x);
+            if(joint.x<.05 || abs(y-8.65)<.03 || abs(y-6.8)<.02) o.base*=.6;
+            float level=y-.6;
+            if(level>0. && level<4.4) glaze(o,vec2(mod(run,.8),mod(level,2.2)),vec2(.8,2.2),.05,vec3(.66,.67,.66),vec2(floor(run/.8),floor(level/2.2)));
+        }else{
+            // Concrete with stains between broad pilasters, and long rows of ribbed glass in which single windows open.
+            float k=run-450.4, bay=floor(k/11.9), x=k-bay*11.9;
+            o.base=vec3(.70,.685,.64)*(.80+.26*relief(q/3.1,3).x)*(.82+.2*soft(vec2(q.x*1.6,y*.3)));
+            if(x>9.9 && (x<10.05 || abs(x-10.9)<.05 || x>11.8)) o.base*=.84;
+            if(!across && x>.2 && x<9.8 && y>5. && y<6.2){
+                float part=mod(x-.2,4.8);
+                if(part>1.9 && part<2.9) glaze(o,vec2(part-1.9,y-5.),vec2(1.,1.2),.09,vec3(.82),vec2(bay,floor(x/4.8)));
+                else {o.base=vec3(.29,.335,.375)*(.8+.3*smoothstep(-.5,.5,sin(q.x*21.)))*(.8+.3*soft(q*vec2(.8,.3)));o.gloss=.5;o.f0=.08;}
+            }
+        }
+    }
+    // Number 49: slabs and a row of dark panes high up on its sides as well.
+    if(at.x>262. && at.x<312. && north && !front && y>7.9 && y<10.2){float x=mod(run,4.7);if(x>.5) glaze(o,vec2(mod(x-.5,1.4),y-7.9),vec2(1.4,2.3),.07,s.frame,vec2(floor(run/4.7),2.));}
+    // Number 51: red sheets below the windows.
+    if(at.x>316. && at.x<355. && north && (y>2.95 && y<3.9 || y>6. && y<6.9)) o.base=vec3(.47,.15,.095)*boards(q.x,5.);
+    // Number 53: three storeys of green glass behind the entrance.
+    if(at.x>360. && at.x<397. && north && front && at.y<30.3 && y<6.95){
+        vec2 cell=vec2(floor(q.x/1.25),floor(y/1.4));
+        glaze(o,vec2(mod(q.x,1.25),mod(y,1.4)),vec2(1.25,1.4),.045,vec3(.17,.24,.24),cell);
+        if(o.gloss>.9) o.base=mix(o.base*vec3(.62,.98,.92),vec3(.24,.36,.36),.35*noise(cell+1.))+vec3(.02,.05,.045)*soft(q*.6);
+        return;
+    }
+    // Club Vital: the red band around the lower part.
+    if(at.x>855. && at.x<885.75 && north && at.y>14. && y>4.3 && y<5.25) o.base=vec3(.66,.06,.07);
+    // A blue stripe on the wash of the petrol station.
+    if(at.x>735.8 && at.x<748. && north && at.y>-2. && y>3.75) o.base=y>4.05?vec3(.04,.20,.52):vec3(.36,.62,.10);
+    // Teppich-Welt: two balloons with coloured stripes, cut off by the corners of the house.
+    if(at.x>869. && at.x<889. && !north && front && y>2.){
+        bool east=at.x>880.;
+        vec2 b=vec2(at.x-(east?887.9:870.1),y-5.9);
+        float r=length(b*vec2(1.,.86));
+        if(r<1.85 && (east || b.x<1.6)){
+            float stripe=floor((atan(b.x/max(.35,sqrt(max(0.,3.4-b.y*b.y*.74))))+1.6)*2.8), row=floor((b.y+2.2)/1.05), pick=mod(stripe+row*2.,4.);
+            o.base=east?(pick<1.?vec3(.62,.12,.09):pick<2.?vec3(.80,.60,.26):pick<3.?vec3(.72,.30,.12):vec3(.76,.68,.42)):(pick<1.?vec3(.10,.17,.40):pick<2.?vec3(.13,.42,.33):pick<3.?vec3(.72,.50,.16):vec3(.10,.30,.44));
+            if(r>1.8) o.base=vec3(.20);
+        }
+        if(abs(y-3.9)<.02) o.base*=.8;
+    }
+    if(front && !(at.x>560. && at.x<600.) || s.floors<.5) return;
+    float storey=s.floors>5.5?2.75:3.05, column=floor(q.x/3.3), x=q.x-column*3.3-.95, level=floor(y/storey), h=y-level*storey-.95;
+    if(level<s.floors && x>0. && x<1.4 && h>0. && h<1.35){
+        glaze(o,vec2(mod(x,.7),h),vec2(.7,1.35),.07,s.frame,vec2(column,level));
+        if(mode!=0) o.glow=room(vec2(column+3.,level*3.))*.8;
+    }
+}
+vec2 faced;
+void street_wall(inout Wall o,vec2 q){
+    float y=q.y;
+    vec2 east=vec2(.8583,.5131), from=pos.xz-vec2(1689.2,1864.6), at=vec2(dot(from,east),dot(from,vec2(-east.y,east.x))), side=vec2(dot(faced,east),dot(faced,vec2(-east.y,east.x)));
+    at-=side*.06;
+    if(at.x>100.){yard_wall(o,q,at,side);return;}
+    bool across=abs(side.x)>.7;
+    float run=across?at.y:at.x;
+    if(at.x>-376. && at.x<-319. && at.y<12.){
+        // The care home: five storeys in cream and ochre, narrow white windows in dark frames.
+        float k=run-(across?-39.4:-371.7), column=floor(k/2.95), x=k-column*2.95, level=floor((y-1.)/3.4), h=y-1.-level*3.4, stripe=mod(column,9.);
+        coat(o,vec2(run,y),(stripe>.5 && stripe<2.5) || (stripe>3.5 && stripe<5.5)?vec3(.90,.75,.52):vec3(.90,.865,.77));
+        if(y<.9) o.base=vec3(.56,.56,.53);
+        else if(level>=0. && level<4. && x>.95 && x<2.15 && h>1.25 && h<3.05){
+            if(x<1.05 || x>2.05 || h<1.35 || h>2.92) o.base=vec3(.19,.16,.14);
+            else {glaze(o,vec2(mod(x-1.05,.5),h-1.35),vec2(.5,1.57),.06,vec3(.84),vec2(column,level));if(noise(vec2(column+3.,level*7.))>.84 && h>2.1) o.base=vec3(.50,.25,.17);if(mode!=0) o.glow=room(vec2(column,level*3.))*.8;}
+        }
+        return;
+    }
+    Shell s=shell_of(at);
+    bool west=at.x<-393. && at.y<44., front=west?at.y>-13.4 && (side.x<-.7 || side.y>.7):at.y>44.?side.y<-.7:side.y>.7;
+    coat(o,vec2(run,y),y<s.edge?s.foot:s.tone);
+    // Slabs of concrete below the flat roof of the department store.
+    if(at.x>-151.4 && at.y<44. && at.y>7. && y<3.9) slabbed(o,vec2(run,y),vec2(2.4,5.),vec3(.63,.61,.565));
+    if(front || across && !west || s.floors<1.5) return;
+    float wide=abs(s.span.y-s.span.x), count=max(1.,floor(wide/3.3+.5)), pitch=wide/count, k=run-min(s.span.x,s.span.y), column=floor(k/pitch), x=k-column*pitch-(pitch-1.3)*.5, level=floor(y/2.8), h=y-level*2.8-.95;
+    if(level<s.floors && column>=0. && column<count && x>0. && x<1.3 && h>0. && h<1.35){
+        glaze(o,vec2(mod(x,.65),h),vec2(.65,1.35),.07,vec3(.84,.84,.82),vec2(column+s.span.x,level));
+        if(mode!=0) o.glow=room(vec2(column+s.span.x,level*3.))*.8;
+    }
+}
 // q runs along the wall and up. Windows and doors are built by engine/landmarks.blood, only the flats at Banater Straße have theirs here.
 Wall coated(int kind,vec2 q){
     Wall o=Wall(vec3(.8),vec3(0.),0.,.04,1.);
@@ -868,6 +1058,7 @@ Wall coated(int kind,vec2 q){
         // A panel of the same brown beside every window.
         else if(level>=0. && y>.55 && y<2.55 && (pick<.5?x>=left+1.5 && x<left+2.:x>left-.5 && x<=left)) o.base=vec3(.42,.345,.28)*(.8+.2*smoothstep(-.4,.4,sin(q.x*42.)));
     }
+    else if(kind==8) street_wall(o,q);
     else coat(o,q,vec3(.80,.80,.775));
     return o;
 }
@@ -1217,7 +1408,7 @@ void main(){
             if(!hall && seed>.70) mask=0.;
             if(school_>=0){Wall w=campus_wall(school_,up,n,v);base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
             int coat_=coat_of(seed);
-            if(coat_>=0){Wall w=coated_wall(coat_,vec2(width,up));base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
+            if(coat_>=0){faced=n.xz;Wall w=coated_wall(coat_,vec2(width,up));base=w.base;glow=w.glow;gloss=w.gloss;f0=w.f0;hollow=w.hollow;}
             if(seed>.93 && seed<.96){
                 // Ice rink: white plaster above the terrace, grey below it and on the wing with the changing rooms.
                 bool low=seed>.95 || pos.y<2.38;
@@ -1488,7 +1679,13 @@ void main(){
         float edge=min(panel.y,1.-panel.y);
         base=mix(base,vec3(.30,.34,.17)*(.6+.6*relief(pos.xz/1.7,1).x),smoothstep(.055,.0,edge-.05*soft(pos.xz*3.)+.012)*.8);
         float crack=abs(soft(pos.xz*.9+7.)-.5);
-        base*=1.-.35*smoothstep(.010,.0,crack)*step(.55,soft(pos.xz*.21));
+        bool outer=pos.x>1765. && dot(pos.xz-vec2(1689.2,1864.6),vec2(.8583,.5131))>95.;
+        base*=1.-(outer?.10:.35)*smoothstep(.010,.0,crack)*step(.55,soft(pos.xz*.21));
+        // Pavements east of Breslauer Weg: patched asphalt, darker where it is newer, with a joint every few metres.
+        if(outer){
+            float d=dot(pos.xz,vec2(.8583,.5131)), part=floor(d/7.3), k=abs(fract(d/7.3)-.5)*7.3;
+            base*=vec3(.82,.825,.84)*(.90+.18*noise(vec2(part,3.)))*(1.-.3*smoothstep(.035,.0,abs(k-3.6)));
+        }
         n=normalize(vec3(tar.y*.4,1.,-tar.z*.4));
     }
     else if(id==MAT_PATH_SLABS){
@@ -1496,7 +1693,9 @@ void main(){
         // Those on Sudetenstraße at Am Stern are old and dark.
         vec2 q=pos.xz-vec2(1689.2,1864.6);
         float d=dot(q,vec2(.8583,.5131)), s=dot(q,vec2(-.5131,.8583));
-        if(abs(d-9.)<88. && s>34. && s<53.) base*=vec3(.70,.715,.725);
+        if(abs(d-9.)<88. && s>34. && s<53. || d>-421. && d<-79. && s>40.) base*=vec3(.70,.715,.725);
+        // On the sunny side they are paler and brown.
+        else if(d>-421. && d<-79. && s>24.) base*=vec3(.86,.83,.77);
     }
     else if(id==MAT_PATH_GRAVEL){
         // Compacted gravel with a greener middle strip.
@@ -1544,8 +1743,8 @@ void main(){
         // Glazing with shelves and light behind it.
         vec2 way=wallway(n), at=vec2(dot(pos.xz,way),pos.y), slant=vec2(dot(v.xz,way),v.y)/max(dot(v,n),.2), q=at-slant*1.4;
         // Racks two metres high with gaps between them, a pale back wall and rows of lamps above.
-        float rack=step(.32,noise(vec2(floor(q.x*.5),3.))), shelf=fract(q.y*2.6), goods=noise(floor(q*vec2(3.2,2.6)));
-        float tint=noise(floor(q*vec2(.9,2.6)+9.));
+        float rack=step(.32,noise(vec2(floor(q.x*.5),3.))), shelf=fract(q.y*2.6), goods=noise(floor(q*vec2(7.,2.6)));
+        float tint=noise(floor(q*vec2(2.7,2.6)+9.));
         vec3 ware=mix(mix(vec3(.50,.36,.27),vec3(.66,.61,.48),tint),vec3(.36,.43,.47),step(.66,tint))*(.70+.4*goods);
         // From across the car park single packets run together.
         ware=mix(ware,vec3(.50,.47,.41),smoothstep(.03,.12,length(fwidth(at))));
@@ -1585,10 +1784,43 @@ void main(){
     else if(id>=MAT_RENDER && id<MAT_RENDER_END){
         // Am Stern and the houses opposite: plaster in peach, sand yellow, pale grey, beige grey and the dark grey around the windows, steel panels
         // of the balconies, orange and ochre blinds, and the setts around the trees.
-        vec3 tint[9]=vec3[9](vec3(.88,.77,.635),vec3(.86,.80,.645),vec3(.72,.72,.71),vec3(.67,.635,.575),vec3(.40,.40,.39),
-            vec3(.50,.52,.53),vec3(.36,.17,.07),vec3(.50,.43,.27),vec3(.50,.49,.465));
+        vec3 tint[20]=vec3[20](vec3(.88,.77,.635),vec3(.86,.80,.645),vec3(.72,.72,.71),vec3(.67,.635,.575),vec3(.40,.40,.39),
+            vec3(.50,.52,.53),vec3(.36,.17,.07),vec3(.50,.43,.27),vec3(.50,.49,.465),
+            // West of Mozartweg: brown boards, blue and greenish glass of balconies, wine red and terracotta awnings, shop windows that mirror the sky, turf between stones, slate.
+            vec3(.255,.115,.08),vec3(.105,.15,.33),vec3(.37,.42,.41),vec3(.33,.05,.06),vec3(.52,.33,.255),vec3(.24,.30,.35),vec3(.25,.27,.13),vec3(.24,.26,.29),
+            // East of Breslauer Weg: the light green of the petrol station and the green glass of number 53, and yellowish pavers of the yards.
+            vec3(.36,.62,.10),vec3(.20,.36,.35),vec3(.575,.55,.505));
         base=tint[id-MAT_RENDER]*(.84+.18*relief(vec2(pos.x+pos.z,pos.y)/2.4,3).x);
         if(id==MAT_RENDER+5){gloss=.35;f0=.08;}
+        if(id==MAT_RENDER+9) base*=mix(.55+.45*smoothstep(.03,.2,fract(dot(pos.xz,wallway(n))/.13)),.92,smoothstep(.2,.7,fwidth(dot(pos.xz,wallway(n))/.13)));
+        if(id==MAT_RENDER+10 || id==MAT_RENDER+11 || id==MAT_RENDER+18){gloss=.8;f0=.08;}
+        if(id==MAT_RENDER+14){
+            // The far side of the street in the glass, brighter towards the top, and a dim room behind it.
+            vec2 q=vec2(dot(pos.xz,wallway(n)),pos.y);
+            float roofs=.75+.7*noise(vec2(floor(q.x/2.6),3.));
+            base=mix(vec3(.15,.165,.17),vec3(.42,.50,.57),smoothstep(-.35,.35,q.y-roofs-.4*soft(q*vec2(1.4,.6))))*(.75+.35*soft(q*vec2(.8,.5)+7.));
+            gloss=1.;f0=.09;
+            // East of Breslauer Weg one sees more of the rooms behind it.
+            if(pos.x>1780.) base+=vec3(.05,.052,.05)*(.6+.8*soft(q*vec2(1.9,1.1)));
+            if(mode!=0) glow=vec3(1.,.86,.66)*(mode==2?.22:.34)*(.4+.6*noise(vec2(floor(q.x/3.7),5.)));
+        }
+        if(id==MAT_RENDER+19){
+            // Pavers of 10 by 20 cm, darker where cars have stood, with some weeds.
+            vec2 q=vec2(dot(pos.xz,vec2(.8583,.5131)),dot(pos.xz,vec2(-.5131,.8583)))/vec2(.2,.1);
+            q.x+=.5*mod(floor(q.y),2.);
+            vec2 rim=min(fract(q),1.-fract(q))*vec2(.2,.1);
+            float fine=1.-smoothstep(.2,.7,length(fwidth(q)));
+            base*=mix(.93,(.84+.26*noise(floor(q)))*(.66+.34*smoothstep(.002,.009,min(rim.x,rim.y))),fine)*(.86+.24*soft(pos.xz*.45))*(1.-.18*smoothstep(.62,.85,soft(pos.xz*.7+31.)));
+            base=mix(base,vec3(.26,.29,.13),.3*smoothstep(.70,.86,soft(pos.xz*1.7+4.)));
+        }
+        if(id==MAT_RENDER+15){
+            // Pavers with grass in wide joints.
+            vec2 q=vec2(dot(pos.xz,vec2(.8583,.5131)),dot(pos.xz,vec2(-.5131,.8583)))/vec2(.24,.16);
+            q.x+=.5*mod(floor(q.y),2.);
+            vec2 rim=min(fract(q),1.-fract(q))*vec2(.24,.16);
+            float fine=1.-smoothstep(.2,.7,length(fwidth(q))), stone=smoothstep(.025,.045,min(rim.x,rim.y))*step(.30,noise(floor(q)+2.)+.35*soft(pos.xz*.8));
+            base=mix(vec3(.25,.29,.12)*(.55+.9*soft(pos.xz*9.)),vec3(.40,.395,.36)*(.75+.4*noise(floor(q))),mix(.42,stone,fine));
+        }
         if(id==MAT_RENDER+8){
             // Rows of rough stones as wide as a hand, no two alike, with moss in the joints.
             vec2 q=vec2(dot(pos.xz,vec2(.8583,.5131)),dot(pos.xz,vec2(-.5131,.8583)))/vec2(.17,.13);

@@ -173,9 +173,9 @@ priv fn slat_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
     bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,high,0.0),0.05,MAT_BOTTLE)
 }
 // Two poles on posts.
-priv fn rails_of(mut dst:[f32],mut n:u64,c:Mark,half:f32) {
-    bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,1.15,0.0),0.07,MAT_SAND)
-    for k in 0..2 { bar(mut dst,mut n,c,p(-half,0.55+k.to_f32()*0.5,0.0),p(half,0.55+k.to_f32()*0.5,0.0),0.055,MAT_SAND) }
+priv fn rails_of(mut dst:[f32],mut n:u64,c:Mark,half:f32,m:f32) {
+    bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,1.15,0.0),0.07,m)
+    for k in 0..2 { bar(mut dst,mut n,c,p(-half,0.55+k.to_f32()*0.5,0.0),p(half,0.55+k.to_f32()*0.5,0.0),0.055,m) }
 }
 
 // ---- Around the track ----
@@ -521,7 +521,7 @@ fn kit(mut dst:[f32],mut n:u64,e:[f32],relief:[f32]) {
     if kind == KIT_DIVIDER { divider(mut dst,mut n,c,e[6],e[7]) }
     if kind == KIT_RUNGS { rung_fence(mut dst,mut n,c,e[6],e[7]) }
     if kind == KIT_BOARDS { board_fence(mut dst,mut n,c,e[6],e[7]) }
-    if kind == KIT_RAILS { rails_of(mut dst,mut n,c,e[6]) }
+    if kind == KIT_RAILS { rails_of(mut dst,mut n,c,e[6],if e[7] == 1.0 { MAT_ZINC } else { MAT_SAND }) }
     // Fences follow the ground, everything after this is rigid.
     if n > from { return }
     if kind == KIT_ICE_HALL {

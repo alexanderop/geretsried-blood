@@ -1,0 +1,152 @@
+namespace isar
+
+// Parts of the houses and shops on Sudetenstraße between Richard-Wagner-Straße and Mozartweg: arches, curved balconies, dormers, awnings, parasols and what
+// stands on the pavement in front of them. survey/landmarks.py says where, from geretsried-sudetenstrasse.json. Marks and numbers are as in landmarks.blood.
+
+// Wall on arches: a wide, from the ground to b, with d openings side by side. The second material is the foot of the pillars. y is where the arches begin.
+fn arches(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let wide = q.a/q.d
+    let half = wide*0.5-0.42
+    let deep:f32 = 0.5
+    for k in 0..q.d.to_u64()+1 {
+        let x = k.to_f32()*wide-q.a*0.5
+        let w:f32 = if k == 0 || k.to_f32() == q.d { 0.21 } else { 0.42 }
+        let at = relative(c,if k == 0 { x+w } else if k.to_f32() == q.d { x-w } else { x },-deep*0.5)
+        boxed(mut dst,mut n,at,w,deep*0.5,-0.3,q.y,q.m)
+        boxed(mut dst,mut n,at,w+0.05,deep*0.5+0.05,-0.3,0.42,q.n)
+    }
+    for k in 0..q.d.to_u64() {
+        let x = (k.to_f32()+0.5)*wide-q.a*0.5
+        for side in 0..2 { let s = side.to_f32()*2.0-1.0; sheet(mut dst,mut n,c,p(x+s*half,q.y,0.0),p(x+s*wide*0.5,q.y,0.0),p(x+s*wide*0.5,q.b,0.0),p(x+s*half,q.b,0.0),q.m) }
+        for j in 0..8 {
+            let a = j.to_f32()*0.39269908
+            let b = a+0.39269908
+            let u = p(x-half*a.cos(),q.y+0.85*a.sin(),0.0)
+            let v = p(x-half*b.cos(),q.y+0.85*b.sin(),0.0)
+            sheet(mut dst,mut n,c,u,v,p(v.x,q.b,0.0),p(u.x,q.b,0.0),q.m)
+            sheet(mut dst,mut n,c,u,v,p(v.x,v.y,-deep),p(u.x,u.y,-deep),q.m)
+        }
+    }
+}
+// Balcony with a curved front: a wide, bent out by d in the middle, with a rail b high on a floor at y. Slab in the second material.
+fn bow(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let last = p(-q.a*0.5,0.0,0.0)
+    for k in 0..13 {
+        let t = k.to_f32()/6.0-1.0
+        let here = p(t*q.a*0.5,0.0,q.d*(0.42+0.58*(1.0-t*t)))
+        sheet(mut dst,mut n,c,p(last.x,q.y-0.2,last.z),p(here.x,q.y-0.2,here.z),p(here.x,q.y+0.02,here.z),p(last.x,q.y+0.02,last.z),q.n)
+        sheet(mut dst,mut n,c,p(last.x,q.y+0.05,last.z),p(here.x,q.y+0.05,here.z),p(here.x,q.y+q.b-0.22,here.z),p(last.x,q.y+q.b-0.22,last.z),q.m)
+        for j in 0..2 { let y = q.y+q.b-j.to_f32()*0.12; bar(mut dst,mut n,c,p(last.x,y,last.z),p(here.x,y,here.z),0.025,q.m) }
+        for j in 0..2 { let y = q.y-0.2+j.to_f32()*0.22; sheet(mut dst,mut n,c,p(last.x,y,0.0),p(here.x,y,0.0),p(here.x,y,here.z),p(last.x,y,last.z),q.n) }
+        last = here
+    }
+    sheet(mut dst,mut n,c,p(last.x,q.y-0.2,0.0),p(last.x,q.y-0.2,last.z),p(last.x,q.y+q.b,last.z),p(last.x,q.y+q.b,0.0),q.m)
+}
+// Dormer with a gable: a wide, its window b high above y, running d back into the roof. Sheet metal in the first material, the frame of the window in the second.
+fn gablet(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    let eave = q.y+q.b
+    let ridge = eave+q.a*0.42
+    sheet(mut dst,mut n,c,p(-w,q.y-0.5,0.0),p(w,q.y-0.5,0.0),p(w,eave,0.0),p(-w,eave,0.0),q.n)
+    sheet(mut dst,mut n,c,p(-w,eave,0.0),p(w,eave,0.0),p(0.0,ridge,0.0),p(0.0,ridge,0.0),q.n)
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        sheet(mut dst,mut n,c,p(s*w,q.y-0.5,0.0),p(s*w,q.y-0.5,-q.d),p(s*w,eave,-q.d),p(s*w,eave,0.0),q.m)
+        sheet(mut dst,mut n,c,p(s*(w+0.14),eave-0.08,0.16),p(s*(w+0.14),eave-0.08,-q.d),p(0.0,ridge+0.06,-q.d),p(0.0,ridge+0.06,0.16),q.m)
+        bar(mut dst,mut n,c,p(s*(w+0.12),eave-0.05,0.15),p(0.0,ridge+0.08,0.15),0.06,q.m)
+        boxed(mut dst,mut n,relative(c,s*w*0.42,0.02),w*0.36,0.015,q.y+0.12,eave-0.06,MAT_PANE)
+    }
+}
+// Awning: a wide, b deep, fixed at y, its edge d lower, with a valance. Cloth, or sheet metal with seams if the second material is another one.
+fn cloth(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let w = q.a*0.5
+    let low = q.y-q.d
+    sheet(mut dst,mut n,c,p(-w,q.y,0.03),p(w,q.y,0.03),p(w,low,q.b),p(-w,low,q.b),q.m)
+    sheet(mut dst,mut n,c,p(-w,low-0.2,q.b),p(w,low-0.2,q.b),p(w,low,q.b),p(-w,low,q.b),q.m)
+    for k in 0..2 { let x = (k.to_f32()*2.0-1.0)*w; sheet(mut dst,mut n,c,p(x,q.y,0.03),p(x,low,q.b),p(x,low-0.12,q.b),p(x,q.y-0.3,0.03),q.m) }
+    if q.m == q.n {
+        boxed(mut dst,mut n,relative(c,0.0,0.1),w,0.1,q.y-0.05,q.y+0.12,MAT_IVORY)
+        return
+    }
+    let count = (q.a/0.6+0.5).floor().max(1.0)
+    for k in 0..count.to_u64()+1 { let x = k.to_f32()/count*q.a-w; bar(mut dst,mut n,c,p(x,q.y+0.02,0.03),p(x,low+0.02,q.b),0.022,q.n) }
+    boxed(mut dst,mut n,relative(c,0.0,q.b+0.05),w,0.07,low-0.16,low-0.02,q.n)
+}
+// Square parasol: half a wide, its edge at y, b higher in the middle. d 1: folded.
+fn parasol_of(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    ring(mut dst,mut n,c.x,c.z,0.0,q.y+q.b,0.035,0.03,MAT_IVORY)
+    boxed(mut dst,mut n,c,0.35,0.35,0.0,0.08,MAT_STONE)
+    if q.d == 1.0 { ring(mut dst,mut n,c.x,c.z,q.y-0.9,q.y+q.b,0.17,0.05,q.m); return }
+    for k in 0..4 {
+        let e = face_to(c,c.a+k.to_f32()*1.5707963)
+        sheet(mut dst,mut n,e,p(-q.a,q.y,q.a),p(q.a,q.y,q.a),p(0.0,q.y+q.b,0.0),p(0.0,q.y+q.b,0.0),q.m)
+        sheet(mut dst,mut n,e,p(-q.a,q.y-0.22,q.a),p(q.a,q.y-0.22,q.a),p(q.a,q.y,q.a),p(-q.a,q.y,q.a),q.n)
+    }
+}
+// Flag on a pole a high, that hangs down in folds.
+fn banner_flag(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    ring(mut dst,mut n,c.x,c.z,0.0,q.a,0.06,0.04,MAT_IVORY)
+    let last = p(0.05,q.a-0.25,0.0)
+    for k in 1..5 {
+        let t = k.to_f32()*0.25
+        let here = p(0.05+0.72*t,q.a-0.25-1.1*t*t,0.14*(k%2).to_f32())
+        sheet(mut dst,mut n,c,p(last.x,last.y-2.9+0.7*(t-0.25),last.z),p(here.x,here.y-2.9+0.7*t,here.z),here,last,if k == 2 { q.n } else { q.m })
+        last = here
+    }
+}
+// Plate on a post: a wide and b high, its upper edge at y, and a smaller plate in the second material below it.
+fn plate_on_post(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    ring(mut dst,mut n,c.x,c.z,0.0,q.y,0.035,0.035,MAT_ZINC)
+    boxed(mut dst,mut n,relative(c,0.0,0.04),q.a*0.5,0.015,q.y-q.b,q.y,q.m)
+    if q.m == MAT_BLUE {
+        // The letter P of a parking sign.
+        let bars:[f32; 16] = [-0.09,0.035,-0.24,0.24, 0.02,0.12,0.16,0.24, 0.02,0.12,-0.02,0.06, 0.13,0.03,0.0,0.22]
+        for k in 0..4 { boxed(mut dst,mut n,relative(c,bars[k*4],0.058),bars[k*4+1],0.006,q.y-q.b*0.5+bars[k*4+2]*q.b*1.4,q.y-q.b*0.5+bars[k*4+3]*q.b*1.4,MAT_IVORY) }
+    }
+    boxed(mut dst,mut n,relative(c,0.0,0.04),q.a*0.42,0.012,q.y-q.b-0.36,q.y-q.b-0.04,q.n)
+}
+// Goods in front of a shop: a rack a wide and b high with colourful things on its boards. d picks them, 1: flowers.
+fn wares(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let rows = (q.b/0.42).floor().max(1.0)
+    let count = (q.a/(if q.d == 1.0 { 0.2 } else { 0.17 })).floor().max(1.0)
+    let tints = [MAT_IVORY,MAT_RENDER+12.0,MAT_RENDER+10.0,MAT_DARK,MAT_ZINC,MAT_PAINT+3.0,MAT_BOTTLE,MAT_PAINT+4.0]
+    for j in 0..rows.to_u64() {
+        let y = q.y+j.to_f32()*0.42
+        // Each board lies further back than the one below it.
+        let s = 0.75-j.to_f32()*0.55/rows
+        boxed(mut dst,mut n,relative(c,0.0,s),q.a*0.5,0.2,y+0.02,y+0.06,q.m)
+        for k in 0..count.to_u64() {
+            let pick = chance(k.to_f32()*3.1+j.to_f32()*7.7+c.x)
+            let at = relative(c,(k.to_f32()+0.5)*q.a/count-q.a*0.5,s)
+            let tint = tints[(pick*7.99).to_u64()]
+            if q.d == 1.0 {
+                let high = y+0.2+pick*0.14
+                ring(mut dst,mut n,at.x,at.z,y+0.06,high,0.07,0.11,MAT_BOTTLE)
+                ring(mut dst,mut n,at.x,at.z,high,high+0.06,0.09,0.02,if k%3 == 0 { MAT_BOTTLE } else { [MAT_RED,MAT_YELLOW,MAT_IVORY,MAT_VIOLET,MAT_PAINT+4.0][(pick*4.99).to_u64()] })
+            } else { boxed(mut dst,mut n,at,0.04+0.035*pick,0.12,y+0.06,y+0.14+0.18*chance(pick*37.0),tint) }
+        }
+    }
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*q.a*0.5,0.45),0.025,0.45,q.y,q.y+0.3,MAT_DARK) }
+}
+// Bushes in a long tub, half a long and half b wide, d high.
+fn tub(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    boxed(mut dst,mut n,c,q.a,q.b,0.0,0.4,q.m)
+    let count = (q.a*2.0/0.5).floor().max(1.0)
+    for k in 0..count.to_u64() {
+        let at = relative(c,(k.to_f32()+0.5)*q.a*2.0/count-q.a,0.0)
+        let high = 0.4+(q.d-0.4)*(0.8+0.3*chance(k.to_f32()*1.7+c.x))
+        ring(mut dst,mut n,at.x,at.z,0.36,0.36+(high-0.36)*0.45,q.b*0.9,q.b*1.25,q.n)
+        ring(mut dst,mut n,at.x,at.z,0.36+(high-0.36)*0.45,high,q.b*1.25,q.b*0.25,q.n)
+    }
+}
+
+test "arches leave their openings free, and a dormer stays above its sill" {
+    let dst = [0.0f32; 60000]
+    let n:u64 = 0
+    arches(mut dst,mut n,mark(10.0,20.0,0.0),Piece { a: 12.0, b: 3.7, y: 1.9, d: 3.0, m: MAT_PLASTER, n: MAT_STONE })
+    // Nothing between two pillars below the arches.
+    for k in 0..n/5 { assert dst[k*5+1] > 1.89 || (dst[k*5]-10.0).abs() > 1.4 }
+    let from = n
+    gablet(mut dst,mut n,mark(10.0,20.0,0.0),Piece { a: 1.4, b: 1.3, y: 12.0, d: 2.0, m: MAT_ZINC, n: MAT_IVORY })
+    for k in from/5..n/5 { assert dst[k*5+1] > 11.4 && dst[k*5+1] < 14.1 }
+}

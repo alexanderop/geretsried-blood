@@ -13,6 +13,8 @@ const browser=await chromium.launch({args:['--use-angle=metal','--enable-gpu','-
 // Until everything for the present view is there (see report() in host/stream.js).
 const arrived=(page,timeout=30000)=>page.waitForFunction(()=>document.body.dataset.loading==='0',null,{timeout})
 const started=(page,timeout=20000)=>page.waitForFunction(()=>/triangles/.test(document.querySelector('#stats').textContent),null,{timeout})
+// Until the page has counted its frames for the first time. While other steps keep the computer busy that can take several seconds.
+const counted=page=>page.waitForFunction(()=>Number(document.querySelector('#fps').textContent)>0,null,{timeout:15000})
 // Until the camera stands: the names keep to their point on the model, so for a while none of them moves, comes or goes.
 const rested=page=>page.evaluate(()=>new Promise((done,fail)=>{
  const since=performance.now(), look=()=>[...document.querySelectorAll('.name')].map(el=>el.className+el.style.transform).join()
@@ -100,13 +102,13 @@ async function views(width){
  // Until someone touches it the camera wanders, so there is no rest to wait for.
  await page.waitForTimeout(2600)
  assert.equal(await page.locator('#error').textContent(),'')
- assert.ok(Number(await page.locator('#fps').textContent())>0)
+ await counted(page)
  await save('model')
  // Flights land on their subject and stay animated.
  for(const [name,id] of [['Rathaus','hall'],['Grüner Markt','market'],['B11','junction']]){
    await press(name)
    await rested(page)
-   assert.ok(Number(await page.locator('#fps').textContent())>0)
+   await counted(page)
    await save(id)
  }
  const moving=await shot()

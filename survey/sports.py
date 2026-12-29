@@ -61,9 +61,15 @@ class Plot:
         if PARTS.get(kind, "goals") not in self.has and kind in PARTS: return
         if self.tile.away(x, z) < HALF+reach: self.tile.emit(R.kit, x, z, self.angle+quarter*math.pi/2, 0, KITS.index(kind), *size)
 
+def numbered(name):
+    """The number of a material, also of one within a block, as in paint+3."""
+    name, _, more = name.partition("+")
+    found = M[name]
+    return (found[0] if isinstance(found, list) else found)+int(more or 0)
+
 def surface(tile, material, ring):
     if min(tile.away(*p) for p in ring) > HALF and not any(tile.crosses(a, b, HALF) for a, b in sides(ring)) : return
-    for a, b, c in triangles(ring): tile.emit(R.field, *a, *b, *c, *c, M[material])
+    for a, b, c in triangles(ring): tile.emit(R.field, *a, *b, *c, *c, numbered(material))
 
 def within(ring, x, z):
     return sum((a[1] > z) != (b[1] > z) and x < a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]) for a, b in sides(ring))%2 == 1
@@ -74,12 +80,12 @@ def build(tile):
         if ground.get("osm") in TRACED or ground.get("sport") in OTHER or min(tile.away(*p) for p in ring) > HALF+12: continue
         lay_out(tile, ground, ring)
 
-def clear(tile, ring):
+def clear(tile, ring, kinds=CLEARED):
     """Nothing that was planted or put there by rule stays on a ground."""
     old, tile.data = tile.data, bytearray()
     for record in struct.iter_unpack("<10f", old):
-        if not (record[0] in CLEARED and within(ring, *record[1:3])): tile.data.extend(struct.pack("<10f", *record))
-    tile.crowns = [crown for crown in tile.crowns if not within(ring, *crown[:2])]
+        if not (record[0] in kinds and within(ring, *record[1:3])): tile.data.extend(struct.pack("<10f", *record))
+    if R.tree in kinds: tile.crowns = [crown for crown in tile.crowns if not within(ring, *crown[:2])]
 
 # ---- By hand ----
 def trace(tile, name, site):
@@ -105,7 +111,7 @@ def furnish(tile, plot, site):
 
 def grow(tile, plot, site):
     for wood in site.get("woods", []): plant(tile, plot, *wood)
-    for a, b, c, d in site.get("hedges", []): hedge(tile, plot.at(a, b), plot.at(c, d))
+    for a, b, c, d, *size in site.get("hedges", []): hedge(tile, plot.at(a, b), plot.at(c, d), *size)
 
 def houses(tile, plot, site):
     for part in site.get("open", []): cut(tile, plot, *part)
@@ -149,12 +155,13 @@ def plant(tile, plot, gap, conifers, low, high, *ring):
             if any(math.dist((x, z), at) < .75*gap for at in there) or any(segment_gap((x, z), a, b) < half+1.5 for a, b, half in tile.ways if a != b): continue
             tile.emit(R.tree, x, z, round(low+(high-low)*pick[2]), int(pick[3] < conifers))
 
-def hedge(tile, a, b):
+def hedge(tile, a, b, size=0):
+    """A clipped hedge. size is how many times as high it is as the usual one, 0 leaves that to the engine."""
     u, v, length = heading(a, b)
-    count = max(1, round(length/1.2))
+    count = max(1, round(length/1.2/(size or 1)))
     for k in range(count):
         t = length*(k+.5)/count
-        if tile.holds(a[0]+u*t, a[1]+v*t): tile.emit(R.garden, a[0]+u*t, a[1]+v*t, u, v, names["gardens"].index("hedge"))
+        if tile.holds(a[0]+u*t, a[1]+v*t): tile.emit(R.garden, a[0]+u*t, a[1]+v*t, u, v, names["gardens"].index("hedge"), size)
 
 def banner(tile, plot, d, s, turn, text, style, width, height, up):
     x, z = plot.at(d, s)

@@ -35,7 +35,7 @@ priv fn church_window(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
     for k in 0..bars.to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*q.a/bars-q.a*0.5,0.085),0.013,0.012,q.y+0.1,q.y+q.b-q.a*0.35,MAT_IRON) }
 }
 // Window with a frame and leaves. d 1: with open shutters of the second material, 2: only a dark hole, 3: a window box as well as shutters, 4: painted frame of the
-// second material around it, 5: roller shutters, some of them down, in the first material, 6: both.
+// second material around it, 5: roller shutters, some of them down, in the first material, 6: both, 7: shutters below a box in the second material.
 priv fn window_of(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
     let w = q.a*0.5
     if q.d == 2.0 {
@@ -52,6 +52,7 @@ priv fn window_of(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
         let shut = (chance(c.x*3.1+c.z+q.y*1.7)*1.5-0.35).max(0.13).min(0.95)
         boxed(mut dst,mut n,relative(c,0.0,0.09),w-0.03,0.012,q.y+q.b*(1.0-shut),q.y+q.b-0.02,q.m)
     }
+    if q.d == 7.0 { boxed(mut dst,mut n,relative(c,0.0,0.1),w+0.1,0.1,q.y+q.b,q.y+q.b+0.16,q.n) }
     if q.d == 1.0 || q.d == 3.0 {
         for k in 0..2 {
             let leaf = relative(c,(k.to_f32()*2.0-1.0)*(w+part*0.5+0.03),0.05)
@@ -200,15 +201,17 @@ priv fn prism(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
         for j in 0..2 { let y = if j == 0 { q.y } else { q.d }; sheet(mut dst,mut n,c,p(0.0,y,0.0),p(q.a*t.cos(),y,q.a*t.sin()),p(q.a*u.cos(),y,q.a*u.sin()),p(0.0,y,0.0),q.n) }
     }
 }
-// Gable roof with its ridge along the mark: half a long, half b wide, eaves at y, ridge d higher. The second material closes the gables.
+// Gable roof with its ridge along the mark: half a long, half b wide, eaves at y, ridge d higher. The second material closes the gables. One of zinc has
+// zinc around it, all others boards.
 priv fn gable_roof(mut dst:[f32],mut n:u64,c:Mark,q:Piece) {
+    let trim = if q.m == MAT_ZINC { MAT_ZINC } else { MAT_WALNUT }
     for k in 0..2 {
         let s = k.to_f32()*2.0-1.0
-        for j in 0..2 { let y = j.to_f32()*0.12; sheet(mut dst,mut n,c,p(-q.a,q.y+y,s*q.b),p(q.a,q.y+y,s*q.b),p(q.a,q.y+q.d+y,0.0),p(-q.a,q.y+q.d+y,0.0),if j == 0 { MAT_WALNUT } else { q.m }) }
-        bar(mut dst,mut n,c,p(-q.a,q.y+0.04,s*q.b),p(q.a,q.y+0.04,s*q.b),0.06,MAT_WALNUT)
+        for j in 0..2 { let y = j.to_f32()*0.12; sheet(mut dst,mut n,c,p(-q.a,q.y+y,s*q.b),p(q.a,q.y+y,s*q.b),p(q.a,q.y+q.d+y,0.0),p(-q.a,q.y+q.d+y,0.0),if j == 0 { trim } else { q.m }) }
+        bar(mut dst,mut n,c,p(-q.a,q.y+0.04,s*q.b),p(q.a,q.y+0.04,s*q.b),0.06,trim)
         let e = s*(q.a-0.4)
         sheet(mut dst,mut n,c,p(e,q.y,-q.b+0.3),p(e,q.y,q.b-0.3),p(e,q.y+q.d-0.1,0.0),p(e,q.y+q.d-0.1,0.0),q.n)
-        for j in 0..2 { bar(mut dst,mut n,c,p(s*q.a,q.y+0.06,(j.to_f32()*2.0-1.0)*q.b),p(s*q.a,q.y+q.d+0.06,0.0),0.07,MAT_WALNUT) }
+        for j in 0..2 { bar(mut dst,mut n,c,p(s*q.a,q.y+0.06,(j.to_f32()*2.0-1.0)*q.b),p(s*q.a,q.y+q.d+0.06,0.0),0.07,trim) }
     }
 }
 // Fan of the cooler: a ring with radius a from y, d high, with six blades.
@@ -396,6 +399,20 @@ fn landmark(mut dst:[f32],mut n:u64,e:[f32]) {
     if kind == PIECE_PRISM { prism(mut dst,mut n,c,q) }
     if kind == PIECE_GABLE { gable_roof(mut dst,mut n,c,q) }
     standing(mut dst,mut n,c,kind,q)
+    if kind >= PIECE_PAVING { street_part(mut dst,mut n,c,kind,q) } else if kind >= PIECE_ARCHES { shop_part(mut dst,mut n,c,kind,q) }
+}
+priv fn shop_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,q:Piece) {
+    if kind >= PIECE_BRACKETS { outer_part(mut dst,mut n,c,kind,q) }
+    if kind == PIECE_ARCHES { arches(mut dst,mut n,c,q) }
+    if kind == PIECE_BOW { bow(mut dst,mut n,c,q) }
+    if kind == PIECE_GABLET { gablet(mut dst,mut n,c,q) }
+    if kind == PIECE_CLOTH { cloth(mut dst,mut n,c,q) }
+    if kind == PIECE_PARASOL { parasol_of(mut dst,mut n,c,q) }
+    if kind == PIECE_FLAG { banner_flag(mut dst,mut n,c,q) }
+    if kind == PIECE_PLATE { plate_on_post(mut dst,mut n,c,q) }
+    if kind == PIECE_WARES { wares(mut dst,mut n,c,q) }
+    if kind == PIECE_TUB { tub(mut dst,mut n,c,q) }
+    if kind == PIECE_SEATS { table(mut dst,mut n,c.x,c.z,q.m) }
 }
 priv fn standing(mut dst:[f32],mut n:u64,c:Mark,kind:u64,q:Piece) {
     if kind == PIECE_FAN { fan(mut dst,mut n,c,q) }

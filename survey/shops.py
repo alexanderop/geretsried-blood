@@ -14,7 +14,8 @@ COLOURS = {"Beer garden":"#592d19","Pharmacy":"#b3151d", "Bank":"#c00d0d", "Bake
 
 # These have signs of their own, see stern.py and landmarks.py.
 BRANDED = {"penny", "rossmann-2", "da-daniele", "ahorn-apotheke", "denns-biomarkt", "takko-fashion", "edeka-heininger", "baeckerei-backhupferl", "museum-der-stadt-geretsried",
-           "deutsche-post-filiale-571", "b-l-hairstyling"}
+           "deutsche-post-filiale-571", "b-l-hairstyling", "vr-bank", "bistro-malor", "cafe-waldmann", "dolce-gelato", "hoanganh", "muehlenbaeck", "rehmaus-apotheke",
+           "angel-nails", "optik-kind-geretsried-zentrum-ii", "sun-style-bodystyling-studio", "woolworth"}
 
 def hang_signs(tile):
     for p in tile.town.atlas["places"]:
