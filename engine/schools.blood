@@ -187,6 +187,9 @@ fn school_part(mut dst:[f32],mut n:u64,c:Mark,kind:u64,a:f32,b:f32,d:f32) {
     if kind == KIT_TUBE { ring(mut dst,mut n,c.x,c.z,-0.3,b,a,a,MAT_ZINC) }
     if kind == KIT_STEPS { entrance_steps(mut dst,mut n,c,a,b,d) }
     if kind == KIT_RECESS { recess(mut dst,mut n,c,a,b,d.to_u64()) }
+    if kind == KIT_VERANDA { veranda(mut dst,mut n,c,a,b,d) }
+    if kind == KIT_PORCH { porch(mut dst,mut n,c,a,b) }
+    if kind == KIT_SIDING { siding(mut dst,mut n,c,a,b,d) }
     if kind == KIT_WALK { covered_walk(mut dst,mut n,c,a,b,d) }
 }
 test "a rack holds bicycles and nothing hangs below the ground" {

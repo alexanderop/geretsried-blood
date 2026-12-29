@@ -80,6 +80,7 @@
 #define MAT_GRANITE 230
 #define MAT_MULCH 231
 #define MAT_BRONZE 232
+#define MAT_ORANGE 233
 #define MAT_SAND 234
 #define MAT_NAVY 235
 #define MAT_TARTAN 236
@@ -91,6 +92,14 @@
 #define MAT_NET 242
 #define MAT_SLATS 243
 #define MAT_AZURE 244
+#define MAT_ALLWEATHER 245
+#define MAT_FADED 246
+#define MAT_WORN 247
+#define MAT_LILAC 248
+#define MAT_RODS 249
+#define MAT_CORD 250
+#define MAT_NETTING 251
+#define MAT_SCREEN 252
 #define REC_ROOF 1
 #define REC_ROAD 2
 #define REC_TREE 3

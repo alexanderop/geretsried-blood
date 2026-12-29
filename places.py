@@ -34,6 +34,12 @@ VIEWS = {"isarau-stadion": [744.0, 548.0, 1, .5, .5, 200],
          "mittelschule-geretsried": [650.0, 775.0, 3, 2.4, .5, 115],
          "turnhalle-mittelschule": [690.0, 733.0, 3, 1.3, .4, 75],
          "interkommunales-hallenbad-geretsried": [742.0, 802.0, 3, 2.15, .33, 56],
+         # The tennis club along the four courts to the house, the new court of the Karl-Lederer school over its low side.
+         "tennisclub-geretsried": [742.0, -846.0, 2, -1.92, .5, 118],
+         "sportplatz-karl-lederer-hauptschule": [1190.0, 1850.0, 1, 1.5, .62, 90],
+         "sports-ground-jahnstrasse": [818.0, 514.0, 1, 1.2, .5, 85],
+         "tennis-court-leitenstrasse": [-2562.0, -1828.0, 1, .2, .6, 80],
+         "sport-center-hahn": [2704.0, 2800.0, 2, 1.9, .6, 105],
          "edeka": [91.7, -18.0, 3, 2.08, .42, 64],
          # The shop fronts at Am Stern stand on the car park, see survey/stern.py.
          "edeka-heininger": [1865.6, 1899.1, 3, -0.88, .32, 50],

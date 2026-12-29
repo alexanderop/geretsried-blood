@@ -3,7 +3,7 @@ whole building, so that its windows, eaves, doors and balconies match."""
 from itertools import product
 import math
 from names import R
-from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, PLAIN, SCHOOLS, STYLES, house_seed
+from survey.facades import CLOCK_TOWER, ICE_RINK, JOINT, PLAIN, SCHOOLS, STYLES, TIMBER, house_seed
 from survey.shapes import corners, covers, footprint, sides, slopes, turned, upright
 from survey.tile import HALF, House, tile_of
 
@@ -25,7 +25,7 @@ def build(tile, building):
     if not use: return
     # Garages and sheds are lower than 3.4 m.
     height = max(p[2] for p in points) - low
-    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES and number not in SCHOOLS else house_seed(number)
+    seed = CLOCK_TOWER if hall else PLAIN if height < 3.4 and number not in STYLES and number not in SCHOOLS and number not in TIMBER else house_seed(number)
     cut = any(gap > HALF-.02 for gap in gaps)
     tile.stand(floor)
     for kind, face in tag(faces, seed):

@@ -1,22 +1,25 @@
 """Sports grounds. By rule, every pitch, track and court of geretsried-sports.json (tools/sports.py) gets its surface, lines, goals, nets,
-fences and floodlights. The Isarau-Stadion and the forecourt of the ice rink were traced on DOP20, see geretsried-isarau.json.
-engine/sports.blood builds the parts."""
+fences and floodlights. The Isarau-Stadion and the forecourt of the ice rink were traced on DOP20, see geretsried-isarau.json, and so were the
+courts that somebody looked at, see geretsried-courts.json. engine/sports.blood builds the parts."""
 from pathlib import Path
 import json, math, struct
 from land import local
 from names import names, R
 from survey.facades import BROWN_ROOF, RED_ROOF
 from survey.shapes import covers, heading, segment_gap, sides
-from survey.stern import CLEARED
+from survey.stern import CLEARED, above, cell
 from survey.tile import HALF
 
 source = Path(__file__).parent.parent/"src/data/towns"
 BY_HAND = json.loads((source/"geretsried-isarau.json").read_text())
-SITES = BY_HAND["sites"]
+COURTS = json.loads((source/"geretsried-courts.json").read_text())
+SITES = BY_HAND["sites"] | COURTS["sites"]
+# What DOP20 shows on a ground of the map, where the rule would add something else.
+KNOWN = {ground["osm"]: ground for ground in COURTS["known"]}
 MAPPED = json.loads((source/"geretsried-sports.json").read_text())["grounds"]
 # Where OpenStreetMap shows an older state or nothing, the outline comes from DOP20.
-NEWER = {ground.get("osm") for ground in BY_HAND["seen"]}
-GROUNDS = [(ground, ground["at"]) for ground in BY_HAND["seen"]]+[(ground, [local(*p) for p in ground["points"]]) for ground in MAPPED if ground["osm"] not in NEWER]
+NEWER = {ground.get("osm") for ground in [*BY_HAND["seen"], *COURTS["seen"]]}
+GROUNDS = [(ground, ground["at"]) for ground in [*BY_HAND["seen"], *COURTS["seen"]]]+[(ground | KNOWN.get(ground["osm"], {}), [local(*p) for p in ground["points"]]) for ground in MAPPED if ground["osm"] not in NEWER]
 M, KITS = names["materials"], names["kits"]
 # Built by hand, or no longer there: other buildings stand on some of the mapped courts, that is found out below.
 TRACED = {osm for site in SITES.values() for osm in site["osm"]}
@@ -24,12 +27,16 @@ TRACED = {osm for site in SITES.values() for osm in site["osm"]}
 SYNTHETIC = {258498598}
 # Grounds without a surface and lines that one could draw by rule.
 OTHER = {"karting", "bmx", "shooting", "archery"}
-SURFACES = {"grass":"pitch", "artificial_turf":"turf", "tartan":"tartan", "rubber":"tartan", "clay":"clay", "asphalt":"asphalt", "sand":"beach", "court":"court", "padel":"azure", "dirt":"beach"}
+SURFACES = {"grass":"pitch", "artificial_turf":"turf", "tartan":"tartan", "rubber":"tartan", "clay":"clay", "asphalt":"asphalt", "sand":"beach", "court":"court", "padel":"azure", "dirt":"concrete", "gravel":"concrete"}
 LINE = .05
+# What counts as a line, a goal and so on when a ground says what it has.
+PARTS = {"goal":"goals", "basket":"baskets", "hoop":"baskets", "mesh":"fence", "net":"net"}
+EVERYTHING = {"lines", *PARTS.values()}
 
 class Plot:
     """A place with a direction. d runs along it, s to the right of it, in metres."""
-    def __init__(self, tile, x, z, angle):
+    def __init__(self, tile, x, z, angle, has=EVERYTHING, paint="marking"):
+        self.has, self.paint = has, paint
         self.tile, self.x, self.z, self.angle, self.u, self.v = tile, x, z, angle, math.cos(angle), math.sin(angle)
     def at(self, d, s): return self.x+self.u*d-self.v*s, self.z+self.v*d+self.u*s
     def area(self, material, points):
@@ -38,7 +45,11 @@ class Plot:
         a, b = self.at(*a), self.at(*b)
         reach = half+(math.dist(a, b) if turn else 0)
         if self.tile.crosses(a, b, HALF+reach): self.tile.emit(R.stroke, *a, *b, half, turn, M[material])
-    def line(self, *ends, turn=0): self.band("marking", LINE, ends[:2], ends[2:], turn)
+    def turned(self, d, s, quarter=0, paint=None):
+        """Another place on the same ground."""
+        return Plot(self.tile, *self.at(d, s), self.angle+quarter*math.pi/2, self.has, paint or self.paint)
+    def line(self, *ends, turn=0):
+        if "lines" in self.has: self.band(self.paint, LINE, ends[:2], ends[2:], turn)
     def lines(self, *corners):
         for a, b in zip(corners, corners[1:]): self.line(*a, *b)
     def frame(self, d, s):
@@ -47,6 +58,7 @@ class Plot:
         for k in (1, -1): self.line(d-k*r, s, d+k*r, s, turn=math.pi)
     def put(self, kind, d, s, quarter=0, *size, reach=9):
         x, z = self.at(d, s)
+        if PARTS.get(kind, "goals") not in self.has and kind in PARTS: return
         if self.tile.away(x, z) < HALF+reach: self.tile.emit(R.kit, x, z, self.angle+quarter*math.pi/2, 0, KITS.index(kind), *size)
 
 def surface(tile, material, ring):
@@ -88,11 +100,32 @@ def trace(tile, name, site):
     if tile.away(place["x"], place["z"]) > HALF+130: return
     plot = Plot(tile, place["x"], place["z"], place["angle"])
     for ring in site["cleared"]: clear(tile, [plot.at(*p) for p in ring])
+    pave(plot, site)
+    furnish(tile, plot, site)
+    grow(tile, plot, site)
+    houses(tile, plot, site)
+
+def pave(plot, site):
     for material, *points in site["areas"]: plot.area(material, points)
     for material, half, *ends in site["bands"]: plot.band(material, half, ends[:2], ends[2:4], *ends[4:])
     for ends in site["lines"]: plot.line(*ends[:4], turn=ends[4] if len(ends) > 4 else 0)
+    for shape, paint, d, s, quarter, *size in site.get("marks", []): MARKS[shape](plot.turned(d, s, quarter, paint), *size)
+
+def furnish(tile, plot, site):
     for kind, height, *points in site["fences"]: fence(plot, kind, height, points)
+    for d, s, turn, text, style, *size in site.get("banners", []): banner(tile, plot, d, s, turn, text, style, *size)
     for kind, d, s, quarter, *size in site["kits"]: plot.put(kind, d, s, quarter, *size, reach=95 if kind == "stand" else 9)
+
+def grow(tile, plot, site):
+    for wood in site.get("woods", []): plant(tile, plot, *wood)
+    for a, b, c, d in site.get("hedges", []): hedge(tile, plot.at(a, b), plot.at(c, d))
+
+def houses(tile, plot, site):
+    for part in site.get("open", []): cut(tile, plot, *part)
+    for number, kind, d, s, quarter, *size in site.get("on_walls", []):
+        # A part of a house is measured from the floor of that house.
+        house = tile.houses.get(number)
+        if house: plot.put(kind, d, s, quarter, *size, house.floor-tile.town.ground.at(*plot.at(d, s)), reach=20)
     for roof in site["roofs"]: cover(tile, plot, roof)
     hall = tile.houses.get(site.get("hall"))
     if hall: plot.put("ice_hall", 0, 0, 0, hall.floor, reach=300)
@@ -105,6 +138,45 @@ def cover(tile, plot, roof):
     for face in ((a, b, c), (a, c, d)):
         for piece in tile.clipped([v for p in face for v in p]): tile.emit(R.roof+(RED_ROOF if roof["red"] else BROWN_ROOF), *piece)
 
+def cut(tile, plot, d, low, high, top):
+    """Takes away a surveyed wall across the plot, up to a height. From afar the plain wall takes the place of the front."""
+    old, tile.data = tile.data, bytearray()
+    for record in struct.iter_unpack("<10f", old):
+        keep = lambda kind, face: tile.data.extend(struct.pack("<10f", kind, *face))
+        kind, face = record[0], record[1:]
+        spots = [((face[k]-plot.x)*plot.u+(face[k+2]-plot.z)*plot.v, (face[k+2]-plot.z)*plot.u-(face[k]-plot.x)*plot.v) for k in (0, 3, 6)] if R.wall <= kind < R.far_wall else []
+        if not spots or any(abs(p-d) > .5 or not low-.4 < q < high+.4 for p, q in spots): keep(kind, face); continue
+        for piece in above(face, top): keep(kind, piece)
+        keep(kind-R.wall+R.far_wall, face)
+
+def plant(tile, plot, gap, conifers, low, high, *ring):
+    """The dense forest that DOP20 shows. The survey only has a few of its trees."""
+    ring = [plot.at(*p) for p in ring]
+    there = [crown[:2] for crown in tile.crowns]
+    xs, zs = zip(*ring)
+    for i in range(int(min(xs)//gap), int(max(xs)//gap)+1):
+        for j in range(int(min(zs)//gap), int(max(zs)//gap)+1):
+            pick = [math.modf(abs(math.sin(i*12.9898+j*78.233+k)*43758.5453))[0] for k in range(4)]
+            x, z = (i+.2+.6*pick[0])*gap, (j+.2+.6*pick[1])*gap
+            if not within(ring, x, z) or not tile.holds(x, z) or not tile.free(x, z): continue
+            if any(math.dist((x, z), at) < .75*gap for at in there) or any(segment_gap((x, z), a, b) < half+1.5 for a, b, half in tile.ways if a != b): continue
+            tile.emit(R.tree, x, z, round(low+(high-low)*pick[2]), int(pick[3] < conifers))
+
+def hedge(tile, a, b):
+    u, v, length = heading(a, b)
+    count = max(1, round(length/1.2))
+    for k in range(count):
+        t = length*(k+.5)/count
+        if tile.holds(a[0]+u*t, a[1]+v*t): tile.emit(R.garden, a[0]+u*t, a[1]+v*t, u, v, names["gardens"].index("hedge"))
+
+def banner(tile, plot, d, s, turn, text, style, width, height, up):
+    x, z = plot.at(d, s)
+    if not tile.holds(x, z): return
+    turn = plot.angle+turn*math.pi/2
+    tile.stand(tile.town.ground.at(x, z))
+    tile.emit(R.shop, x, z, -math.sin(turn), math.cos(turn), len(tile.cells), width, up, height)
+    tile.cells.append(cell(len(tile.cells), text, style, width, height))
+
 def fence(plot, kind, height, points):
     for a, b in zip(points, points[1:]):
         u, v, length = heading(a, b)
@@ -116,7 +188,8 @@ def fence(plot, kind, height, points):
 # ---- By rule ----
 def lay_out(tile, ground, ring):
     x, z, angle, length, width = box(ring)
-    plot = Plot(tile, x, z, angle)
+    has = set(ground["has"]) if "has" in ground else shown(ground)
+    plot = Plot(tile, x, z, angle, has, ground.get("paint", "marking"))
     points = [(x+d*plot.u-s*plot.v, z+d*plot.v+s*plot.u) for d in range(int(-length/2)+1, int(length/2), 3) for s in range(int(-width/2)+1, int(width/2), 3)]
     if sum(any(covers(f, *p) for _, roof, (west, east, north, south) in tile.footprints if west < p[0] < east and north < p[1] < south for f in roof) for p in points) > .12*len(points): return
     kinds = ground.get("sport", "").split(";")
@@ -129,7 +202,18 @@ def lay_out(tile, ground, ring):
     if length > 8*width: draw = lanes
     if kinds[0] == "multi" and material == "pitch": return
     draw(plot, ring, material, length, width)
+    for kind, d, s, quarter, *size in ground.get("kits", []): plot.turned(0, 0).put(kind, d, s, quarter, *size)
     if ground.get("lit") == "yes": lights(plot, length, width)
+
+def shown(ground):
+    """What the rule may add to a ground that nobody has looked at. A map that only knows the outline is no reason for lines or goals."""
+    kinds, turf = ground.get("sport", "").split(";"), ground.get("surface") in ("artificial_turf", "padel")
+    if kinds == [""] or kinds[0] == "multi": return {"lines"} if ground.get("name") == "Laufbahn" else set()
+    # Yards with several uses have worn lines at best.
+    if len(kinds) > 1 or ground.get("surface") in ("asphalt", "dirt") or kinds[0] == "tennis" and ground.get("seen") == "grey": return set()
+    if kinds[0] == "basketball": return {"lines"} if ground.get("hoops") == "0" else {"lines", "baskets"}
+    if kinds[0] == "soccer": return {"lines", "goals", "fence"} if turf or ground.get("osm") in SYNTHETIC else {"lines", "goals"}
+    return EVERYTHING
 
 def made_of(ground, sport, length):
     seen, tag = ground.get("seen"), ground.get("surface")
@@ -203,15 +287,17 @@ def football(plot, ring, material, length, width):
 
 def tennis(plot, ring, material, length, width):
     for d, s, turned in courts(plot, ring, length, width):
-        court = Plot(plot.tile, *plot.at(d, s), plot.angle+turned*math.pi/2)
-        court.frame(11.885, 5.485)
-        for k in (1, -1):
-            court.line(-11.885, k*4.115, 11.885, k*4.115)
-            court.line(k*6.4, -4.115, k*6.4, 4.115)
-            court.line(k*11.885, 0, k*11.5, 0)
-        court.line(-6.4, 0, 6.4, 0)
-        court.put("net", 0, 0, 1, 6.4, 1, .03)
+        tennis_court(plot.turned(d, s, turned))
     enclosed(plot, 3, ring)
+
+def tennis_court(court):
+    court.frame(11.885, 5.485)
+    for k in (1, -1):
+        court.line(-11.885, k*4.115, 11.885, k*4.115)
+        court.line(k*6.4, -4.115, k*6.4, 4.115)
+        court.line(k*11.885, 0, k*11.5, 0)
+    court.line(-6.4, 0, 6.4, 0)
+    court.put("net", 0, 0, 1, 6.4, 1, .03)
 
 def padel(plot, ring, material, length, width):
     plot.frame(length/2-.3, width/2-.3)
@@ -240,6 +326,10 @@ def courts(plot, ring, length, width):
 
 def basketball(plot, ring, material, length, width):
     half, across = min(14, length/2-.6), min(7.5, width/2-.6)
+    basketball_court(plot, half, across)
+    for k in (1, -1): plot.put("basket", k*(half+.4), 0, 1+k)
+
+def basketball_court(plot, half, across, close=0):
     plot.frame(half, across)
     plot.line(0, -across, 0, across)
     plot.circle(0, 0, 1.8)
@@ -247,7 +337,30 @@ def basketball(plot, ring, material, length, width):
         plot.lines((k*half, 2.45), (k*(half-5.8), 2.45), (k*(half-5.8), -2.45), (k*half, -2.45))
         plot.line(k*(half-5.8), -1.8*k, k*(half-5.8), 1.8*k, turn=-math.pi)
         if across > 6.8: plot.line(k*(half-1.6), -6.6*k, k*(half-1.6), 6.6*k, turn=-math.pi)
-        plot.put("basket", k*(half+.4), 0, 1+k)
+        # The half circle below the ring.
+        if close: plot.line(k*(half-1.6), -1.25*k, k*(half-1.6), 1.25*k, turn=-math.pi)
+
+def handball_court(plot, half, across):
+    """Outline, halfway line, and the arcs of 6 and 9 m around goals of 3 m. As far as they fit onto the court."""
+    plot.frame(half, across)
+    plot.line(0, -across, 0, across)
+    for k in (1, -1):
+        for r in (6, 9):
+            plot.line(k*(half-r), -1.5, k*(half-r), 1.5)
+            low = 0 if r+1.5 <= across else math.acos((across-1.5)/r)
+            for side in (1, -1): plot.line(k*(half-r), side*1.5, k*(half-r*math.sin(low)), side*(1.5+r*math.cos(low)), turn=-k*side*(math.pi/2-low))
+
+def volleyball_court(plot):
+    plot.frame(9, 4.5)
+    for d in (-3, 0, 3): plot.line(d, -4.5, d, 4.5)
+
+def dashes(plot, half):
+    for k in range(int(half*2/1.5)): plot.line(k*1.5-half, 0, k*1.5-half+.95, 0)
+
+def circle(plot, r): plot.circle(0, 0, r)
+def straight(plot, half): plot.line(-half, 0, half, 0)
+
+MARKS = {"tennis":tennis_court, "basketball":basketball_court, "handball":handball_court, "volleyball":volleyball_court, "dashes":dashes, "circle":circle, "line":straight}
 
 def games(plot, ring, material, length, width):
     """All-weather court for handball and more: goals with their circles, baskets on the long sides."""

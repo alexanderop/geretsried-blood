@@ -6,7 +6,7 @@ namespace isar
 // ---- Ground ----
 // Surfaces lie a little higher than what they cover: sand on tartan, tartan on grass.
 priv fn lies(m:f32) -> f32 {
-    if m == MAT_PITCH || m == MAT_ASPHALT { 0.052 } else if m == MAT_TARTAN || m == MAT_TURF { 0.062 } else if m == MAT_CLAY || m == MAT_COURT { 0.066 } else if m == MAT_MARKING { 0.098 } else { 0.078 }
+    if m == MAT_PITCH || m == MAT_ASPHALT { 0.052 } else if m == MAT_TARTAN || m == MAT_TURF || m == MAT_ALLWEATHER || m == MAT_FADED { 0.062 } else if m == MAT_CLAY || m == MAT_COURT { 0.066 } else if m == MAT_MARKING { 0.098 } else if m == MAT_YELLOW { 0.090 } else if m == MAT_WORN { 0.084 } else { 0.078 }
 }
 // Four corners and what lies there.
 fn field(mut dst:[f32],mut n:u64,e:[f32]) {
@@ -89,7 +89,7 @@ priv fn net(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32,low:f32) {
         let d = (k.to_f32()*2.0-1.0)*half
         bar(mut dst,mut n,c,p(d,0.0,0.0),p(d,high+0.06,0.0),0.045,MAT_BOTTLE)
     }
-    sheet(mut dst,mut n,c,p(-half,low,0.0),p(half,low,0.0),p(half,high,0.0),p(-half,high,0.0),MAT_NET)
+    sheet(mut dst,mut n,c,p(-half,low,0.0),p(half,low,0.0),p(half,high,0.0),p(-half,high,0.0),if low < 0.1 { MAT_CORD } else { MAT_NET })
     boxed(mut dst,mut n,c,half,0.02,high-0.07,high,MAT_IVORY)
 }
 priv fn basket(mut dst:[f32],mut n:u64,c:Mark) {
@@ -123,6 +123,48 @@ priv fn mesh_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
     for k in 0..2 { bar(mut dst,mut n,c,p((k.to_f32()*2.0-1.0)*half,0.0,0.0),p((k.to_f32()*2.0-1.0)*half,high,0.0),0.04,MAT_BOTTLE) }
     sheet(mut dst,mut n,c,p(-half,0.04,0.0),p(half,0.04,0.0),p(half,high,0.0),p(-half,high,0.0),MAT_FENCE)
     bar(mut dst,mut n,c,p(-half,high,0.0),p(half,high,0.0),0.025,MAT_BOTTLE)
+}
+// Mesh with a long woven screen on both sides of it.
+priv fn screened_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    mesh_fence(mut dst,mut n,c,half,high)
+    for k in 0..2 {
+        let s = k.to_f32()*0.12-0.06
+        sheet(mut dst,mut n,c,p(-half,0.35,s),p(half,0.35,s),p(half,high-0.45,s),p(-half,high-0.45,s),MAT_SCREEN)
+    }
+}
+// Galvanised rods in a frame, up to six metres high.
+priv fn rod_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,high,0.0),0.05,MAT_ZINC)
+    sheet(mut dst,mut n,c,p(-half,0.04,0.0),p(half,0.04,0.0),p(half,high,0.0),p(-half,high,0.0),MAT_RODS)
+    for k in 0..(high/2.0).ceil().to_u64()+1 { bar(mut dst,mut n,c,p(-half,(k.to_f32()*2.0).min(high-0.03)+0.03,0.0),p(half,(k.to_f32()*2.0).min(high-0.03)+0.03,0.0),0.025,MAT_ZINC) }
+}
+// A green net that sags between poles with a strut.
+priv fn netting_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,high,0.0),0.05,MAT_ZINC)
+    bar(mut dst,mut n,c,p(-half,high*0.92,0.0),p(-half,0.0,-1.3),0.035,MAT_ZINC)
+    for k in 0..4 {
+        let a = k.to_f32()*0.5-1.0
+        let b = a+0.5
+        let from = high-0.45*(1.0-a*a)
+        let to = high-0.45*(1.0-b*b)
+        sheet(mut dst,mut n,c,p(a*half,0.05,0.0),p(b*half,0.05,0.0),p(b*half,to,0.0),p(a*half,from,0.0),MAT_NETTING)
+        bar(mut dst,mut n,c,p(a*half,from,0.0),p(b*half,to,0.0),0.02,MAT_IVORY)
+    }
+}
+// A net on a wire between two courts.
+priv fn divider(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    sheet(mut dst,mut n,c,p(-half,0.05,0.0),p(half,0.05,0.0),p(half,high,0.0),p(-half,high,0.0),MAT_CORD)
+    bar(mut dst,mut n,c,p(-half,high,0.0),p(half,high,0.0),0.022,MAT_ZINC)
+}
+// Low rail with a brace in every bay.
+priv fn rung_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    bar(mut dst,mut n,c,p(-half,0.0,0.0),p(-half,high,0.0),0.03,MAT_BOTTLE)
+    bar(mut dst,mut n,c,p(-half,high,0.0),p(half,high,0.0),0.025,MAT_BOTTLE)
+    bar(mut dst,mut n,c,p(-half,0.08,0.0),p(half,high,0.0),0.02,MAT_BOTTLE)
+}
+priv fn board_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    boxed(mut dst,mut n,c,half,0.03,0.03,high-0.05,MAT_ZINC)
+    boxed(mut dst,mut n,c,half,0.05,high-0.05,high,MAT_ZINC)
 }
 // Upright metal sheets between posts, as around the track.
 priv fn slat_fence(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
@@ -227,6 +269,162 @@ priv fn hut(mut dst:[f32],mut n:u64,c:Mark,l:f32,w:f32,high:f32) {
     boxed(mut dst,mut n,relative(c,0.0,0.15),l+0.3,w+0.45,high-0.05,high+0.08,MAT_DARK)
 }
 
+// ---- Beside the courts ----
+// 0 a closed blue one, 1 an open white one, 2 a large blue one, 3 a round blue one.
+priv fn shade(mut dst:[f32],mut n:u64,c:Mark,style:u64) {
+    if style == 1 { parasol(mut dst,mut n,c.x,c.z,MAT_IVORY); return }
+    if style == 3 { parasol(mut dst,mut n,c.x,c.z,MAT_AWNING+3.0); return }
+    if style == 2 {
+        ring(mut dst,mut n,c.x,c.z,0.05,3.0,0.04,0.04,MAT_ZINC)
+        for k in 0..4 {
+            let q = face_to(c,c.a+k.to_f32()*1.5707963)
+            sheet(mut dst,mut n,q,p(2.3,2.35,-2.3),p(2.3,2.35,2.3),p(0.0,3.1,0.0),p(0.0,3.1,0.0),MAT_BLUE)
+            sheet(mut dst,mut n,q,p(2.3,2.15,-2.3),p(2.3,2.15,2.3),p(2.3,2.35,2.3),p(2.3,2.35,-2.3),MAT_BLUE)
+        }
+        return
+    }
+    ring(mut dst,mut n,c.x,c.z,0.0,1.3,0.025,0.025,MAT_ZINC)
+    ring(mut dst,mut n,c.x,c.z,1.2,2.6,0.16,0.03,MAT_BLUE)
+}
+// White, with a back. It looks along the mark.
+priv fn white_bench(mut dst:[f32],mut n:u64,c:Mark,half:f32) {
+    for k in 0..3 { boxed(mut dst,mut n,relative(c,k.to_f32()*0.14-0.14,0.0),0.055,half,0.43,0.47,MAT_IVORY) }
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,-0.25-k.to_f32()*0.03,0.0),0.02,half,0.55+k.to_f32()*0.2,0.69+k.to_f32()*0.2,MAT_IVORY) }
+    for k in 0..2 {
+        let s = (k.to_f32()*2.0-1.0)*(half-0.25)
+        bar(mut dst,mut n,c,p(0.18,0.0,s),p(0.12,0.44,s),0.03,MAT_IVORY)
+        bar(mut dst,mut n,c,p(-0.22,0.0,s),p(-0.30,0.9,s),0.03,MAT_IVORY)
+    }
+}
+// A straight post with a double arm and a strut. reach is where the ring hangs, top the upper edge of the board.
+priv fn hoop_post(mut dst:[f32],mut n:u64,c:Mark,reach:f32,top:f32) {
+    let ring_at = top-0.90
+    bar(mut dst,mut n,c,p(0.0,0.0,0.0),p(0.0,top-0.05,0.0),0.09,MAT_ZINC)
+    bar(mut dst,mut n,c,p(0.0,top-0.12,0.0),p(reach-0.4,top-0.12,0.0),0.05,MAT_ZINC)
+    bar(mut dst,mut n,c,p(0.0,top-0.72,0.0),p(reach-0.4,top-0.72,0.0),0.05,MAT_ZINC)
+    bar(mut dst,mut n,c,p(0.0,top-0.68,0.0),p(reach-0.45,top-0.15,0.0),0.035,MAT_ZINC)
+    boxed(mut dst,mut n,relative(c,reach-0.38,0.0),0.025,0.9,top-1.05,top,MAT_IVORY)
+    // Edge and square in thin dark lines.
+    for k in 0..2 {
+        let s = k.to_f32()*2.0-1.0
+        boxed(mut dst,mut n,relative(c,reach-0.35,s*0.87),0.004,0.02,top-1.03,top-0.02,MAT_ZINC)
+        boxed(mut dst,mut n,relative(c,reach-0.35,s*0.29),0.004,0.02,ring_at+0.05,ring_at+0.48,MAT_ZINC)
+    }
+    boxed(mut dst,mut n,relative(c,reach-0.35,0.0),0.004,0.31,ring_at+0.46,ring_at+0.5,MAT_ZINC)
+    let q = relative(c,reach,0.0)
+    ring(mut dst,mut n,q.x,q.z,ring_at-0.02,ring_at+0.02,0.23,0.23,MAT_ORANGE)
+    ring(mut dst,mut n,q.x,q.z,ring_at-0.42,ring_at-0.02,0.13,0.23,MAT_NET)
+}
+// Padded posts and a net with yellow bands all round.
+priv fn beach_net(mut dst:[f32],mut n:u64,c:Mark,half:f32) {
+    for k in 0..2 {
+        let d = (k.to_f32()*2.0-1.0)*half
+        ring(mut dst,mut n,c.x+d*c.a.cos(),c.z+d*c.a.sin(),0.0,2.2,0.13,0.13,MAT_YELLOW)
+        ring(mut dst,mut n,c.x+d*c.a.cos(),c.z+d*c.a.sin(),2.2,2.75,0.05,0.05,MAT_ZINC)
+        boxed(mut dst,mut n,relative(c,d*0.9,0.0),0.04,0.012,1.45,2.43,MAT_YELLOW)
+        bar(mut dst,mut n,c,p(d,2.38,0.0),p(d*0.9,2.38,0.0),0.012,MAT_ZINC)
+        bar(mut dst,mut n,c,p(d,1.5,0.0),p(d*0.9,1.5,0.0),0.012,MAT_ZINC)
+        boxed(mut dst,mut n,c,half*0.9,0.012,1.45+k.to_f32()*0.9,1.53+k.to_f32()*0.9,MAT_YELLOW)
+    }
+    sheet(mut dst,mut n,c,p(-half*0.9,1.5,0.0),p(half*0.9,1.5,0.0),p(half*0.9,2.4,0.0),p(-half*0.9,2.4,0.0),MAT_NET)
+}
+// A white pole with a flag of two colours that hangs down.
+priv fn flagpole(mut dst:[f32],mut n:u64,c:Mark) {
+    ring(mut dst,mut n,c.x,c.z,0.0,7.5,0.05,0.03,MAT_IVORY)
+    for k in 0..2 { sheet(mut dst,mut n,c,p(0.05+k.to_f32()*0.28,4.0,0.0),p(0.33+k.to_f32()*0.28,4.0-k.to_f32()*0.15,0.1),p(0.33+k.to_f32()*0.28,7.2,0.1),p(0.05+k.to_f32()*0.28,7.3,0.0),if k == 0 { MAT_BLUE } else { MAT_IVORY }) }
+}
+// A trampoline in its net and a frame with two swings.
+priv fn play_corner(mut dst:[f32],mut n:u64,c:Mark) {
+    ring(mut dst,mut n,c.x,c.z,0.68,0.74,1.5,1.5,MAT_BLUE)
+    ring(mut dst,mut n,c.x,c.z,0.73,0.74,1.5,0.0,MAT_BLACK)
+    ring(mut dst,mut n,c.x,c.z,0.74,2.4,1.5,1.5,MAT_CORD)
+    for k in 0..6 {
+        let a = k.to_f32()*1.0471976
+        bar(mut dst,mut n,c,p(a.cos()*1.52,0.0,a.sin()*1.52),p(a.cos()*1.52,2.4,a.sin()*1.52),0.025,MAT_ZINC)
+    }
+    let q = relative(c,0.0,4.2)
+    for k in 0..2 {
+        let d = (k.to_f32()*2.0-1.0)*1.6
+        for j in 0..2 { bar(mut dst,mut n,q,p(d,2.2,0.0),p(d,0.0,(j.to_f32()*2.0-1.0)*0.9),0.05,MAT_OAK) }
+        for j in 0..2 { bar(mut dst,mut n,q,p(d*0.45+j.to_f32()*0.44-0.22,2.2,0.0),p(d*0.45+j.to_f32()*0.44-0.22,0.5,0.0),0.012,MAT_ZINC) }
+        boxed(mut dst,mut n,relative(q,d*0.45,0.0),0.24,0.09,0.48,0.52,MAT_BLACK)
+    }
+    bar(mut dst,mut n,q,p(-1.7,2.2,0.0),p(1.7,2.2,0.0),0.06,MAT_OAK)
+}
+priv fn caravan(mut dst:[f32],mut n:u64,c:Mark,half:f32) {
+    boxed(mut dst,mut n,c,half,1.12,0.45,2.45,MAT_IVORY)
+    boxed(mut dst,mut n,c,half-0.25,1.0,2.45,2.58,MAT_IVORY)
+    boxed(mut dst,mut n,c,half+0.01,1.13,0.75,0.9,MAT_ZINC)
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()-0.5)*half*0.9,0.0),half*0.26,1.135,1.35,1.95,MAT_PANE) }
+    boxed(mut dst,mut n,relative(c,half,0.0),0.02,0.75,1.35,1.95,MAT_PANE)
+    boxed(mut dst,mut n,relative(c,-0.1,0.0),0.32,1.0,0.02,0.6,MAT_BLACK)
+    bar(mut dst,mut n,c,p(half,0.5,0.0),p(half+1.1,0.45,0.0),0.05,MAT_DARK)
+}
+// White cloth between four posts.
+priv fn sail(mut dst:[f32],mut n:u64,c:Mark,l:f32,w:f32) {
+    for k in 0..4 { bar(mut dst,mut n,c,p(((k%2).to_f32()*2.0-1.0)*l,0.0,((k/2).to_f32()*2.0-1.0)*w),p(((k%2).to_f32()*2.0-1.0)*l,2.7+(k%2).to_f32()*0.5,((k/2).to_f32()*2.0-1.0)*w),0.04,MAT_ZINC) }
+    sheet(mut dst,mut n,c,p(-l,2.7,-w),p(l,3.2,-w),p(l,3.2,w),p(-l,2.7,w),MAT_IVORY)
+}
+// ---- Two huts ----
+// The covered terrace of the tennis club: a parapet, white posts with braces, and large windows further back. The surveyed wall in front
+// of it is taken away by survey/sports.py. s leads out of the house, d to its right as seen from the courts.
+fn veranda(mut dst:[f32],mut n:u64,c:Mark,half:f32,deep:f32,high:f32) {
+    let back = relative(c,0.0,-deep)
+    boxed(mut dst,mut n,relative(c,0.0,-deep*0.5),half,deep*0.5,-0.3,0.04,MAT_STONE)
+    boxed(mut dst,mut n,relative(c,0.0,-deep*0.5),half,deep*0.5,high-0.06,high,MAT_IVORY)
+    boxed(mut dst,mut n,c,half,0.07,high-0.25,high+0.04,MAT_IVORY)
+    for k in 0..2 { boxed(mut dst,mut n,relative(c,(k.to_f32()*2.0-1.0)*(half-0.06),-deep*0.5),0.06,deep*0.5,-0.3,high,MAT_PLASTER) }
+    boxed(mut dst,mut n,back,half,0.05,0.0,0.75,MAT_PLASTER)
+    boxed(mut dst,mut n,back,half,0.04,0.75,high-0.2,MAT_PANE)
+    boxed(mut dst,mut n,back,half,0.06,high-0.3,high,MAT_PLASTER)
+    for k in 0..6 { boxed(mut dst,mut n,relative(back,(k.to_f32()/5.0*2.0-1.0)*half,0.03),0.09,0.05,0.0,high,MAT_IVORY) }
+    boxed(mut dst,mut n,relative(back,-half*0.4,0.06),0.45,0.04,0.0,2.1,MAT_WALNUT)
+    for k in 0..5 {
+        let d = (k.to_f32()/4.0*2.0-1.0)*(half-0.09)
+        boxed(mut dst,mut n,relative(c,d,0.0),0.09,0.09,0.0,high,MAT_IVORY)
+        for j in 0..2 {
+            let side = j.to_f32()*2.0-1.0
+            if (k == 0 && j == 0) || (k == 4 && j == 1) { continue }
+            bar(mut dst,mut n,c,p(d,high-0.75,0.0),p(d+side*0.5,high-0.2,0.0),0.045,MAT_IVORY)
+        }
+        // The way in lies between the first two posts.
+        if k == 1 || k == 2 || k == 3 { boxed(mut dst,mut n,relative(c,d+half*0.25,0.0),half*0.25,0.05,-0.6,0.85,MAT_PLASTER) }
+    }
+    boxed(mut dst,mut n,relative(c,-half*0.75,0.3),half*0.25,0.35,-0.6,-0.1,MAT_STONE)
+    // Yellow awning over the left half, the chimney at the right end.
+    sheet(mut dst,mut n,c,p(-half,high-0.05,0.05),p(-0.1,high-0.05,0.05),p(-0.1,high-0.55,0.75),p(-half,high-0.55,0.75),MAT_YELLOW)
+    sheet(mut dst,mut n,c,p(-half,high-0.75,0.76),p(-0.1,high-0.75,0.76),p(-0.1,high-0.55,0.75),p(-half,high-0.55,0.75),MAT_YELLOW)
+    boxed(mut dst,mut n,relative(c,half+0.35,-0.5),0.3,0.4,-0.6,high+2.1,MAT_WALNUT)
+    for k in 0..2 {
+        let q = relative(c,half*(0.25+k.to_f32()*0.4),-1.0)
+        table(mut dst,mut n,q.x,q.z,MAT_OAK)
+    }
+}
+// The other wing: door and windows below a striped awning.
+fn porch(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32) {
+    boxed(mut dst,mut n,relative(c,-half*0.55,0.0),half*0.33,0.05,0.9,2.2,MAT_PANE)
+    boxed(mut dst,mut n,relative(c,half*0.55,0.0),half*0.33,0.05,0.9,2.2,MAT_PANE)
+    boxed(mut dst,mut n,c,0.45,0.06,0.0,2.1,MAT_WALNUT)
+    for k in 0..12 {
+        let a = (k.to_f32()/6.0-1.0)*half
+        let b = a+half/6.0
+        let m = if k%2 == 0 { MAT_IVORY } else { MAT_BLUE }
+        sheet(mut dst,mut n,c,p(a,high,0.05),p(b,high,0.05),p(b,high-0.6,2.1),p(a,high-0.6,2.1),m)
+        sheet(mut dst,mut n,c,p(a,high-0.85,2.11),p(b,high-0.85,2.11),p(b,high-0.6,2.1),p(a,high-0.6,2.1),m)
+    }
+    for k in 0..2 { let q = relative(c,(k.to_f32()-0.5)*half,3.2); table(mut dst,mut n,q.x,q.z,MAT_IVORY) }
+}
+// New light boards on a wall, above a foot of concrete, with a door in the old brown ones beside them.
+fn siding(mut dst:[f32],mut n:u64,c:Mark,half:f32,high:f32,door:f32) {
+    boxed(mut dst,mut n,c,half,0.05,0.0,high,MAT_SAND)
+    boxed(mut dst,mut n,c,half+0.02,0.07,-1.4,0.0,MAT_STONE)
+    for k in 0..(half*2.0/0.19).to_u64() { boxed(mut dst,mut n,relative(c,(k.to_f32()+0.5)*0.19-half,0.05),0.012,0.008,0.0,high,MAT_OAK) }
+    if door > 0.0 {
+        boxed(mut dst,mut n,relative(c,-half-0.65,0.03),0.55,0.04,0.0,2.1,MAT_WALNUT)
+        boxed(mut dst,mut n,relative(c,half-0.55,0.09),0.1,0.03,1.05,1.3,MAT_IVORY)
+    }
+}
+
 // ---- The ice rink ----
 // Bars like those of a balcony along the terrace.
 priv fn terrace_rail(mut dst:[f32],mut n:u64,c:Mark,from:f32,to:f32,y:f32) {
@@ -317,6 +515,12 @@ fn kit(mut dst:[f32],mut n:u64,e:[f32],relief:[f32]) {
     let from = n
     if kind == KIT_MESH { mesh_fence(mut dst,mut n,c,e[6],e[7]) }
     if kind == KIT_SLATS { slat_fence(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_SCREENED { screened_fence(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_RODS { rod_fence(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_NETTING { netting_fence(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_DIVIDER { divider(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_RUNGS { rung_fence(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_BOARDS { board_fence(mut dst,mut n,c,e[6],e[7]) }
     if kind == KIT_RAILS { rails_of(mut dst,mut n,c,e[6]) }
     // Fences follow the ground, everything after this is rigid.
     if n > from { return }
@@ -341,6 +545,14 @@ fn kit(mut dst:[f32],mut n:u64,e:[f32],relief:[f32]) {
     if kind == KIT_MAT { mat_of(mut dst,mut n,c,e[6],e[7],e[8]) }
     if kind == KIT_CAGE { cage(mut dst,mut n,c) }
     if kind == KIT_SCOREBOARD { scoreboard(mut dst,mut n,c) }
+    if kind == KIT_BENCH { white_bench(mut dst,mut n,c,e[6]) }
+    if kind == KIT_PARASOL { shade(mut dst,mut n,c,e[6].to_u64()) }
+    if kind == KIT_HOOP { hoop_post(mut dst,mut n,c,e[6],e[7]) }
+    if kind == KIT_BEACH_NET { beach_net(mut dst,mut n,c,e[6]) }
+    if kind == KIT_FLAG { flagpole(mut dst,mut n,c) }
+    if kind == KIT_PLAYGROUND { play_corner(mut dst,mut n,c) }
+    if kind == KIT_CARAVAN { caravan(mut dst,mut n,c,e[6]) }
+    if kind == KIT_SAIL { sail(mut dst,mut n,c,e[6],e[7]) }
     if kind == KIT_HUT { hut(mut dst,mut n,c,e[6],e[7],e[8]) }
     level(mut dst,from,n,height(relief,c.x,c.z))
 }

@@ -25,13 +25,20 @@ ICE_RINK = {8162:.94, 8160:.955}
 # heating plant, canteen and class rooms in containers. school() in city.frag knows which wall is which by where it stands.
 SCHOOLS = {**dict.fromkeys((4904,8141,8142,8144,7884,5179,5180,7889,5176,8085), 2), **dict.fromkeys((4910,7576,4911,4909,4908,4906,4907,7904,7906,4905), 0),
            **dict.fromkeys((5181,8177,8204), 1), **dict.fromkeys((8121,8145,8097,4913,7756,5183), 3)}
+# Upright brown boards below red tiles, without windows: the hut of the tennis courts in Gelting, and the hall of the sports centre in
+# Stein, whose foot is white.
+TIMBER = {1512:.9766, 10643:.9785}
+# Plain white walls below a grey roof: the house of the tennis club, see veranda() in engine/sports.blood.
+CLUB = {8365:.970}
 # Roofs without a survey: brown sheets and red tiles.
 BROWN_ROOF, RED_ROOF = .985, .5
 # Walls without the usual windows, doors and balconies. engine/koenigsberger.blood and rows.blood put the real ones there.
-# survey/rows.py adds its houses.
-BLANK = {10875, 10876, 10878, *ICE_RINK, *SCHOOLS, 8095}
+# survey/rows.py adds its houses. 1615 is the low stand beside the shooting range on Geltinger Straße, which has no garage.
+BLANK = {10875, 10876, 10878, *ICE_RINK, *SCHOOLS, *TIMBER, *CLUB, 8095, 1615}
 def house_seed(number):
     if number in ICE_RINK: return ICE_RINK[number]
+    if number in TIMBER: return TIMBER[number]
+    if number in CLUB: return CLUB[number]
     if number in SCHOOLS: return (984.5+SCHOOLS[number])/1024
     if number in BLANK: return PLAIN
     if number in STYLES: return .705+.02*STYLES[number]

@@ -600,7 +600,7 @@ void main(){
     bool fitted=id==MAT_GROUND || id==MAT_BUILDING || id==MAT_SECTION || id==MAT_EDGE;
     if(!fitted && max(abs(pos.x-tile.x),abs(pos.z-tile.y))>TILE*.5+.005) discard;
     // These have holes that only the full shader knows.
-    if(prepass && (id==MAT_CLEAR || id==MAT_PERFORATED || id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY || id==MAT_NET)) discard;
+    if(prepass && (id==MAT_CLEAR || id==MAT_PERFORATED || id>=MAT_LENS_OFF && id<=MAT_PATH_GRAVEL || id>=MAT_FENCE && id<=MAT_CHIMNEY || id==MAT_NET || id>=MAT_RODS && id<=MAT_NETTING)) discard;
     // Traffic signs: 5 x 4 atlas, cut to their outline in both passes.
     vec4 plate=vec4(1.);
     // Signs on paths continue the atlas after the road signs.
@@ -742,6 +742,8 @@ void main(){
                 base*=.72+.32*relief(pos.xz/3.,4).x;
             }
             if(seed>.88 && seed<.90) base=vec3(.39,.25,.19)*tiles;
+            if(seed>.9685 && seed<.9715) base=vec3(.43,.45,.44)*(.8+.25*relief(pos.xz/3.,4).x);
+            if(seed>.975 && seed<.98) base=mix(aerial,vec3(.52,.25,.17),.55)*tiles;
             if(seed>.86 && seed<.88) base=vec3(.60,.60,.59)*(.75+.3*relief(pos.xz/2.,0).x);
             if(seed>.93 && seed<.95){
                 // Ice rink: standing seams that run from the ridge to the eaves, and pavers on its terrace.
@@ -792,6 +794,12 @@ void main(){
             vec2 pane=1.-smoothstep(vec2(.205,.246),vec2(.205,.246)+aa,line);
             float mask=pane.x*pane.y;
             float lit=step(night?.42:.76,noise(floor(uv)+seed*30.));
+            if(seed>.975 && seed<.98){
+                // Upright boards, on tall halls above a white plinth.
+                float board=abs(fract(width/.19)-.5), thin=fwidth(width/.19);
+                if(up>2.6 || seed<.9775) base=vec3(.33,.205,.145)*mix(.55+.45*smoothstep(.03,.09,board),.93,smoothstep(.2,.7,thin))*(.85+.3*soft(vec2(floor(width/.19)*7.,up*.7)));
+                mask=0.;
+            }
             if(hall){
                 base=vec3(.93,.905,.835);
                 if(line.x<.42 && line.y<.24) base=mod(floor((q.y+abs(q.x))*13.),2.)<1.?vec3(.93):vec3(.41,.54,.66);
@@ -903,7 +911,7 @@ void main(){
                 bool low=seed>.95 || pos.y<2.38;
                 base=(low?vec3(.36,.375,.40):vec3(.87,.875,.88))*(.82+.20*relief(vec2(width,pos.y)/2.6,3).x);
             }
-            if(seed>.9705 && seed<.98){base=aerial;n=vec3(0.,1.,0.);}
+            if(seed>.9705 && seed<.975){base=aerial;n=vec3(0.,1.,0.);}
             if(hall && mask>.5){gloss=.9;f0=.08;}
             float mullion=mainWall?1.:step(.011,line.x)*step(.009,abs(q.y-.045));
             vec3 glass=mix(vec3(.13,.185,.23),vec3(.43,.57,.65),.5-q.y);
@@ -1051,13 +1059,35 @@ void main(){
         if((blurred.x>.4?step(dither,.26):wire)<.5) discard;
         base=vec3(.36,.38,.38);gloss=.3;f0=.2;
     }
-    else if(id==MAT_NET){
-        // White cord. The meshes run along x or z, whichever the net does more.
+    else if(id==MAT_RODS){
+        // Galvanised rods, upright every 5 cm, across every 20 cm. From far away they are a thin veil.
+        vec2 grid=vec2((abs(n.x)>abs(n.z)?pos.z:pos.x)*10.,pos.y*5.), blurred=fwidth(grid);
+        vec2 rod=abs(fract(grid)-.5);
+        float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if((blurred.x>.4?step(dither,.20):max(step(.44,rod.x),step(.45,rod.y)))<.5) discard;
+        base=vec3(.66,.69,.71);gloss=.4;f0=.2;
+    }
+    else if(id==MAT_NET || id==MAT_CORD || id==MAT_NETTING){
+        // Cord: white for goals, dark for tennis, green for ball nets. The meshes run along x or z, whichever the net does more.
         vec2 grid=vec2(abs(n.x)>abs(n.z)?pos.z:pos.x,abs(n.y)>.75?pos.x+pos.z:pos.y)*8., blurred=fwidth(grid);
         vec2 cord=abs(fract(grid)-.5);
         float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         if((max(blurred.x,blurred.y)>.35?step(dither,.24):max(step(.42,cord.x),step(.42,cord.y)))<.5) discard;
-        base=vec3(.80,.81,.80);
+        base=id==MAT_NET?vec3(.80,.81,.80):id==MAT_CORD?vec3(.10,.115,.10):vec3(.12,.42,.30);
+    }
+    else if(id==MAT_SCREEN){
+        // Woven screens with a hem, a little lighter where the sun shines through.
+        float wave=soft(vec2(pos.x+pos.z,pos.y)*vec2(1.4,.9));
+        base=vec3(.10,.45,.30)*(.80+.34*wave);
+    }
+    else if(id==MAT_ALLWEATHER || id==MAT_FADED){
+        // Granules of rubber: new and bright, or bleached by the sun.
+        vec3 fine=relief(pos.xz/1.1,0);
+        base=(id==MAT_ALLWEATHER?vec3(.65,.285,.235):vec3(.62,.385,.315))*(.84+.16*fine.x+.12*(noise(floor(pos.xz*70.))-.5)*near)*(.95+.10*soft(pos.xz*.3));
+    }
+    else if(id==MAT_WORN || id==MAT_LILAC){
+        // Old paint lets the rubber through.
+        base=id==MAT_LILAC?vec3(.71,.45,.49):mix(vec3(.72,.52,.44),vec3(.64,.38,.30),smoothstep(.35,.8,soft(pos.xz*2.3)));
     }
     else if(id>=MAT_TARTAN && id<=MAT_BEACH){
         // Sports grounds. The photo tints the grass, but only its wide average, or its lines and shadows would show twice.
@@ -1072,8 +1102,8 @@ void main(){
             if(id==MAT_PITCH) base=mix(base,vec3(.40,.37,.24)*(.6+.4*turf.x),.35*smoothstep(.66,.95,.7*soft(pos.xz*.22+31.)+.3*soft(pos.xz*2.7)));
             n=normalize(vec3(turf.y*.5,1.,-turf.z*.5));
         }
-        else if(id==MAT_CLAY) base=vec3(.53,.345,.25)*(.88+.10*fine.x)*(.97+.05*soft(pos.xz*.16+7.)*relief(pos.zx/6.7,1).x);
-        else if(id==MAT_COURT) base=vec3(.29,.41,.27)*(.84+.16*fine.x+.08*(speck-.5)*near);
+        else if(id==MAT_CLAY) base=vec3(.66,.350,.225)*(.90+.10*fine.x)*(.97+.05*soft(pos.xz*.16+7.)*relief(pos.zx/6.7,1).x);
+        else if(id==MAT_COURT) base=vec3(.35,.44,.30)*(.84+.16*fine.x+.08*(speck-.5)*near);
         else{
             // Raked sand.
             base=vec3(.78,.70,.54)*(.74+.28*fine.x)*(.90+.2*soft(pos.xz*1.7));

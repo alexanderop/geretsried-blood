@@ -76,6 +76,7 @@
     "granite": 230,
     "mulch": 231,
     "bronze": 232,
+    "orange": 233,
     "sand": 234,
     "navy": 235,
     "tartan": 236,
@@ -86,7 +87,15 @@
     "beach": 241,
     "net": 242,
     "slats": 243,
-    "azure": 244
+    "azure": 244,
+    "allweather": 245,
+    "faded": 246,
+    "worn": 247,
+    "lilac": 248,
+    "rods": 249,
+    "cord": 250,
+    "netting": 251,
+    "screen": 252
   },
   "records": {
     "roof": 1,
@@ -157,6 +166,12 @@
   "isarau": {"x": 736.28, "z": 527.54, "angle": 1.0425},
   "eisstadion": {"x": 1084.0, "z": 555.0, "angle": -0.6664},
   "campus": {"x": 590, "z": 650, "angle": -0.2953},
+  "tennisclub": {"x": 720, "z": -858, "angle": 0.353},
+  "lederer": {"x": 1178.6, "z": 1849.4, "angle": 1.806},
+  "jahnstrasse": {"x": 811.8, "z": 510.3, "angle": 1.038},
+  "gelting": {"x": -2569, "z": -1823, "angle": 0.233},
+  "hahn": {"x": 2713, "z": 2782, "angle": 0.504},
+  "jeschken": {"x": 1471, "z": 2349, "angle": -0.6656},
   "shuttle": 62,
   "swing": {"chain": 1.74, "beam": 2.05},
   "busDoors": [4.9, -1.6],
@@ -168,5 +183,5 @@
   "beside_house": 30,
   "gardens": ["hedge", "pickets", "mesh", "shrub", "laundry", "bins", "table"],
   "items": ["bin", "stands", "hydrant", "bollard", "letterbox", "charger", "board", "stele", "granite", "lockers", "glass", "gorilla", "bench", "portal", "tickets", "stop_sign", "timetable", "shelter"],
-  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess"]
+  "kits": ["goal", "net", "basket", "mast", "mesh", "slats", "rails", "dugout", "terrace", "stand", "mat", "cage", "scoreboard", "hut", "screened", "rods", "netting", "divider", "rungs", "boards", "bench", "parasol", "hoop", "beach_net", "flag", "playground", "caravan", "sail", "ice_hall", "arcade", "visor", "stair", "platform", "seats", "table", "racks", "clock", "tube", "steps", "walk", "recess", "veranda", "porch", "siding"]
 }

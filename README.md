@@ -137,7 +137,7 @@ kind, give it a line in `ROWS`.
 
 [Isarau-Stadion](https://alexanderop.github.io/geretsried-blood/#place=isarau-stadion) on tile 2,1 and the
 [Heinz-Schneider-Eisstadion](https://alexanderop.github.io/geretsried-blood/#place=heinz-schneider-eisstadion) on the border of 2,1 and 3,1 were built by hand.
-All other pitches, tracks and courts of the town, such as those of the [Tennisclub](https://alexanderop.github.io/geretsried-blood/#place=tennisclub-geretsried), follow a rule.
+The [courts](#courts) for tennis, basketball and handball were traced one by one. All other pitches and tracks follow a rule.
 
 ### Isarau-Stadion
 
@@ -161,6 +161,25 @@ All other pitches, tracks and courts of the town, such as those of the [Tenniscl
 - Estimated: which bay has a gate, the north side and the far gable. The terrace is 2.4 m above the floor as surveyed, but the forecourt lies a metre lower there, so that the steps are higher than in the photographs.
   They show no permanent sign with the name, so there is none. The car park is still the one of the general rule.
 
+### Courts
+
+`src/data/towns/geretsried-courts.json` holds them as data: `sites` in metres along each place (origin and angle in `names.json`), `known` for what the aerial photo shows on a ground of the map, `seen` for another outline.
+A site has areas, `marks` (the lines of a sport with their colour, place and direction), fences, kits, banners, forest and parts of houses. Positions were read from DOP20 of 19 August 2025, heights from the length of shadows (±15 %).
+
+- [Tennisclub Geretsried](https://alexanderop.github.io/geretsried-blood/#place=tennisclub-geretsried): ten clay courts in three blocks, the paths between them, benches, parasols, nets between courts and gates from DOP20. Fence with green screens, rails with
+  braces and the club house from pictures and a video of the [club](https://tc-geretsried.de/verein/anlage/) (2019 and June 2026, webcam 29 December 2026). The words on the screens are invented, the real ones name sponsors.
+  Estimated: the sides and the back of the house, what stands behind its windows, how many caravans there are, the position of single trees, that the two masts are lit at night.
+- [Court of the Karl-Lederer school](https://alexanderop.github.io/geretsried-blood/#place=sportplatz-karl-lederer-hauptschule), new in summer 2025: four sets of lines, run-ups, long jump, goals and fence from DOP20, post, arm and mesh from the photo of the town in the
+  [Stadtblatt of September 2025](https://www.geretsried.de/user_uploads/de/rathaus/veroeffentlichungen/stadtblatt-geretsriederleben/Final-35-Stadtblatt-September-2025.pdf), page 11.
+  Estimated: the lines below the trees, which mirror the others, the gate and the volleyball net.
+- [Jahnstraße](https://alexanderop.github.io/geretsried-blood/#place=sports-ground-jahnstrasse) beside the stadium: the pale red court with worn lines and two baskets at the halfway line, the small green court with boards and the beach court from DOP20, the green net and the
+  yellow posts from Street View (September 2023). Estimated: the lines are too faint to measure and follow the usual sizes.
+- [Leitenstraße 6 in Gelting](https://alexanderop.github.io/geretsried-blood/#place=tennis-court-leitenstrasse): three courts side by side from DOP20, the timber hut with its sign and the gate from Street View (September 2023). The club's own logo is left out.
+  Estimated: the back of the hut. The bank it stands on is only as high as in the survey.
+- [Sportcenter Hahn](https://alexanderop.github.io/geretsried-blood/#place=sport-center-hahn): blue ground and white awning between the padel courts, goals in the sand, parasols and pads from DOP20, timber walls above a white foot from a photo of the centre. Windows and doors of the hall are not known and left out.
+- The court of the fire service school has two goals and paler lines, the red one near the Förderschule its real outline with a bay. DOP20 shows no lines, goals, baskets or fences on the gravel near Jeschkenstraße, the yard on Isardamm, the red ground of
+  the Isardammschule, the grey one in Stein and the meadow of the campus, so they have none.
+
 ### The rule for all others
 
 `tools/sports.py` downloads the outlines from OpenStreetMap (read on 28 December 2026) into `src/data/towns/geretsried-sports.json`, with the sport, the surface and floodlights where someone has mapped them. Where the
@@ -169,15 +188,15 @@ surface is missing the colour in DOP20 decides: red, green, pale or grey. `surve
 | Sport | What it gets |
 |---|---|
 | Football | Lines of full size from 75 m, smaller ones below, goals to match. A small meadow only has goals |
-| Tennis | As many courts as fit, with nets and a fence of 3 m |
+| Tennis | As many courts as fit, with nets and a fence of 3 m, but not on asphalt |
 | Basketball, padel, beach volleyball | Lines, baskets or net |
-| Red courts without a sport | Lines for handball, goals, baskets on the long sides, ball fence behind the goals |
+| Grounds without a sport, with several, or on asphalt | Only the surface |
 | Running tracks, Bavarian curling | Lanes of 1.22 m and 3.6 m |
 | Riding | Sand and rails |
 
-Lines follow the rules of the sport, not the ones painted there. Fences and the place of the floodlights are by rule as well: floodlights stand where OpenStreetMap says `lit=yes`. A court that a surveyed building has taken the place of
+A ground that somebody has looked at says under `known` what it `has`: `lines`, `goals`, `baskets`, `net` or `fence`, and nothing else is added. On the others lines follow the rules of the sport, not the ones painted there. Fences and the place of the floodlights are by rule as well: floodlights stand where OpenStreetMap says `lit=yes`. A court that a surveyed building has taken the place of
 is left out. Karting, the dirt park, archery, shooting and the traffic training ground keep the ground of the photo. DOP20 is newer than the map at the Karl-Lederer school and at the tennis hall in Stein: those outlines are traced, under
-`seen` in `geretsried-isarau.json`. The town renewed the court at the Karl-Lederer school in summer 2025, after the photo.
+`seen` in `geretsried-isarau.json`.
 
 `engine/sports.blood` builds the parts. After a change of the outlines run `python3 crop.py` and `tools/ground.py` for the tile, so that no grass grows through a court.
 
@@ -382,7 +401,7 @@ moves it to the edge.
   | `alm.py` | Königsdorfer Alm in the clearing south of Stein |
   | `rows.py` | Colours and fronts of the houses around Königsberger Weg 4 |
   | `stern.py` | The car parks, fronts and signs at Am Stern and Edeka, and the plants around Königsberger Weg 4 |
-  | `sports.py` | [Sports grounds](#sports-grounds): the rule for all of them, and what was traced at the stadium and the ice rink |
+  | `sports.py` | [Sports grounds](#sports-grounds): the rule for all of them, what was traced at the stadium, the ice rink and the courts |
   | `schools.py` | [School campus](#school-campus): yards, canopies, stairs, bicycles and signs |
   | `labels.py` | Rank, course and opening hours for the [names](#names-on-the-model), called by `places.py` |
   | `centre.py` | Everything that is special about tile 0,0. It matches the Rathaus through its place ID |
